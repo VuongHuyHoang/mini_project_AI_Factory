@@ -57,7 +57,9 @@
               "type": {
                 "enum": [
                   "api_key", "password", "private_key", "confidential_marker",
-                  "email", "phone", "national_id", "card_number", "customer_name"
+                  "email", "phone", "national_id", "card_number", "customer_name",
+                  "address", "bank_account", "employee_id", "passport",
+                  "person_name", "date_of_birth", "personal_id"
                 ]
               },
               "count": { "type": "integer", "minimum": 1 }

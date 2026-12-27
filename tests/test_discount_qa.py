@@ -71,6 +71,11 @@ def test_syntax_fail(code):
     "__import__('os')", "().__class__", "__builtins__", "import enum\nenum.sys", "from enum import sys",
     "import random\nrandom._os", "from . import x",
     "import string\nstring.Formatter()", "from string import Formatter",
+    # enum.bltns là module builtins dưới tên khác
+    "import enum\nenum.bltns.open('x')", "from enum import bltns", "from enum import bltns as b",
+    # Đọc thuộc tính ẩn mà không viết trực tiếp dạng x.__globals__
+    "import fractions\nfractions.operator.attrgetter('__globals__')", "from operator import attrgetter",
+    "match f:\n    case object(__globals__=g):\n        pass",
 ])
 def test_unsafe_rejected(code):
     qa = evaluate("generate", out(code), "", "discount")
@@ -87,6 +92,10 @@ def test_reason_names_the_unsafe_part(code, name):
 
 def test_string_module_allowed():
     assert is_safe(parse("import string\nx = string.punctuation + string.digits"))
+
+
+def test_normal_enum_allowed():
+    assert is_safe(parse("from enum import Enum\nclass Rate(Enum):\n    LOW = 5"))
 
 
 def test_safe_class_allowed():

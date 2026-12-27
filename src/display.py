@@ -13,6 +13,7 @@ REDACTION_COLORS = {"safe": "green", "redacted": "yellow", "blocked": "red"}
 CHECKS = {"pass": ("✓", "green", ""), "fail": ("✗", "red", ""),
           "not_run": ("-", "gray", " (không chạy)"), "not_applicable": ("-", "gray", " (không áp dụng)")}
 SEVERITY_COLORS = {"high": "red", "medium": "yellow", "low": "gray"}
+MAX_REQUEST = 1000  # số ký tự của yêu cầu hiện trên màn hình
 
 
 def _use_color(stream=None):
@@ -46,6 +47,32 @@ def ending(color, stream=None):
 
 def _wrap(text, first="", rest=""):
     return textwrap.fill(" ".join(clean(text).split()), _width(), initial_indent=first, subsequent_indent=rest)
+
+
+def _highlight(text, labels):
+    for label in labels:
+        text = text.replace(label, paint(label, "yellow", bold=True))
+    return text
+
+
+def show_sent(sent, entry, full_prompt=False):
+    """Nội dung đã che được gửi tới model. full_prompt: in thêm toàn bộ prompt."""
+    heading("YÊU CẦU GỬI TỚI MODEL")
+    if sent is None:
+        print("Không gửi gì tới model")
+        return
+    request = clean(sent["request"].replace("\r\n", "\n"))
+    for line in request[:MAX_REQUEST].split("\n"):
+        print(_highlight(_wrap(line), sent["labels"]))
+    if len(request) > MAX_REQUEST:
+        print(paint(f"... còn {len(request) - MAX_REQUEST} ký tự, xem đủ bằng --show-prompt", "gray"))
+    if sent["code_lines"]:
+        print(paint(f"Kèm code: {sent['code_lines']} dòng, đã che {sent['masked_in_code']} chỗ", "gray"))
+    if full_prompt:
+        heading(f"PROMPT ĐẦY ĐỦ ({entry['prompt_version']})")
+        print(_highlight(clean(sent["prompt"].replace("\r\n", "\n")).strip(), sent["labels"]))
+        if entry["retry_count"]:
+            print(paint("Đây là prompt của lần gọi đầu. Mỗi lần retry gửi thêm mô tả lỗi JSON.", "gray"))
 
 
 def show_output(output):

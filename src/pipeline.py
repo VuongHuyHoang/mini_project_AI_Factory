@@ -7,7 +7,7 @@ from datetime import datetime
 from src.audit.audit_log import DEFAULT_LOG, write_entry
 from src.config import VIETNAM
 from src.guard.input_guard import TASK_TYPES, check_input
-from src.prompt.builder import build_prompt, detect_usecase
+from src.prompt.builder import build_prompt, detect_usecase, escape_tags
 from src.qa.gate import evaluate
 from src.redact.redactor import redact
 from src.runner.base import RunnerError
@@ -20,6 +20,8 @@ MAX_RETRIES = 2
 class PipelineResult:
     entry: dict           # dòng audit log vừa ghi
     output: dict | None   # JSON hợp lệ của LLM, None nếu không có
+    # Nội dung đã che được gửi tới model, None nếu không gửi. Chỉ để hiển thị, không ghi vào log.
+    sent: dict | None = None
 
 
 def run(task_type, request, code="", *, runner, usecase="auto", prompt_version=None, log_path=DEFAULT_LOG,
@@ -45,11 +47,13 @@ def run(task_type, request, code="", *, runner, usecase="auto", prompt_version=N
         "usage": {"latency_ms": 0, "input_tokens": None, "output_tokens": None},
     }
 
+    sent = None
+
     def finish(reason, output=None, ok=False):
         on_step("Ghi audit log", ok)
         entry["reason"] = reason
         write_entry(entry, log_path)
-        return PipelineResult(entry, output)
+        return PipelineResult(entry, output, sent)
 
     # 1. Input Guard
     on_step("Kiểm tra input")
@@ -64,6 +68,8 @@ def run(task_type, request, code="", *, runner, usecase="auto", prompt_version=N
     entry["redaction"] = {"status": redaction.status, "findings": redaction.findings}
     if redaction.status == "blocked":
         return finish("Input bị Blocked, không gọi LLM")
+    labels = [f"[{f['type'].upper()}]" for f in redaction.findings]
+    masked_in_code = sum(redaction.texts[1].count(x) - code.count(x) for x in labels)
     request, code = redaction.texts  # từ đây chỉ dùng dữ liệu đã che
 
     # 3-4. Prompt Builder + Library
@@ -71,6 +77,9 @@ def run(task_type, request, code="", *, runner, usecase="auto", prompt_version=N
     if usecase == "auto":
         usecase = detect_usecase(request, code)
     entry["prompt_version"], prompt = build_prompt(task_type, request, code, usecase, prompt_version)
+
+    sent = {"request": escape_tags(request.strip()), "code_lines": len(code.strip().splitlines()),
+            "masked_in_code": masked_in_code, "labels": labels, "prompt": prompt}
 
     # 5-6. Model Runner + Validator, retry có giới hạn khi JSON lỗi
     entry["llm_called"] = True

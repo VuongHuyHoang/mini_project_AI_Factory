@@ -36,6 +36,9 @@ python -m pytest
 `demo` chạy 3 tình huống Safe, Redacted và Blocked bằng `mock`, tức là câu trả lời soạn sẵn, không phải model thật. Ví dụ tình huống Blocked:
 
 ```text
+── YÊU CẦU GỬI TỚI MODEL ──────────────────────────────────────────────
+Không gửi gì tới model
+
 ── TÌNH HUỐNG BLOCKED (s4_08) ─────────────────────────────────────────
 Model       mock-ok (tool: mock)
 Prompt      chưa tạo
@@ -61,11 +64,14 @@ Mọi lệnh đều bắt đầu bằng `python -m src.cli`.
 | Tùy chọn | Ý nghĩa |
 |---|---|
 | `--tool mock\|gemini\|groq` | Chọn nơi xử lý, mặc định là `mock` |
+| `--show-prompt` | In thêm toàn bộ prompt gửi tới model, với dữ liệu đã che |
 | `--json` | In kết quả dạng JSON |
 | `--usecase discount\|none` | Tự chỉ định loại bài thay vì để pipeline nhận diện |
 | `--prompt-version generate_v1` | Chọn phiên bản prompt cho một yêu cầu, mặc định là bản mới nhất |
 | `--prompt 1` | Chọn phiên bản prompt cho `evaluate` |
 | `--scenario wrong_logic` | Giả lập lỗi khi dùng `mock` |
+
+Mỗi lần chạy, mục **YÊU CẦU GỬI TỚI MODEL** cho thấy yêu cầu sau khi che, ví dụ `khách hàng: [CUSTOMER_NAME]`. Nội dung này chỉ hiện trên màn hình, không ghi vào audit log.
 
 Xem đủ tùy chọn bằng `python -m src.cli --help`. Audit log của các lệnh chạy lẻ và `demo` nằm trong `logs/audit.jsonl`.
 
@@ -135,8 +141,8 @@ flowchart TD
 | Loại | Dữ liệu | Xử lý |
 |---|---|---|
 | Safe | Không phát hiện dữ liệu nhạy cảm | Đi tiếp |
-| Redacted | Email, số điện thoại, CCCD, số thẻ, tên khách hàng | Thay bằng nhãn như `[EMAIL]` rồi đi tiếp |
-| Blocked | API key, mật khẩu, private key, tài liệu mật | Dừng, không gọi LLM |
+| Redacted | Email, số điện thoại, CCCD 12 số, CMND 9 số, hộ chiếu, visa, mã số thuế, số bảo hiểm, bằng lái, biển số xe, ngày sinh, số thẻ, số tài khoản, mã nhân viên, tên người, địa chỉ | Thay bằng nhãn như `[EMAIL]` rồi đi tiếp |
+| Blocked | API key và token, mật khẩu, mã PIN/OTP/CVV, private key, tài liệu mật | Dừng, không gọi LLM |
 
 Log chỉ ghi loại dữ liệu và số lượng, không ghi giá trị gốc.
 
@@ -176,7 +182,9 @@ Các báo cáo được sinh từ log trong `reports/logs/`, không sửa tay.
 
 ## Giới hạn
 
-- **Redaction dùng regex nên có thể bỏ sót,** ví dụ tên người không có nhãn "khách hàng:", địa chỉ, số tài khoản, mã nhân viên, hoặc mật khẩu toàn chữ không đặt trong nháy sau nhãn tiếng Anh. Ngược lại, có thể chặn nhầm một từ không dấu đứng ngay sau "mật khẩu là".
+- **Redaction dùng regex nên có thể bỏ sót,** ví dụ: tên viết thường hoặc họ ít gặp khi câu không nói rõ là người; CMND, hộ chiếu, số tài khoản, ngày sinh không có nhãn đứng trước; mật khẩu chỉ có chữ hoặc có dấu cách; username, link mạng xã hội, IP nội bộ, lương, bệnh lý; dữ liệu mã hóa Base64 hoặc viết bằng chữ.
+- **Một số giá trị cố ý được giữ nguyên để model không hiểu sai yêu cầu:** hạng khách hàng ("khách hàng Kim Cương"), khu vực ("ship đến TP HCM"), số tiền chuyển khoản, và email mẫu như `user@example.com`.
+- **Redaction cũng có thể bắt nhầm,** ví dụ tên đường giống tên người, hoặc từ không dấu đứng ngay sau "mật khẩu là" và "password:".
 - **Không phải sandbox hoàn chỉnh.** Code do model trả về được lọc lệnh nguy hiểm, chạy trong tiến trình riêng, giới hạn 5 giây và không có API key. Cách này giảm rủi ro, không loại bỏ hết.
 - **Review chỉ kiểm tra có báo lỗi hay không,** nên model báo sai chỗ vẫn có thể đạt.
 - **Số liệu so sánh chỉ để tham khảo,** vì mỗi mẫu chạy một lần.

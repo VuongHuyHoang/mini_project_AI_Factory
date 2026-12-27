@@ -24,10 +24,10 @@ FORBIDDEN_NAMES = {
     "eval", "exec", "compile", "open", "input", "getattr", "setattr", "delattr", "globals",
     "locals", "vars", "breakpoint", "help", "memoryview",
 }
-# Module nguy hiểm có thể lấy qua module được phép, ví dụ enum.sys,
-# và string.Formatter vì đọc được thuộc tính ẩn của object.
-FORBIDDEN_ATTRS = {"sys", "os", "builtins", "subprocess", "importlib", "inspect", "modules", "codecs",
-                   "Formatter", "get_field", "vformat"}
+# Module nguy hiểm có thể lấy qua module được phép, ví dụ enum.sys, enum.bltns (builtins),
+# và string.Formatter, attrgetter, methodcaller vì đọc được thuộc tính ẩn của object.
+FORBIDDEN_ATTRS = {"sys", "os", "builtins", "subprocess", "importlib", "inspect", "modules", "codecs", "bltns",
+                   "Formatter", "get_field", "vformat", "attrgetter", "methodcaller"}
 ALLOWED_DUNDERS = {"__init__", "__name__", "__post_init__", "__str__", "__repr__", "__eq__",
                    "__lt__", "__hash__", "__len__", "__iter__", "__next__", "__doc__", "__all__"}
 
@@ -68,6 +68,9 @@ def find_unsafe(tree):
                 return node.id
         elif isinstance(node, ast.Attribute) and _bad_name(node.attr):
             return f".{node.attr}"
+        elif isinstance(node, ast.MatchClass):  # case object(__globals__=g) cũng đọc thuộc tính
+            for name in filter(_bad_name, node.kwd_attrs):
+                return f".{name}"
     return None
 
 

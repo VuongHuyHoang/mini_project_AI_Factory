@@ -12,6 +12,14 @@ CONTEXTS = {
 }
 
 
+# Thẻ đóng bọc dữ liệu trong template. Người dùng gõ các thẻ này có thể thoát ra ngoài và chèn chỉ dẫn.
+CLOSING_TAG = re.compile(r"<(\s*/\s*(?:request|code|context|schema)\s*>)", re.IGNORECASE)
+
+
+def escape_tags(text):
+    return CLOSING_TAG.sub(r"&lt;\1", text)
+
+
 def detect_usecase(request, code=""):
     found = re.search(r"discount|giảm giá|chiết khấu", request + "\n" + code, re.IGNORECASE)
     return "discount" if found else "none"
@@ -22,8 +30,8 @@ def build_prompt(task_type, request, code="", usecase="none", version=None):
     version, template = library.load(task_type, version)
     values = {
         "context": CONTEXTS[usecase].strip(),
-        "request": request.strip(),
-        "code": code.strip() or "(không có)",
+        "request": escape_tags(request.strip()),
+        "code": escape_tags(code.strip()) or "(không có)",
         "schema": SCHEMA.strip(),
     }
     # Thay một lượt để nội dung người dùng chứa {{...}} không bị thay tiếp.

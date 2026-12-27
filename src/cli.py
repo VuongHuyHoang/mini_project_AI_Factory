@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from src import evaluation, pipeline
-from src.display import Progress, show_error, show_output, show_result
+from src.display import Progress, show_error, show_output, show_result, show_sent
 from src.audit.audit_log import DEFAULT_LOG
 from src.runner.base import RunnerError
 from src.runner.mock_client import SCENARIOS
@@ -55,7 +55,7 @@ def read_code(path):
         fail(f"File code không ở dạng UTF-8: {path}", "Mở file bằng editor rồi lưu lại với encoding UTF-8")
 
 
-def demo(tool, log_path):
+def demo(tool, log_path, show_prompt=False):
     samples = evaluation.load_samples()
     for label in ("safe", "redacted", "blocked"):
         sample = next(s for s in samples if s["expected"] == label)
@@ -64,6 +64,7 @@ def demo(tool, log_path):
             result = pipeline.run(sample["task_type"], sample["request"], sample["code"],
                                   runner=get_runner(tool, sample["task_type"]), log_path=log_path,
                                   sample_id=sample["id"], on_step=progress.step)
+        show_sent(result.sent, result.entry, show_prompt)
         show_result(result.entry, f"TÌNH HUỐNG {label.upper()} ({sample['id']})")
 
 
@@ -84,12 +85,14 @@ def main(argv=None):
     parser.add_argument("--prompt-version", help="ví dụ generate_v1; mặc định là bản mới nhất")
     parser.add_argument("--prompt", type=int, help="chỉ dùng với evaluate: số phiên bản prompt, ví dụ 1")
     parser.add_argument("--log", type=Path, default=DEFAULT_LOG, help="file audit log")
+    parser.add_argument("--show-prompt", action="store_true",
+                        help="in thêm toàn bộ prompt gửi tới model (dữ liệu đã che)")
     parser.add_argument("--json", action="store_true", help="in kết quả dạng JSON thay vì dạng dễ đọc")
     args = parser.parse_args(argv)
 
     try:
         if args.task == "demo":
-            demo(args.tool, args.log)
+            demo(args.tool, args.log, args.show_prompt)
             return 0
         if args.task == "evaluate":
             path, _ = evaluation.evaluate(args.tool, args.prompt)
@@ -108,8 +111,10 @@ def main(argv=None):
     except (OSError, ValueError, RunnerError) as error:
         fail(str(error), HELP_HINT)
     if args.json:
-        print(json.dumps({"result": result.entry, "output": result.output}, ensure_ascii=False, indent=2))
+        sent = result.sent and {k: v for k, v in result.sent.items() if k != "prompt" or args.show_prompt}
+        print(json.dumps({"result": result.entry, "sent": sent, "output": result.output}, ensure_ascii=False, indent=2))
         return 0
+    show_sent(result.sent, result.entry, args.show_prompt)
     if result.output:
         show_output(result.output)
     show_result(result.entry)

@@ -1,48 +1,20 @@
 """Bước 2: phân loại Safe / Redacted / Blocked và che dữ liệu nhạy cảm.
 
 Kết quả chỉ chứa loại dữ liệu và số lượng, không chứa giá trị gốc.
-Nhận diện bằng regex nên không bắt được mọi trường hợp.
+Nhận diện bằng regex nên không bắt được mọi trường hợp. Quy tắc nằm trong rules.py và names.py.
 """
 import re
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass
 
-I = re.IGNORECASE
+from src.redact.names import ADDRESS_RULES, NAME_RULES
+from src.redact.rules import (
+    BLOCK_RULES, CARD, EMAIL, IBAN, LABELLED, NATIONAL_ID, PHONE, REQUEST_PASSWORD, UUID)
 
-# Có một trong các loại này thì dừng pipeline.
-BLOCK_RULES = {
-    "private_key": [re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")],
-    "api_key": [
-        re.compile(r"\b(?:sk-[\w-]{16,}|AIza[\w-]{30,}|AKIA[0-9A-Z]{16}|gsk_\w{20,}|gh[pousr]_\w{20,})"),
-        re.compile(r"\beyJ[\w-]{8,}\.[\w-]{8,}"),  # JWT
-        re.compile(r"\bBearer\s+(?!eyJ)(?=\S*\d)[\w.~+/-]{16,}", I),
-        re.compile(r"(?:api[_ -]?key|secret|token)[\"']?\s*[:=]\s*[\"']?(?=[\w-]*\d)[\w-]{12,}", I),
-    ],
-    "password": [
-        # Giá trị nằm trong nháy, hoặc có chữ số. Không bắt `password = input()`.
-        re.compile(
-            r"(?:password|passwd|pwd|\bpass|mật khẩu|mat khau)[\"']?\s*(?:[:=]|là\b|la\b)\s*"
-            r"(?:[\"'][^\"'\n]{4,}[\"']|(?=\S*\d)[^\s\"'()\[\]]{6,}(?![\w(\[.]))", I),
-        # Mật khẩu toàn chữ không dấu: chỉ bắt sau nhãn tiếng Việt, vì `password: str` là code bình thường.
-        re.compile(
-            r"(?:mật khẩu|mat khau)\s*(?:[:=]|là\b|la\b)\s*"
-            r"(?!(?:string|required|optional|truong)\b)[a-z]{6,}(?![\w(\[]|\.\w)", I),
-        # Mật khẩu trong đường dẫn, ví dụ postgres://user:matkhau@host. Bỏ qua chỗ điền như {password}.
-        re.compile(r"://[^\s:/@]*:(?![{<$*%\[])[^\s/@]+@"),
-    ],
-    "confidential_marker": [
-        re.compile(r"\bconfidential\b|\binternal use only\b|tuyệt mật|tài liệu mật(?! khẩu)|lưu hành nội bộ", I),
-    ],
-}
-
-EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-CARD = re.compile(r"(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)")
-NATIONAL_ID = re.compile(r"(?<![\w-])0\d{11}(?!\w)")
-PHONE = re.compile(r"(?<!\d)(?:\+84|0)(?:[ .-]?\d){9}(?!\d)")
-NAME = re.compile(
-    r"((?:tên khách hàng|khách hàng|họ tên|họ và tên|customer(?:[_ ]name)?)[\"']?\s*[:=]\s*[\"']?)"
-    r"([^\W\d_]+(?: [^\W\d_]+)+)", I)
+# Ký tự vô hình có thể chèn vào giữa để né bộ lọc, và số toàn khổ ０-９.
+CLEAN = dict.fromkeys([0xAD, 0x2060, 0xFEFF, *range(0x200B, 0x2010), *range(0x202A, 0x202F)])
+CLEAN |= {0xFF10 + i: str(i) for i in range(10)}
 
 
 @dataclass
@@ -59,37 +31,71 @@ def _luhn_ok(text):
     return sum(digits) % 10 == 0
 
 
+def _iban_ok(text):
+    text = text.replace(" ", "")
+    return int("".join(str(int(c, 36)) for c in text[4:] + text[:4])) % 97 == 1
+
+
+def _is_phone(match):
+    """Dãy số nằm trong UUID, hoặc trong chuỗi dài lẫn chữ như mã hash, không phải số điện thoại."""
+    text = match.string
+    left = re.search(r"[A-Za-z0-9-]*$", text[max(0, match.start() - 40):match.start()]).group()
+    right = re.match(r"[A-Za-z0-9-]*", text[match.end():match.end() + 40]).group()
+    if UUID.search(left + match.group() + right):
+        return False
+    left, right = left.rsplit("-", 1)[-1], right.split("-", 1)[0]
+    return not (left or right) or len(left + match.group() + right) < 16
+
+
 def _redact_one(text, counts):
-    def mask(kind, accept=lambda value: True):
+    def mask(kind, accept=lambda match: True):
         def replace(match):
-            if not accept(match.group()):
+            if not accept(match):
                 return match.group()
             counts[kind] += 1
             return f"[{kind.upper()}]"
         return replace
 
-    def mask_name(match):
-        words = match.group(2).split(" ")
-        n = 0
-        while n < len(words) and words[n][0].isupper():
-            n += 1
-        if n < 2:  # tránh che nhầm một từ đơn trong code
-            return match.group()
-        counts["customer_name"] += 1
-        return match.group(1) + " ".join(["[CUSTOMER_NAME]"] + words[n:])
+    def mask_labelled(kind):
+        def replace(match):
+            counts[kind] += 1
+            return f"{match.group(1)}[{kind.upper()}]"
+        return replace
+
+    def mask_after(text, kind, label, measure):
+        """Che phần ngay sau nhãn. measure trả về số ký tự cần che, 0 nếu không phải dữ liệu nhạy cảm."""
+        parts, done = [], 0
+        for match in label.finditer(text):
+            start = match.end()
+            length = measure(text, start) if start >= done else 0
+            if length:
+                counts[kind] += 1
+                parts += [text[done:start], f"[{kind.upper()}]"]
+                done = start + length
+        return "".join(parts) + text[done:]
 
     text = EMAIL.sub(mask("email"), text)
-    text = CARD.sub(mask("card_number", _luhn_ok), text)
+    for kind, pattern in LABELLED:
+        text = pattern.sub(mask_labelled(kind), text)
+    text = IBAN.sub(mask("bank_account", lambda m: _iban_ok(m.group())), text)
+    text = CARD.sub(mask("card_number", lambda m: _luhn_ok(m.group())), text)
     text = NATIONAL_ID.sub(mask("national_id"), text)
-    text = PHONE.sub(mask("phone"), text)
-    return NAME.sub(mask_name, text)
+    text = PHONE.sub(mask("phone", _is_phone), text)
+    # Địa chỉ trước tên người, để "12 Nguyễn Trãi" không bị coi là tên
+    for rule in ADDRESS_RULES + NAME_RULES:
+        text = mask_after(text, *rule)
+    return text
 
 
-def redact(*texts):
-    texts = [unicodedata.normalize("NFC", t) for t in texts]
+def redact(request, *others):
+    """`request` là nội dung yêu cầu; `others` là code kèm theo."""
+    texts = [unicodedata.normalize("NFC", t.translate(CLEAN)) for t in (request, *others)]
     counts = Counter()
     for kind, patterns in BLOCK_RULES.items():
-        found = sum(len({m.start() for p in patterns for m in p.finditer(t)}) for t in texts)
+        starts = [{m.start() for p in patterns for m in p.finditer(t)} for t in texts]
+        if kind == "password":
+            starts[0] |= {m.start() for m in REQUEST_PASSWORD.finditer(texts[0])}
+        found = sum(map(len, starts))
         if found:
             counts[kind] = found
     status = "blocked" if counts else None

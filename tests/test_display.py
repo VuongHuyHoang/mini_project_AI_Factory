@@ -6,6 +6,7 @@ import pytest
 
 from src import display
 from src.cli import main
+from src.runner.mock_client import MockRunner
 
 REQUEST = ["generate", "--request", "Viết hàm tính discount"]
 
@@ -109,3 +110,56 @@ def test_code_file_not_utf8(tmp_path, capsys):
     with pytest.raises(SystemExit):
         main(["review", "--request", "x", "--code", str(path)])
     assert "UTF-8" in capsys.readouterr().err
+
+
+def run(tmp_path, capsys, *args):
+    log = tmp_path / "a.jsonl"
+    main([*args, "--log", str(log)])
+    return capsys.readouterr().out, log.read_text(encoding="utf-8")
+
+
+def test_shows_request_after_redaction(tmp_path, capsys):
+    out, log = run(tmp_path, capsys, "generate", "--request", "Viết hàm tính discount cho khách hàng: Trần Thị Lan")
+    assert "YÊU CẦU GỬI TỚI MODEL" in out and "khách hàng: [CUSTOMER_NAME]" in out
+    assert "Trần Thị Lan" not in out + log
+    assert "[CUSTOMER_NAME]" not in log and "Viết hàm" not in log  # nội dung yêu cầu không vào log
+
+
+@pytest.mark.parametrize("extra", [[], ["--show-prompt"], ["--json", "--show-prompt"]])
+def test_blocked_shows_nothing_from_request(tmp_path, capsys, extra):
+    out, _ = run(tmp_path, capsys, "generate", "--request", "Viết hàm login, mật khẩu: Demo12345", *extra)
+    assert "Demo12345" not in out and "login" not in out and "# Role" not in out
+    assert "--json" in extra or "Không gửi gì tới model" in out
+
+
+def test_shows_how_many_values_masked_in_code(tmp_path, capsys):
+    code = tmp_path / "x.py"
+    code.write_text("# lan@example.com, binh@example.com, [EMAIL]\nx = 1\n", encoding="utf-8")
+    out, _ = run(tmp_path, capsys, "debug", "--request", "Sửa giúp", "--code", str(code))
+    assert "Kèm code: 2 dòng, đã che 2 chỗ" in out
+
+
+def test_show_prompt_is_exactly_what_model_receives(tmp_path, capsys, monkeypatch):
+    sent = []
+    generate = MockRunner.generate
+    monkeypatch.setattr(MockRunner, "generate", lambda self, prompt: sent.append(prompt) or generate(self, prompt))
+    out, log = run(tmp_path, capsys, *REQUEST, "--show-prompt")
+    assert "PROMPT ĐẦY ĐỦ (generate_v" in out and sent[0].strip() in out
+    assert "# Role" not in log
+    out, _ = run(tmp_path, capsys, *REQUEST)
+    assert "# Role" not in out
+    out, _ = run(tmp_path, capsys, *REQUEST, "--json", "--show-prompt")
+    data = json.loads(out)
+    assert data["sent"]["request"] == "Viết hàm tính discount" and data["sent"]["prompt"] == sent[0]
+    out, _ = run(tmp_path, capsys, *REQUEST, "--json")
+    assert "prompt" not in json.loads(out)["sent"]
+
+
+def test_long_request_is_shortened(tmp_path, capsys):
+    out, _ = run(tmp_path, capsys, "generate", "--request", "Viết hàm. " * 300)
+    assert "còn 1999 ký tự" in out
+
+
+def test_request_cannot_control_terminal(tmp_path, capsys):
+    out, _ = run(tmp_path, capsys, "generate", "--request", "Viết hàm\033[2J discount", "--show-prompt")
+    assert "\033" not in out
