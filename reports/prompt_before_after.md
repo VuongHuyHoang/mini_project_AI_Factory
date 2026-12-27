@@ -1,10 +1,13 @@
 # Prompt before / after
 
-> Sinh tự động lúc 27/12/2026 16:36 (giờ Việt Nam) bằng `python -m src.cli report`. Không sửa tay.
+> Sinh tự động lúc 27/12/2026 17:49 (giờ Việt Nam) bằng `python -m src.cli report`. Không sửa tay.
 
 ## Kết quả theo phiên bản
 
-**Chưa có dữ liệu.** Cần chạy cùng một model thật với cả hai bản: `python -m src.cli evaluate --tool gemini --prompt 1` rồi `--prompt 2`.
+| Log | Model | Số yêu cầu có trả lời | Lỗi API | JSON đúng ngay lần đầu | Logic đạt | Accept / Fix / Reject | Thời gian TB (ms) | Token vào TB | Token ra TB |
+|---|---|---|---|---|---|---|---|---|---|
+| gemini-v1 | gemini-3.5-flash-lite | 7 | 0 | 4/7 (57%) | 5/7 (71%) | 5 / 2 / 0 | 7549 | 1555 | 1155 |
+| gemini-v2 | gemini-3.5-flash-lite | 7 | 0 | 6/7 (85%) | 4/7 (57%) | 4 / 3 / 0 | 3044 | 1363 | 1023 |
 
 ## generate_v1 → generate_v2
 
