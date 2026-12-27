@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LLM output",
+  "description": "JSON mà LLM phải trả về. Không chứa quyết định Accept/Fix/Reject vì pipeline mới là bên quyết định.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["task_type", "summary", "code", "issues"],
+  "properties": {
+    "task_type": {
+      "enum": ["debug", "review", "generate"]
+    },
+    "summary": {
+      "description": "Tóm tắt kết quả.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "code": {
+      "description": "Code Python hoàn chỉnh. Chỉ được rỗng khi task_type là review.",
+      "type": "string",
+      "maxLength": 20000
+    },
+    "issues": {
+      "description": "Các lỗi tìm thấy. Để mảng rỗng nếu không có.",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["severity", "description"],
+        "properties": {
+          "severity": { "enum": ["low", "medium", "high"] },
+          "description": { "type": "string", "minLength": 1, "maxLength": 500 }
+        }
+      }
+    }
+  },
+  "if": {
+    "required": ["task_type"],
+    "properties": { "task_type": { "enum": ["debug", "generate"] } }
+  },
+  "then": {
+    "properties": { "code": { "minLength": 1 } }
+  }
+}

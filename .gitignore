@@ -1,0 +1,7 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+# Log chạy hằng ngày. Riêng reports/logs/ là evidence nên được commit.
+/logs/
+*.partial

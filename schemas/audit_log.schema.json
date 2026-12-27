@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Audit log entry",
+  "description": "Một dòng trong file JSONL. Mỗi lần chạy pipeline ghi đúng một dòng, kể cả khi bị chặn. Không ghi giá trị nhạy cảm gốc.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "timestamp", "run_id", "task_type", "tool", "model", "prompt_version",
+    "input_status", "redaction", "llm_called", "retry_count",
+    "json_status", "json_errors", "qa", "decision", "reason",
+    "sample_id", "usage"
+  ],
+  "properties": {
+    "timestamp": {
+      "description": "Giờ Việt Nam, ví dụ 2026-12-27T15:00:00+07:00. Vẫn nhận giờ UTC kết thúc bằng Z của log cũ.",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|\\+07:00)$"
+    },
+    "run_id": {
+      "description": "UUID của lần chạy.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "task_type": {
+      "description": "null khi người dùng nhập loại yêu cầu không hợp lệ.",
+      "enum": ["debug", "review", "generate", null]
+    },
+    "tool": {
+      "description": "Runner được chọn. Dùng để phân biệt kết quả mock với model thật.",
+      "enum": ["mock", "gemini", "groq"]
+    },
+    "model": {
+      "description": "Tên model được chọn, kể cả khi chưa gọi tới.",
+      "type": "string",
+      "minLength": 1
+    },
+    "prompt_version": {
+      "description": "Ví dụ debug_v1. null khi pipeline dừng trước bước Prompt Builder.",
+      "type": ["string", "null"],
+      "pattern": "^[a-z_]+_v[0-9]+$"
+    },
+    "input_status": { "enum": ["valid", "invalid"] },
+    "redaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "findings"],
+      "properties": {
+        "status": { "enum": ["safe", "redacted", "blocked", "not_run"] },
+        "findings": {
+          "description": "Chỉ ghi loại dữ liệu và số lượng.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "count"],
+            "properties": {
+              "type": {
+                "enum": [
+                  "api_key", "password", "private_key", "confidential_marker",
+                  "email", "phone", "national_id", "card_number", "customer_name"
+                ]
+              },
+              "count": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      },
+      "if": { "properties": { "status": { "enum": ["redacted", "blocked"] } } },
+      "then": { "properties": { "findings": { "minItems": 1 } } },
+      "else": { "properties": { "findings": { "maxItems": 0 } } }
+    },
+    "llm_called": { "type": "boolean" },
+    "retry_count": { "type": "integer", "minimum": 0, "maximum": 2 },
+    "json_status": {
+      "description": "Kết quả sau lần thử cuối. not_run khi không nhận được câu trả lời từ LLM.",
+      "enum": ["valid", "invalid", "not_run"]
+    },
+    "json_errors": {
+      "description": "Loại lỗi của mọi lần thử, kể cả khi retry sau đó thành công.",
+      "type": "array",
+      "items": { "enum": ["syntax", "missing_field", "enum", "length", "other"] }
+    },
+    "qa": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["syntax", "safety", "logic"],
+      "properties": {
+        "syntax": { "$ref": "#/$defs/check" },
+        "safety": { "$ref": "#/$defs/check" },
+        "logic": { "$ref": "#/$defs/check" }
+      }
+    },
+    "decision": { "enum": ["Accept", "Fix", "Reject"] },
+    "reason": {
+      "description": "Lý do ngắn gọn, không chép lại input của người dùng.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    },
+    "sample_id": {
+      "description": "Mã mẫu khi chạy evaluate, null khi người dùng tự nhập yêu cầu.",
+      "type": ["string", "null"],
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "usage": {
+      "description": "Tổng của mọi lần gọi model trong lần chạy, gồm cả retry. Token là null khi không có số liệu.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["latency_ms", "input_tokens", "output_tokens"],
+      "properties": {
+        "latency_ms": { "type": "integer", "minimum": 0 },
+        "input_tokens": { "type": ["integer", "null"], "minimum": 0 },
+        "output_tokens": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "$comment": "Input invalid thì dừng trước bước redact; input valid thì bắt buộc đã redact.",
+      "if": { "properties": { "input_status": { "const": "invalid" } } },
+      "then": { "properties": { "redaction": { "properties": { "status": { "const": "not_run" } } } } },
+      "else": {
+        "properties": {
+          "task_type": { "type": "string" },
+          "redaction": { "properties": { "status": { "enum": ["safe", "redacted", "blocked"] } } }
+        }
+      }
+    },
+    {
+      "$comment": "Invalid hoặc Blocked thì tuyệt đối không gọi LLM.",
+      "if": { "properties": { "redaction": { "properties": { "status": { "enum": ["blocked", "not_run"] } } } } },
+      "then": { "properties": { "llm_called": { "const": false } } }
+    },
+    {
+      "$comment": "Không gọi LLM thì không có retry hay JSON; đã gọi thì phải có prompt_version.",
+      "if": { "properties": { "llm_called": { "const": false } } },
+      "then": {
+        "properties": {
+          "retry_count": { "const": 0 },
+          "json_status": { "const": "not_run" },
+          "json_errors": { "maxItems": 0 }
+        }
+      },
+      "else": { "properties": { "prompt_version": { "type": "string" } } }
+    },
+    {
+      "$comment": "JSON không hợp lệ thì không chạy QA và phải Reject; hợp lệ thì phải chạy QA.",
+      "if": { "properties": { "json_status": { "const": "valid" } } },
+      "then": {
+        "properties": {
+          "qa": {
+            "properties": {
+              "syntax": { "enum": ["pass", "fail", "not_applicable"] }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "qa": {
+            "properties": {
+              "syntax": { "const": "not_run" },
+              "safety": { "const": "not_run" },
+              "logic": { "const": "not_run" }
+            }
+          },
+          "decision": { "const": "Reject" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "json_status": { "const": "invalid" } } },
+      "then": { "properties": { "json_errors": { "minItems": 1 } } }
+    },
+    {
+      "$comment": "Code không an toàn thì Reject.",
+      "if": { "properties": { "qa": { "properties": { "safety": { "const": "fail" } } } } },
+      "then": { "properties": { "decision": { "const": "Reject" } } }
+    },
+    {
+      "$comment": "Chỉ Accept khi logic đã được kiểm tra và đạt.",
+      "if": { "properties": { "decision": { "const": "Accept" } } },
+      "then": {
+        "properties": {
+          "qa": {
+            "properties": {
+              "syntax": { "enum": ["pass", "not_applicable"] },
+              "safety": { "enum": ["pass", "not_applicable"] },
+              "logic": { "const": "pass" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "$comment": "Chỉ review mới được không có code để kiểm tra.",
+      "if": { "properties": { "task_type": { "enum": ["debug", "generate"] } } },
+      "then": {
+        "properties": {
+          "qa": {
+            "properties": {
+              "syntax": { "enum": ["pass", "fail", "not_run"] },
+              "safety": { "enum": ["pass", "fail", "not_run"] }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "check": {
+      "description": "not_run: pipeline dừng trước bước này. not_applicable: không có gì để kiểm tra, ví dụ review không kèm code hoặc yêu cầu ngoài bài discount.",
+      "enum": ["pass", "fail", "not_run", "not_applicable"]
+    }
+  }
+}
