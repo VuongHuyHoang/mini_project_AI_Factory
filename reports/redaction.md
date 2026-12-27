@@ -1,6 +1,6 @@
 # Báo cáo redaction
 
-> Sinh tự động lúc 27/12/2026 17:49 (giờ Việt Nam) bằng `python -m src.cli report`. Không sửa tay.
+> Sinh tự động lúc 27/12/2026 20:11 (giờ Việt Nam) bằng `python -m src.cli report`. Không sửa tay.
 
 Nguồn: `reports/logs/mock-v2.jsonl`. Phân loại đúng: 10/10 (100%).
 

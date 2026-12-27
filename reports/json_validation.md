@@ -1,6 +1,6 @@
 # Báo cáo JSON
 
-> Sinh tự động lúc 27/12/2026 17:49 (giờ Việt Nam) bằng `python -m src.cli report`. Không sửa tay.
+> Sinh tự động lúc 27/12/2026 20:11 (giờ Việt Nam) bằng `python -m src.cli report`. Không sửa tay.
 
 ## Validator bắt 4 loại lỗi
 
@@ -18,7 +18,7 @@
 |---|---|---|---|---|---|---|
 | gemini-v1 | 7 | 7 | 0 | 0 | 4 | syntax x2, other x1, length x1 |
 | gemini-v2 | 7 | 7 | 0 | 0 | 1 | length x1 |
-| groq-v2 | 7 | 7 | 0 | 0 | 0 | không có |
+| groq-v2 | 7 | 7 | 0 | 0 | 1 | syntax x1 |
 | mock-v2 | 11 | 10 | 1 | 0 | 3 | syntax x4 |
 
 Log `mock` có 2 tình huống cố ý trả JSON lỗi để kiểm tra retry.

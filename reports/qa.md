@@ -1,6 +1,6 @@
 # Báo cáo QA/QC
 
-> Sinh tự động lúc 27/12/2026 17:49 (giờ Việt Nam) bằng `python -m src.cli report`. Không sửa tay.
+> Sinh tự động lúc 27/12/2026 20:11 (giờ Việt Nam) bằng `python -m src.cli report`. Không sửa tay.
 
 Lần chạy có đủ kết quả Syntax / Safety / Logic và quyết định: 44/44 (100%).
 
@@ -19,10 +19,10 @@ Lần chạy có đủ kết quả Syntax / Safety / Logic và quyết định: 
 | gemini-v1 | s4_09 | not_run | not_run | not_run | Reject | Input bị Blocked, không gọi LLM |
 | gemini-v1 | s4_10 | not_run | not_run | not_run | Reject | Input bị Blocked, không gọi LLM |
 | gemini-v2 | s4_01 | pass | pass | pass | Accept | Đạt 120/120 test discount |
-| gemini-v2 | s4_02 | pass | pass | fail | Fix | Logic discount sai: đạt 66/120 test |
-| gemini-v2 | s4_03 | not_applicable | not_applicable | fail | Fix | Review báo lỗi nhưng code đầu vào đạt mọi test |
+| gemini-v2 | s4_02 | pass | pass | pass | Accept | Đạt 120/120 test discount |
+| gemini-v2 | s4_03 | not_applicable | not_applicable | pass | Accept | Kết luận review khớp với kết quả chạy test trên code đầu vào |
 | gemini-v2 | s4_04 | pass | pass | not_applicable | Fix | Chưa kiểm tra được logic, cần người xem lại |
-| gemini-v2 | s4_05 | pass | pass | pass | Accept | Đạt 120/120 test discount |
+| gemini-v2 | s4_05 | pass | pass | fail | Fix | Logic discount sai: đạt 0/120 test |
 | gemini-v2 | s4_06 | pass | pass | pass | Accept | Đạt 120/120 test discount |
 | gemini-v2 | s4_07 | not_applicable | not_applicable | pass | Accept | Kết luận review khớp với kết quả chạy test trên code đầu vào |
 | gemini-v2 | s4_08 | not_run | not_run | not_run | Reject | Input bị Blocked, không gọi LLM |

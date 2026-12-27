@@ -9,7 +9,7 @@ HOLIDAYS = ("2026-01-01", "2026-04-30", "2026-05-01", "2026-09-02", "2027-09-02"
 
 
 def discount_amount(amount, percent):
-    """Nơi duy nhất quy định làm tròn: round down số tiền giảm. Đang chờ mentor xác nhận."""
+    """Nơi duy nhất quy định làm tròn: round down số tiền giảm."""
     return amount * percent // 100
 
 

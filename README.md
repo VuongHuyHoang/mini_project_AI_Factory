@@ -2,11 +2,19 @@
 
 CLI nhận yêu cầu coding (`generate`, `debug`, `review`), che dữ liệu nhạy cảm, gọi LLM, kiểm tra kết quả rồi ra quyết định **Accept / Fix / Reject**. Mỗi lần chạy ghi một dòng audit log.
 
-Mini project NTU Internship 12/2026. Repo chỉ dùng mock data.
+> Mini project Internship 12/2026. Repo chỉ dùng mock data.
 
-## Setup
+**Điểm chính**
 
-Cần Python 3.10 trở lên. Lệnh dưới đây dùng cho PowerShell.
+- **An toàn trước:** input bị Blocked thì dừng ngay, không gọi LLM.
+- **Kiểm tra bằng cách chạy thật:** code cho bài discount phải đạt đủ 120 trường hợp test mới được Accept.
+- **Chạy được ngay:** mặc định dùng `mock`, không cần API key.
+
+**Mục lục:** [Cài đặt](#cài-đặt) · [Chạy nhanh](#chạy-nhanh) · [Các lệnh](#các-lệnh) · [Dùng model thật](#dùng-model-thật) · [Kiến trúc](#kiến-trúc) · [Quy tắc](#quy-tắc) · [Báo cáo](#báo-cáo) · [Giới hạn](#giới-hạn) · [Attribution](#attribution)
+
+## Cài đặt
+
+Cần Python 3.10 trở lên. Mở PowerShell tại thư mục dự án rồi chạy:
 
 ```powershell
 python -m venv .venv
@@ -16,31 +24,60 @@ python -m pip install -r requirements.txt
 
 Trên macOS/Linux, thay dòng thứ hai bằng `source .venv/bin/activate`.
 
-## Chạy nhanh, không cần API key
+## Chạy nhanh
+
+Không cần API key.
 
 ```powershell
 python -m src.cli demo
 python -m pytest
 ```
 
-`demo` chạy 3 tình huống Safe / Redacted / Blocked bằng `mock`, tức là câu trả lời soạn sẵn, không phải model thật.
+`demo` chạy 3 tình huống Safe, Redacted và Blocked bằng `mock`, tức là câu trả lời soạn sẵn, không phải model thật. Ví dụ tình huống Blocked:
+
+```text
+── TÌNH HUỐNG BLOCKED (s4_08) ─────────────────────────────────────────
+Model       mock-ok (tool: mock)
+Prompt      chưa tạo
+Dữ liệu     BLOCKED - phát hiện: api_key x1
+Gọi LLM     KHÔNG
+QA          - syntax (không chạy)   - safety (không chạy)   - logic (không chạy)
+Quyết định  REJECT - Input bị Blocked, không gọi LLM
+```
 
 ## Các lệnh
 
+Mọi lệnh đều bắt đầu bằng `python -m src.cli`.
+
 | Lệnh | Tác dụng |
 |---|---|
-| `python -m src.cli generate --request "Viết hàm tính discount"` | Xử lý một yêu cầu |
-| `python -m src.cli review --request "Review hàm này" --code samples/buggy_discount.py` | `debug` và `review` phải kèm file code |
-| `python -m src.cli demo` | Chạy 3 tình huống mẫu |
-| `python -m src.cli evaluate --tool mock` | Chạy cả bộ samples, lưu log vào `reports/logs/` |
-| `python -m src.cli report` | Sinh báo cáo trong `reports/` từ log |
+| `generate --request "Viết hàm tính discount"` | Viết code mới |
+| `debug --request "Sửa hàm này" --code samples/buggy_discount.py` | Tìm và sửa lỗi, phải kèm file code |
+| `review --request "Review hàm này" --code samples/buggy_discount.py` | Nhận xét code, phải kèm file code |
+| `demo` | Chạy 3 tình huống mẫu |
+| `evaluate --tool mock` | Chạy cả bộ samples, lưu log vào `reports/logs/` |
+| `report` | Sinh báo cáo trong `reports/` từ log |
 
-Tùy chọn thường dùng: `--json` (in dạng JSON), `--tool mock|gemini|groq`, `--scenario` (lỗi giả lập của mock), `--usecase discount|none`, `--prompt-version generate_v1`. Xem đủ bằng `python -m src.cli --help`.
+| Tùy chọn | Ý nghĩa |
+|---|---|
+| `--tool mock\|gemini\|groq` | Chọn nơi xử lý, mặc định là `mock` |
+| `--json` | In kết quả dạng JSON |
+| `--usecase discount\|none` | Tự chỉ định loại bài thay vì để pipeline nhận diện |
+| `--prompt-version generate_v1` | Chọn phiên bản prompt cho một yêu cầu, mặc định là bản mới nhất |
+| `--prompt 1` | Chọn phiên bản prompt cho `evaluate` |
+| `--scenario wrong_logic` | Giả lập lỗi khi dùng `mock` |
+
+Xem đủ tùy chọn bằng `python -m src.cli --help`. Audit log của các lệnh chạy lẻ và `demo` nằm trong `logs/audit.jsonl`.
 
 ## Dùng model thật
 
-1. Chép `.env.example` thành `.env` rồi điền `GEMINI_API_KEY` và `GROQ_API_KEY`. File `.env` đã nằm trong `.gitignore`.
-2. Chạy:
+| Tool | Model mặc định | API key | Biến để đổi model |
+|---|---|---|---|
+| `gemini` | `gemini-3.5-flash-lite` | `GEMINI_API_KEY` | `GEMINI_MODEL` |
+| `groq` | `openai/gpt-oss-120b` | `GROQ_API_KEY` | `GROQ_MODEL` |
+
+1. Chép `.env.example` thành `.env`, rồi điền `GEMINI_API_KEY` và `GROQ_API_KEY`. File `.env` đã nằm trong `.gitignore`.
+2. Chạy bộ samples và sinh báo cáo:
 
 ```powershell
 python -m src.cli evaluate --tool gemini
@@ -48,9 +85,12 @@ python -m src.cli evaluate --tool groq
 python -m src.cli report
 ```
 
-Model mặc định là `gemini-3.5-flash-lite` và `openai/gpt-oss-120b` (chạy trên Groq), đổi được trong `.env`. Cả hai có gói miễn phí nhưng giới hạn số lần gọi. Gói miễn phí của Groq khoảng 8.000 token mỗi phút, nên `evaluate --tool groq` có thể phải chờ giữa các mẫu; input quá dài sẽ bị từ chối. Thời gian trong báo cáo gồm cả lúc chờ này. Mỗi mẫu không bị Blocked gọi model 1 lần, tối đa 3 lần nếu JSON lỗi, chưa kể SDK tự gọi lại khi lỗi mạng hoặc quá tải.
+Để có số liệu so sánh prompt before/after, chạy thêm `evaluate --tool gemini --prompt 1` trước khi chạy `report`.
 
-Chỉ dùng mock data: Google dùng nội dung gửi qua gói miễn phí để cải thiện sản phẩm, còn Groq có thể lưu tạm tối đa 30 ngày khi xử lý sự cố.
+- **Đổi model:** điền tên model vào `GEMINI_MODEL` hoặc `GROQ_MODEL` trong `.env`. Để trống thì dùng model mặc định.
+- **Số lần gọi:** mỗi mẫu không bị Blocked gọi model 1 lần, tối đa 3 lần nếu JSON lỗi, chưa kể SDK tự gọi lại khi lỗi mạng hoặc quá tải.
+- **Thời gian chờ:** gói miễn phí có giới hạn. Với `groq` là khoảng 8.000 token mỗi phút, nên có thể phải chờ giữa các mẫu. Thời gian trong báo cáo gồm cả lúc chờ này.
+- **Dữ liệu:** chỉ gửi mock data, vì nhà cung cấp model có thể lưu hoặc sử dụng nội dung gửi qua gói miễn phí.
 
 ## Kiến trúc
 
@@ -62,6 +102,7 @@ flowchart TD
     C -->|Blocked: không gọi LLM| R
     C --> D[3-4. Prompt Builder + Library]
     D --> E[5. Model Runner]
+    E -->|Không gọi được model| R
     E --> F[6. JSON Validator]
     F -->|JSON lỗi, retry tối đa 2 lần| E
     F -->|Hết số lần retry| R
@@ -76,44 +117,71 @@ flowchart TD
 | `src/pipeline.py` | Nối các bước, nên đọc đầu tiên |
 | `src/guard/`, `src/redact/` | Kiểm tra input, phân loại và che dữ liệu |
 | `src/prompt/`, `prompts/` | Ghép prompt Role / Context / Task, template `v1` và `v2` |
-| `src/runner/` | `mock`, `gemini`, `groq` |
+| `src/runner/` | Gọi `mock`, `gemini`, `groq` qua một interface chung |
 | `src/validator/`, `schemas/` | Kiểm tra JSON theo schema |
-| `src/qa/` | Đáp án discount, chạy code sinh ra, ra quyết định |
+| `src/qa/` | Đáp án discount, chạy code được sinh ra, ra quyết định |
 | `src/audit/` | Ghi log JSONL |
 | `src/cli.py`, `src/display.py` | Nhận lệnh và in kết quả ra terminal |
 | `src/evaluation.py`, `src/reporting/` | Chạy bộ samples và sinh báo cáo |
-| `samples/` | Mock data |
+| `samples/` | Mock data: 10 samples và một file code có lỗi |
+| `tests/` | Test tự động |
 | `reports/` | Evidence do pipeline sinh ra |
+| `docs/` | User stories, backlog và attribution |
 
-## Quy tắc quyết định
+## Quy tắc
+
+### Phân loại dữ liệu
+
+| Loại | Dữ liệu | Xử lý |
+|---|---|---|
+| Safe | Không phát hiện dữ liệu nhạy cảm | Đi tiếp |
+| Redacted | Email, số điện thoại, CCCD, số thẻ, tên khách hàng | Thay bằng nhãn như `[EMAIL]` rồi đi tiếp |
+| Blocked | API key, mật khẩu, private key, tài liệu mật | Dừng, không gọi LLM |
+
+Log chỉ ghi loại dữ liệu và số lượng, không ghi giá trị gốc.
+
+### Quyết định
 
 | Quyết định | Khi nào |
 |---|---|
-| Accept | JSON hợp lệ, syntax và safety không lỗi, **logic đã được kiểm tra và đạt** |
-| Fix | Code sai cú pháp, sai logic, hoặc chưa kiểm tra được logic |
-| Reject | Input invalid hoặc Blocked, JSON vẫn lỗi sau 2 lần retry, code không an toàn, không gọi được model |
+| **Accept** | JSON hợp lệ, syntax và safety không lỗi, logic đã được kiểm tra và đạt |
+| **Fix** | Code sai cú pháp, sai logic, hoặc chưa kiểm tra được logic |
+| **Reject** | Input invalid hoặc Blocked, JSON vẫn lỗi sau 2 lần retry, code không an toàn, không gọi được model |
 
-Chỉ bài discount có đáp án để kiểm tra logic. Yêu cầu khác nhận Fix kèm lý do cần người xem lại, không có nghĩa là code sai.
+- Chỉ bài discount có đáp án để kiểm tra logic. Yêu cầu khác cao nhất chỉ nhận Fix vì cần người xem lại, không có nghĩa là code sai.
+- Với `review`, pipeline chạy test trên code đầu vào rồi so với kết luận của model. Code có lỗi thì model phải báo; code đúng thì model không được báo lỗi `medium` hoặc `high`.
 
-Với `review`, pipeline chạy test trên code đầu vào rồi so với kết luận của model: code có lỗi thì model phải báo, code đúng thì model không được báo lỗi `medium` hoặc `high`.
+### Bài discount
+
+| Giá trị đơn hàng (đồng) | Ngày thường | Ngày lễ |
+|---|---|---|
+| Dưới 1.000.000 | 0% | 0% |
+| Từ 1.000.000 đến dưới 5.000.000 | 5% | 10% |
+| Từ 5.000.000 đến dưới 10.000.000 | 10% | 15% |
+| Từ 10.000.000 | 15% | 18% (20% bị giới hạn) |
+
+Ngày lễ gồm 01/01, 30/04, 01/05 và 02/09. Số tiền giảm được làm tròn xuống đến đồng. Giá trị âm phải báo lỗi.
 
 ## Báo cáo
 
-| File trong `reports/` | Nội dung |
+| File | Nội dung |
 |---|---|
-| `model_comparison.md` | So sánh Gemini và Groq, không bao giờ dùng số liệu mock |
-| `redaction.md` | Kết quả phân loại từng mẫu |
-| `qa.md` | Syntax / Safety / Logic và quyết định của mọi lần chạy, bảng test discount |
-| `json_validation.md` | 4 loại lỗi JSON và số lần retry |
-| `prompt_before_after.md` | Khác biệt giữa template `v1` và `v2` |
+| [model_comparison.md](reports/model_comparison.md) | So sánh Gemini và Groq, không dùng số liệu mock |
+| [prompt_before_after.md](reports/prompt_before_after.md) | Khác biệt và kết quả giữa prompt `v1` và `v2` |
+| [redaction.md](reports/redaction.md) | Kết quả phân loại 10 samples |
+| [qa.md](reports/qa.md) | Syntax / Safety / Logic và quyết định của mọi lần chạy, bảng test discount |
+| [json_validation.md](reports/json_validation.md) | 4 loại lỗi JSON và số lần retry |
+
+Các báo cáo được sinh từ log trong `reports/logs/`, không sửa tay.
 
 ## Giới hạn
 
-- Redaction dùng regex nên có thể bỏ sót, ví dụ tên người không có nhãn "khách hàng:", địa chỉ, số tài khoản, mã nhân viên, hoặc mật khẩu toàn chữ không đặt trong nháy sau nhãn tiếng Anh. Ngược lại, có thể chặn nhầm một từ không dấu đứng ngay sau "mật khẩu là".
-- Chạy code AI sinh ra được giảm rủi ro bằng cách lọc lệnh nguy hiểm, dùng tiến trình riêng, timeout 5 giây và không truyền API key. Đây không phải sandbox hoàn chỉnh.
-- Khi review, model có thể báo sai chỗ mà vẫn đạt, vì pipeline chỉ kiểm tra có báo lỗi hay không.
-- Round down đang áp dụng cho số tiền giảm. Muốn đổi thì sửa `discount_amount` trong `src/qa/discount_spec.py`, `prompts/context_discount.md` và code mẫu trong `src/runner/mock_client.py`.
+- **Redaction dùng regex nên có thể bỏ sót,** ví dụ tên người không có nhãn "khách hàng:", địa chỉ, số tài khoản, mã nhân viên, hoặc mật khẩu toàn chữ không đặt trong nháy sau nhãn tiếng Anh. Ngược lại, có thể chặn nhầm một từ không dấu đứng ngay sau "mật khẩu là".
+- **Không phải sandbox hoàn chỉnh.** Code do model trả về được lọc lệnh nguy hiểm, chạy trong tiến trình riêng, giới hạn 5 giây và không có API key. Cách này giảm rủi ro, không loại bỏ hết.
+- **Review chỉ kiểm tra có báo lỗi hay không,** nên model báo sai chỗ vẫn có thể đạt.
+- **Số liệu so sánh chỉ để tham khảo,** vì mỗi mẫu chạy một lần.
+- **Cách làm tròn** đang áp dụng cho số tiền giảm. Muốn đổi, sửa `discount_amount` trong `src/qa/discount_spec.py`, `prompts/context_discount.md` và code mẫu trong `src/runner/mock_client.py`.
 
 ## Attribution
 
-Phần lớn code và tài liệu được AI hỗ trợ viết. Xem [docs/ai_attribution.md](docs/ai_attribution.md).
+Công cụ, mục đích sử dụng và phần đóng góp của nhóm cho từng phần việc được ghi trong [docs/ai_attribution.md](docs/ai_attribution.md).

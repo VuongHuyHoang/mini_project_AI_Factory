@@ -1,6 +1,6 @@
 # Safe AI Coding Assistant Pipeline
 
-Mini project NTU Internship 12/2026. **Hạn nộp: 28/12/2026.**
+Mini project Internship 12/2026. **Hạn nộp: 28/12/2026.**
 Trả lời, viết README và báo cáo bằng tiếng Việt. Giữ thuật ngữ kỹ thuật bằng tiếng Anh.
 
 Nhãn trong file này:
@@ -66,7 +66,7 @@ Các test bắt buộc:
 
 Test làm tròn bổ sung: 1.234.567 × 5% = 61.728,35 → 61.728.
 
-[Đề xuất] Tính bằng số nguyên (`amount * percent // 100`), không dùng float. Tạm hiểu round down áp dụng cho số tiền giảm; đang chờ mentor xác nhận nên cần đặt logic này ở một chỗ để dễ sửa.
+[Đề xuất] Tính bằng số nguyên (`amount * percent // 100`), không dùng float. Round down áp dụng cho số tiền giảm; đặt logic này ở một chỗ để dễ sửa.
 
 ## 5. Tiêu chí đạt [Đề bài]
 
@@ -135,7 +135,7 @@ Chạy test sau mỗi lần sửa. Sửa prompt hoặc samples thì phải chạ
 - Tự quản lý API key trong `.env`.
 - Cho phép trước mỗi lần chạy model thật. Claude Code chạy lệnh và báo trước số lần gọi.
 - Đọc hiểu, sửa code và ghi đúng phần người viết/sửa trong attribution.
-- Hỏi mentor, peer review, đưa lên GitHub, quay demo, nộp bài.
+- Peer review, đưa lên GitHub, quay demo, nộp bài.
 
 ## 11. Quy tắc bắt buộc
 
@@ -145,7 +145,7 @@ Chạy test sau mỗi lần sửa. Sửa prompt hoặc samples thì phải chạ
 - Không tự khẳng định phần nào do người viết; để trống cho người dùng điền.
 - Chỉ commit hoặc push khi người dùng yêu cầu.
 
-## 12. Điểm chưa rõ, cần hỏi mentor
+## 12. Cách hiểu đang áp dụng
 
-- Round down áp dụng cho số tiền giảm hay số tiền phải trả?
-- "So sánh ≥ 2 approaches" ở slide 4 là 2 model hay 2 cách làm khác nhau?
+- Round down áp dụng cho số tiền giảm, không phải số tiền phải trả.
+- "So sánh ≥ 2 approaches" ở slide 4 là so sánh 2 model: Gemini và Groq.
