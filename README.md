@@ -14,7 +14,7 @@ CLI nhận yêu cầu coding (`generate`, `debug`, `review`), che dữ liệu nh
 
 ## Cài đặt
 
-Cần Python 3.10 trở lên. Mở PowerShell tại thư mục dự án rồi chạy:
+Cần Python 3.10 trở lên. Mở PowerShell tại thư mục dự án rồi chạy lần lượt:
 
 ```powershell
 python -m venv .venv
@@ -22,7 +22,31 @@ python -m venv .venv
 python -m pip install -r requirements.txt
 ```
 
-Trên macOS/Linux, thay dòng thứ hai bằng `source .venv/bin/activate`.
+| Lệnh | Tác dụng |
+|---|---|
+| `python -m venv .venv` | Tạo bản Python riêng cho dự án trong thư mục `.venv`, chỉ cần làm một lần |
+| `.venv\Scripts\Activate.ps1` | Kích hoạt `.venv`, để lệnh `python` dùng bản Python riêng này |
+| `python -m pip install -r requirements.txt` | Cài thư viện vào `.venv`, chỉ cần làm một lần |
+
+Kích hoạt thành công thì đầu dòng lệnh có chữ `(.venv)`. **Mỗi lần mở cửa sổ terminal mới phải kích hoạt lại.** Gõ `deactivate` để tắt.
+
+Lệnh kích hoạt tùy theo terminal:
+
+| Terminal | Lệnh |
+|---|---|
+| PowerShell | `.venv\Scripts\Activate.ps1` |
+| Command Prompt | `.venv\Scripts\activate.bat` |
+| Git Bash trên Windows | `source .venv/Scripts/activate` |
+| macOS/Linux | `source .venv/bin/activate` |
+
+**Lỗi thường gặp**
+
+| Lỗi | Cách xử lý |
+|---|---|
+| `No module named 'jsonschema'` hoặc tên thư viện khác | Chưa kích hoạt `.venv` hoặc chưa cài thư viện. Kích hoạt rồi chạy lại lệnh cài |
+| `running scripts is disabled on this system` | Chạy `Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned`, rồi kích hoạt lại. Lệnh này chỉ có tác dụng trong cửa sổ đang mở |
+
+Không muốn kích hoạt thì thay `python` bằng đường dẫn đầy đủ, ví dụ `.venv\Scripts\python.exe -m src.cli demo`.
 
 ## Chạy nhanh
 
