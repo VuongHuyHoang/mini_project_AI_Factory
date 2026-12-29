@@ -5,3 +5,6 @@ __pycache__/
 # Log chạy hằng ngày. Riêng reports/logs/ là evidence nên được commit.
 /logs/
 *.partial
+
+# Hướng dẫn riêng cho Claude Code trên máy từng người
+CLAUDE.md
