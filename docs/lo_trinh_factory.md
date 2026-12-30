@@ -1,0 +1,177 @@
+# Lộ trình xây AI factory
+
+File này cho biết **đang ở đâu, việc tiếp theo là gì**. Đọc file này đầu tiên khi bắt đầu một phiên làm việc.
+
+- Vì sao thiết kế như vậy: [thiet_ke_factory.md](thiet_ke_factory.md). Nếu hai file mâu thuẫn, theo bản thiết kế và sửa lại file này.
+- Các bước chi tiết: mỗi phase có một file `ke_hoach_giai_doan_<số>.md`, viết ngay trước khi làm phase đó.
+
+## Đang ở đâu
+
+| Phase | Kết quả khi xong | Trạng thái |
+|---|---|---|
+| 0. Thử nghiệm | Biết Antigravity dùng được, an toàn và tốn bao nhiêu hạn mức | Đạt, chờ người dùng duyệt |
+| 1. Bộ khung app | Một app mẫu có API, web, mobile, đăng nhập | Chưa làm |
+| 2. Factory làm app CRUD | Gõ yêu cầu, nhận app quản lý công việc | Chưa làm |
+| 3. Ổn định | Làm được nhiều app khác nhau, có số liệu | Chưa làm |
+| 4. Mạng xã hội | App mạng xã hội doanh nghiệp | Chưa làm, quyết định sau phase 3 |
+| 5. Vận hành | Người khác cài và dùng được theo tài liệu | Chưa làm |
+
+**Việc tiếp theo:** người dùng duyệt kết quả phase 0, sau đó viết kế hoạch chi tiết cho phase 1.
+
+## Quy tắc khi làm
+
+1. Làm xong một việc thì đánh dấu `[x]` và cập nhật bảng trên ngay.
+2. Chỉ đánh dấu xong khi đã chạy kiểm tra và đọc kết quả.
+3. Hết mỗi phase thì dừng, trình người dùng, chờ duyệt mới sang phase sau.
+4. Hỏi trước khi cài phần mềm, gọi model thật (báo số lần), commit hoặc push.
+5. Không sửa `main` và pipeline cũ. Sau mỗi phase: 575 test cũ vẫn đạt, `git diff main -- src tests schemas prompts` rỗng.
+6. Quyết định mới của người dùng ghi vào mục "Nhật ký quyết định".
+
+Test: `python -m pytest tests_factory` cho factory, `python -m pytest` cho pipeline cũ.
+
+## Phase 0: Thử nghiệm Antigravity
+
+Chi tiết: [ke_hoach_giai_doan_0.md](ke_hoach_giai_doan_0.md).
+
+- [x] Viết phần gọi Antigravity CLI và dừng tiến trình khi quá giờ
+- [x] Viết phần kiểm tra cài đặt để không phát sinh phí
+- [x] Viết 5 bài thử và phần sinh báo cáo
+- [x] Agent khác review, sửa lỗi
+- [x] Người dùng cài và đăng nhập Antigravity CLI
+- [x] Chạy thật 5 lần gọi
+- [ ] Người dùng xem kết quả và quyết định
+
+**Xong khi:** báo cáo `reports/factory/phase0.md` đạt đủ 6 tiêu chí.
+
+**Kết quả ngày 30/12/2026:** đạt 6 trên 6, số liệu gốc trong [báo cáo](../reports/factory/phase0.md).
+
+- 4 trên 4 bài viết code đạt test ngay lần đầu. Sandbox chặn ghi ra ngoài.
+- Cả 5 lần gọi dùng khoảng 2,2% hạn mức tuần và 2,8% hạn mức 5 giờ. Hạn mức tuần sẽ là giới hạn chính, vì dùng hết một lượt 5 giờ là đã mất phần lớn hạn mức tuần.
+- Số hạn mức sau từng lần gọi cập nhật không đều, nên chỉ dùng số tổng, không dùng số của từng lần.
+- Mỗi lần gọi tốn khoảng 20.000 token dù việc rất nhỏ. Vì vậy không chia việc quá vụn.
+- Các bài đều nhỏ, chưa nói lên khả năng làm chức năng đủ API, giao diện và mobile.
+
+## Phase 1: Bộ khung app
+
+Chưa có AI factory ở phase này. Mục tiêu là có một nền tốt để agent viết thêm vào.
+
+- [ ] Viết kế hoạch chi tiết, tra phiên bản thư viện từ tài liệu chính thức
+- [ ] Hỏi người dùng trước khi cài thư viện npm, trình duyệt để test, tạo máy ảo Android
+- [ ] API: đăng ký, đăng nhập, đăng xuất, phân quyền, database SQLite, dữ liệu mẫu
+- [ ] Giao diện Expo dùng chung cho web và mobile: đăng nhập, danh sách, biểu mẫu, báo lỗi
+- [ ] Một chức năng mẫu đủ API, giao diện, test
+- [ ] Một lệnh để cài, build và chạy hết test
+- [ ] Thử giới hạn quyền khi build và test, ghi rõ phần nào không giới hạn được
+- [ ] Đo xem máy ảo Android có chạy nổi trên máy 16 GB RAM không
+
+**Xong khi:**
+
+- Tạo app mới từ bộ khung ở thư mục trống, một lệnh là build và test đạt 100%.
+- Đăng nhập và dùng chức năng mẫu được trên web và máy ảo Android, có ảnh chụp.
+- Dữ liệu tạo trên web hiện trên mobile.
+
+## Phase 2: Factory làm app CRUD đầu tiên
+
+### 2A. Phân tích và duyệt đặc tả
+
+- [ ] Viết kế hoạch chi tiết cho phase 2
+- [ ] Schema đặc tả và phần kiểm tra
+- [ ] Agent phân tích dùng Gemini, dự phòng Groq
+- [ ] Lệnh `new`, `revise`, `approve`, `status`
+- [ ] Input Guard và Redact chạy trước mọi lần gọi, Blocked thì không gọi model
+
+### 2B. Viết code, test, tự sửa
+
+- [ ] Agent lập trình, làm từng chức năng
+- [ ] Agent kiểm thử, làm việc ở thư mục không có code app
+- [ ] Khóa file quan trọng, khôi phục khi agent sửa nhầm
+- [ ] Chạy build và test, trả log lỗi, sửa tối đa 3 lần
+- [ ] Chặn code AI in giả kết quả test (còn lại từ review phase 0)
+- [ ] Lưu trạng thái, lệnh `resume`, dừng khi hết hạn mức
+- [ ] Audit log
+- [ ] Chạy trọn luồng bằng mock, có test cho từng tình huống lỗi
+
+### 2C. Chạy thật
+
+- [ ] Lệnh `start` và `accept`
+- [ ] Báo số lần gọi dự kiến, chờ người dùng cho phép
+- [ ] Tạo app quản lý công việc từ một câu yêu cầu
+- [ ] Người dùng dùng thử trên web và Android
+
+**Xong khi:**
+
+- Đăng nhập, thêm, xem, sửa, xóa công việc được trên web và Android.
+- Mọi chức năng được báo đạt đều có log build và test đạt.
+- Dừng giữa chừng rồi `resume` không làm lại chức năng đã xong.
+
+## Phase 3: Ổn định
+
+- [ ] Viết kế hoạch chi tiết
+- [ ] Agent kiến trúc: thiết kế API cho chức năng không theo mẫu CRUD
+- [ ] Agent review: tìm lỗi bảo mật và phần thiếu so với đặc tả
+- [ ] Chạy 3 yêu cầu CRUD khác nhau
+- [ ] Cải thiện prompt theo log lỗi, ghi lại trước và sau
+- [ ] Báo cáo sinh từ log: số lần sửa, thời gian, hạn mức cho mỗi chức năng
+
+**Xong khi:**
+
+- Ít nhất 2 trên 3 yêu cầu ra app đạt toàn bộ test.
+- Agent review tìm được ít nhất 3 trên 5 lỗi cài sẵn.
+- Có ước tính hạn mức cho mạng xã hội dựa trên số liệu thật.
+
+**Điểm quyết định:** người dùng chọn làm phase 4, hoặc bỏ qua và sang phase 5.
+
+## Phase 4: Mạng xã hội doanh nghiệp
+
+Mỗi chức năng đi trọn API, web, mobile, test rồi mới làm chức năng sau.
+
+- [ ] Viết kế hoạch chi tiết, người dùng duyệt đặc tả
+- [ ] Hồ sơ nhân viên
+- [ ] Bài viết và bảng tin
+- [ ] Bình luận
+- [ ] Thả tim
+- [ ] Nhóm và quyền xem bài trong nhóm
+
+**Xong khi:**
+
+- Test của mọi chức năng, cả cũ và mới, đều đạt.
+- Thao tác chính chạy được trên Android.
+- Test xác nhận người ngoài nhóm không đọc được bài trong nhóm.
+
+Không gồm: nhắn tin, thông báo đẩy, tải ảnh lên.
+
+## Phase 5: Vận hành
+
+Phase này chưa có trong bản thiết kế đã duyệt, được thêm vì người dùng muốn lộ trình đi tới lúc vận hành được. Nội dung là đề xuất.
+
+"Vận hành" ở đây nghĩa là chạy ổn định trên máy cá nhân, chưa phải đưa lên internet.
+
+- [ ] Lệnh kiểm tra môi trường: thiếu phần mềm hoặc cài đặt nào thì báo cách sửa
+- [ ] Hiện hạn mức còn lại trước khi chạy, cảnh báo khi có thể không đủ
+- [ ] Dọn các lần chạy cũ, luôn hỏi trước khi xóa
+- [ ] Phiên bản Antigravity CLI đã thử, và cách kiểm tra lại khi CLI cập nhật
+- [ ] Hướng dẫn cài, dùng và xử lý lỗi thường gặp
+- [ ] Cập nhật README và `docs/ai_attribution.md`, phần do người làm để người dùng tự điền
+- [ ] Kịch bản demo
+
+**Xong khi:**
+
+- Một người chưa biết dự án làm theo tài liệu, tạo được một app CRUD mà không cần hỏi thêm.
+- Chế độ mock chạy được trên máy không có tài khoản nào.
+- Chạy 3 lần liên tiếp không phải sửa code của factory.
+
+## Nhật ký quyết định
+
+| Ngày | Quyết định | Người quyết định |
+|---|---|---|
+| 30/12/2026 | Cách phối hợp: code điều phối, agent chỉ làm bước cần suy luận | Người dùng |
+| 30/12/2026 | Chỉ dùng nguồn miễn phí và gói Google AI Pro sẵn có | Người dùng |
+| 30/12/2026 | Dùng Antigravity CLI cho phần viết code | Người dùng duyệt đề xuất |
+| 30/12/2026 | Lưu `CLAUDE.md` trong git ở nhánh `nang-cap-factory` | Người dùng |
+| 30/12/2026 | Duyệt bản thiết kế, bắt đầu phase 0 | Người dùng |
+| 30/12/2026 | Cho phép chạy thật 5 lần gọi Antigravity | Người dùng |
+
+## Câu hỏi còn mở
+
+- Mục đích là demo và học, hay dùng thật? AI đang hiểu là demo và học.
+- Có cần nhắn tin, thông báo hoặc tải ảnh trong mạng xã hội không?
