@@ -5,4 +5,3 @@ __pycache__/
 # Log chạy hằng ngày. Riêng reports/logs/ là evidence nên được commit.
 /logs/
 *.partial
-CLAUDE.md
