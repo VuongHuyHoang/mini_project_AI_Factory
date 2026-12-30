@@ -72,3 +72,10 @@ test("id lạ trả 404", () => withApp(async ({ call, signUp }) => {
     assert.equal((await call("GET", `/api/notes/${id}`, undefined, token)).status, 404, id);
   }
 }));
+
+test("giới hạn độ dài tính cả khoảng trắng của nội dung", () => withApp(async ({ call, signUp }) => {
+  const { token } = await signUp("an");
+  const long = await call("POST", "/api/notes", { title: "A", body: "x" + " ".repeat(20_000) }, token);
+  assert.equal(long.status, 400);
+  assert.equal((await call("POST", "/api/notes", { title: `  ${"a".repeat(200)}  ` }, token)).status, 201);
+}));

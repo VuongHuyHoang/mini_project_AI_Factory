@@ -63,7 +63,7 @@ def test_allowed(path, ok):
     assert workspace.allowed(path, FEATURE) is ok
 
 
-@pytest.mark.parametrize("name", ["", "auth", "Tasks", "../x", "a/b", "tasks.ts", "x" * 41, "con"])
+@pytest.mark.parametrize("name", ["", "auth", "Tasks", "../x", "a/b", "tasks.ts", "x" * 41, "con", "app", "login", "register", "hidden"])
 def test_ten_chuc_nang_khong_hop_le(name):
     with pytest.raises(ValueError):
         workspace.allowed("client/src/nav.ts", name)
@@ -115,3 +115,20 @@ def test_restore_locked_khong_ghi_qua_hard_link(pair, tmp_path):
     (app / "api/src/app.ts").hardlink_to(outside)
     assert workspace.restore_locked(app, saved, FEATURE) == ["api/src/app.ts"]
     assert outside.read_text(encoding="utf-8") == "không được đụng" and tree(app) == BASE
+
+
+def test_restore_locked_xoa_duoc_file_chi_doc(pair):
+    """`git init` và `git add` của agent để lại file chỉ đọc."""
+    app, saved = pair
+    write(app, {".git/objects/ab": "x"})
+    (app / ".git/objects/ab").chmod(0o444)
+    (app / "api/src/app.ts").chmod(0o444)
+    assert workspace.restore_locked(app, saved, FEATURE) == [".git/objects/ab"]
+    assert not (app / ".git").exists()
+
+
+def test_chuc_nang_moi_khong_duoc_trung_voi_cai_da_co(pair):
+    _, saved = pair
+    workspace.check_new_feature(saved, "tasks")
+    with pytest.raises(ValueError):
+        workspace.check_new_feature(saved, "notes")

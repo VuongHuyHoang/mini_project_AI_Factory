@@ -15,14 +15,14 @@ export class ApiError extends Error {
 }
 
 let token: string | null = null;
-let onExpired = () => {};
+let onExpired = (_expired: string) => {};
 
 export function setToken(value: string | null) {
   token = value;
 }
 
-/** Hàm được gọi khi API báo phiên đăng nhập không còn hiệu lực. */
-export function setOnExpired(callback: () => void) {
+/** Hàm được gọi, kèm token cũ, khi API báo phiên đăng nhập không còn hiệu lực. */
+export function setOnExpired(callback: (expired: string) => void) {
   onExpired = callback;
 }
 
@@ -54,6 +54,6 @@ export async function request<T>(method: "GET" | "POST" | "PUT" | "DELETE", path
     throw new ApiError(status, "Máy chủ trả lời không đúng định dạng");
   }
   if (status >= 200 && status < 300) return data as T;
-  if (status === 401 && sentToken && sentToken === token) onExpired();
+  if (status === 401 && sentToken && sentToken === token) onExpired(sentToken);
   throw new ApiError(status, (data as { error?: string } | undefined)?.error ?? "Có lỗi xảy ra");
 }

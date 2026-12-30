@@ -5,9 +5,12 @@ Chạy thật, tối đa 3 lần gọi: python -m factory.trial.run --yes
 """
 import argparse
 import json
+import msvcrt
 import platform
+import re
 import shutil
 import sys
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -45,16 +48,28 @@ def new_report(version):
 
 # ── Kiểm tra ────────────────────────────────────────────────────────────
 
+def hide_source(log):
+    """Bỏ các dòng mã nguồn của test mà Playwright chèn vào log, ví dụ `> 13 |   await ...`."""
+    return re.sub(r"^\s*>?\s*\d*\s*\|.*\n?", "", log, flags=re.M)
+
+
 def check_app(app):
-    """Kiểm tra code của agent cùng bài kiểm tra ẩn, rồi lấy bài ẩn ra để agent không thấy ở lần sau."""
+    """Kiểm tra code của agent cùng bài kiểm tra ẩn, rồi xóa mọi dấu vết của bài ẩn để agent không thấy ở lần sau."""
     missing = [name for name in REQUIRED if not (app / name).is_file()]
     if missing:
         return [Check("files", False, 0.0, "Thiếu file: " + ", ".join(missing))]
     try:
         for source, target in HIDDEN.items():
             shutil.copyfile(CASE / source, app / target)
-        return run_checks(app, FEATURE)
+        checks = run_checks(app, FEATURE)
+        for check in checks:
+            check.log = hide_source(check.log)
+        return checks
     finally:
+        shutil.rmtree(app / "e2e/test-results", ignore_errors=True)
+        log = app.with_name(f"{app.name}-logs") / "e2e.log"
+        if log.is_file():
+            log.write_text(hide_source(log.read_text(encoding="utf-8")), encoding="utf-8")
         for target in HIDDEN.values():
             (app / target).unlink(missing_ok=True)
 
@@ -68,6 +83,7 @@ def run_trial(agent, report, root, *, read_quota, save=lambda report: None):
     app, saved = root / "app", root / "saved"
     workspace.create_app(app)
     workspace.backup(app, saved)
+    workspace.check_new_feature(saved, FEATURE)
     print("Kiểm tra bộ khung trước khi gọi agent...", flush=True)
     base = run_checks(app)  # cũng cài thư viện, để agent tự kiểm tra kiểu dữ liệu được
     if not all(check.passed for check in base):
@@ -156,6 +172,18 @@ def save(report, folder):
     write_report(report, folder, "phase1", render)
 
 
+@contextmanager
+def only_one(folder):
+    """Chỉ cho một chương trình chạy, để không vượt số lần gọi. Windows tự mở khóa khi chương trình dừng."""
+    folder.mkdir(parents=True, exist_ok=True)
+    with open(folder / "trial.lock", "a") as file:
+        try:
+            msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            raise RuntimeError("Đang có một lần thử khác chạy") from None
+        yield
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m factory.trial.run", description="Thử agent thêm một chức năng")
     parser.add_argument("--yes", action="store_true", help="chạy thật, có dùng hạn mức")
@@ -163,6 +191,15 @@ def main(argv=None):
     command = ready()
     if not command:
         return 2
+    try:
+        with only_one(RUNS):
+            return _start(command, args.yes)
+    except RuntimeError as error:
+        print(error)
+        return 2
+
+
+def _start(command, yes):
     path = REPORTS / "phase1.json"
     try:
         report = json.loads(path.read_text(encoding="utf-8")) if path.exists() else new_report(read_version(command))
@@ -174,7 +211,7 @@ def main(argv=None):
         print(f"Đã có kết quả sau {calls} lần gọi: {'đạt' if passed else 'chưa đạt'}. Không gọi thêm.")
         return 0 if passed else 1
     print(f"Antigravity CLI {report['version']}, model {MODEL}. Đã gọi {calls}/{MAX_CALLS}, sẽ gọi thêm tối đa {MAX_CALLS - calls} lần.")
-    if not args.yes:
+    if not yes:
         print("Đây là bản xem trước, chưa gọi model. Thêm --yes để chạy thật.")
         return 0
 

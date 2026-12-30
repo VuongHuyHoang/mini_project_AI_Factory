@@ -39,6 +39,7 @@ def imports(tmp_path, path, text):
     (SCREEN, 'import { useState } from "react";\nimport { View } from "react-native";\nimport { router } from "expo-router";', True),
     (SCREEN, 'import { Button } from "../../../src/ui";\nimport { request } from "../../../src/api";', True),
     (SCREEN, 'import { TaskForm } from "./form";', True),
+    (SCREEN, 'import { useLeave } from "../../../src/useLeave";', True),
     (SCREEN, 'import { readToken } from "../../../src/token";', False),
     (SCREEN, 'import data from "../../../../api/data/app.db";', False),
     (SCREEN, 'import axios from "axios";', False),
@@ -119,3 +120,32 @@ def test_dong_lenh(tmp_path, monkeypatch, capsys):
     assert (tmp_path / "moi/api/src/app.ts").exists() and seen == [(tmp_path / "moi").resolve()]
     assert "lỗi gì đó" in capsys.readouterr().out
     assert checks.main([str(tmp_path / "khong-co")]) == 2
+
+
+TAP = ("ok 1 - tốt\n  ---\n  duration_ms: 1\n  ...\n# Subtest: hỏng\nnot ok 2 - hỏng\n  ---\n  error: 'cần 404'\n  ...\n"
+       + "ok 3 - tốt\n" * 50 + "# pass 51\n# fail 1\n")
+
+
+def test_log_test_api_de_loi_o_cuoi():
+    """Agent và báo cáo chỉ nhận phần cuối của log, nên lỗi thật phải nằm ở đó."""
+    log = checks.api_log(TAP, "Error: bí mật\n" * 100)
+    assert "cần 404" in log[-200:] and "not ok 2 - hỏng" in log[-200:] and "bí mật" in log
+    assert checks.api_log("", "SyntaxError: x").endswith("SyntaxError: x")
+
+
+def test_test_cua_chuc_nang_phai_co_that(tmp_path):
+    from factory import workspace
+    app = tmp_path / "app"
+    workspace.create_app(app)
+    (app / "api/test/tasks.test.ts").write_text("", encoding="utf-8")
+    assert not checks.check_own_tests(app, "tasks").passed
+    (app / "api/test/tasks.test.ts").write_text('import test from "node:test";\ntest("a", () => {});\n', encoding="utf-8")
+    check = checks.check_own_tests(app, "tasks")
+    assert check.passed and "# pass 1" in check.log
+
+
+def test_dong_lenh_sai_ten_chuc_nang(tmp_path, capsys):
+    from factory import workspace
+    workspace.create_app(tmp_path / "app")
+    assert checks.main([str(tmp_path / "app"), "--feature", "taks"]) == 2
+    assert "taks" in capsys.readouterr().out

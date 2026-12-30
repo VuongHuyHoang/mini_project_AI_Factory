@@ -6,7 +6,7 @@ import shutil
 import socket
 import sys
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from factory import process, workspace
@@ -41,7 +41,7 @@ BANNED = re.compile(r"""\bimport\s*\(|\bimport\.meta\b|\brequire\s*\(|\beval\b|\
                     r"""|\bglobalThis\b|\bconstructor\b|\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b"""
                     r"""|\b(?:local|session)Storage\b""")
 PACKAGES = {"react", "react-native", "expo-router"}
-SHARED = {"client/src/api", "client/src/session", "client/src/useLoad", "client/src/ui", "client/src/ui/theme"}
+SHARED = {"client/src/api", "client/src/session", "client/src/useLoad", "client/src/useLeave", "client/src/ui", "client/src/ui/theme"}
 
 
 def _import_allowed(path, target, feature):
@@ -113,6 +113,14 @@ def api_summary_problem(output):
     return None
 
 
+def api_log(stdout, stderr):
+    """Log test API với các test lỗi nằm ở cuối, vì agent và báo cáo chỉ nhận phần cuối."""
+    failures = re.findall(r"^not ok .*?^  \.\.\.$", stdout, re.M | re.S)
+    if not failures:
+        return f"{stdout}\n{stderr}"
+    return "\n".join([stderr, stdout, "Các test lỗi:", *failures])
+
+
 def _run_step(app, step):
     started = time.perf_counter()
     if step.writable:
@@ -121,15 +129,22 @@ def _run_step(app, step):
         done = process.run(step.args, step.timeout, cwd=app / step.folder, env=ENV | step.env)
     except OSError as error:
         return Check(step.name, False, 0.0, f"Không chạy được {step.args[0]}: {error}")
-    log = (done.stdout + "\n" + done.stderr).strip()
+    is_api = step.name in ("api_tests", "own_tests")
+    log = (api_log(done.stdout, done.stderr) if is_api else f"{done.stdout}\n{done.stderr}").strip()
     if done.code is None:
         problem = f"Chạy quá {step.timeout} giây"
     elif done.code:
         problem = f"Thoát với mã {done.code}"
     else:
-        problem = api_summary_problem(done.stdout) if step.name == "api_tests" else None
+        problem = api_summary_problem(done.stdout) if is_api else None
     return Check(step.name, problem is None, round(time.perf_counter() - started, 1),
                  log if problem is None else f"{log}\n{problem}")
+
+
+def check_own_tests(app, feature):
+    """Chạy riêng file test của chức năng, để biết nó thật sự có test."""
+    step = next(step for step in steps(app) if step.name == "api_tests")
+    return _run_step(Path(app).resolve(), replace(step, name="own_tests", args=[*step.args, f"{feature}.test.ts"]))
 
 
 def run_checks(app, feature=None):
@@ -144,7 +159,7 @@ def run_checks(app, feature=None):
         results.append(check)
         return check.passed
 
-    if feature and not add(check_imports(app, feature)):
+    if feature and not (add(check_imports(app, feature)) and add(check_own_tests(app, feature))):
         return results
     for step in steps(app):
         if not add(_run_step(app, step)):
@@ -166,6 +181,8 @@ def main(argv=None):
             workspace.create_app(app)
         elif not (app / "api").is_dir():
             raise FileNotFoundError(f"Không phải thư mục app: {app}")
+        if args.feature and not (app / f"api/src/features/{args.feature}.ts").is_file():
+            raise FileNotFoundError(f"App không có chức năng {args.feature}")
     except (OSError, ValueError) as error:
         print(error)
         return 2

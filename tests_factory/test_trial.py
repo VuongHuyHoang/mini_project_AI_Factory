@@ -11,6 +11,7 @@ from factory.trial import run as trial
 
 SOLUTION = Path(__file__).with_name("solutions") / "tasks"
 GOOD = [Check("api_tests", True, 1.0, ""), Check("e2e", True, 1.0, "")]
+E2E_LOG = "Error: cần thấy nút\n\n  12 |   await page.goto('/bi-mat');\n> 13 |   await bai_an();\n     |         ^\n    at hidden.spec.ts:13"
 BAD = [Check("api_tests", False, 1.0, f"lỗi ở {Path.home()}\\app: cần 404\nThoát với mã 1")]
 
 
@@ -20,7 +21,9 @@ class FakeAgent:
 
     def run(self, prompt, workdir, timeout=600):
         self.prompts.append(prompt)
-        assert not list(Path(workdir).rglob("hidden.*")), "agent thấy bài kiểm tra ẩn"
+        for file in Path(workdir).parent.rglob("*"):
+            if file.is_file() and "node_modules" not in file.parts:
+                assert not file.name.startswith("hidden.") and b"bai_an" not in file.read_bytes(), file
         if self.solve:
             shutil.copytree(SOLUTION, workdir, dirs_exist_ok=True)
         for name in self.extra:
@@ -38,6 +41,11 @@ def run(tmp_path, monkeypatch):
 
         def checks(app, feature=None):
             seen.append((feature, sorted(p.relative_to(app).as_posix() for p in Path(app).rglob("hidden.*"))))
+            if feature:  # Playwright để lại mã nguồn của test khi lỗi
+                (app / "e2e/test-results/a").mkdir(parents=True)
+                (app / "e2e/test-results/a/error-context.md").write_text("bai_an", encoding="utf-8")
+                app.with_name("app-logs").mkdir(exist_ok=True)
+                (app.with_name("app-logs") / "e2e.log").write_text(E2E_LOG, encoding="utf-8")
             return queue.pop(0)
 
         monkeypatch.setattr(trial, "run_checks", checks)
@@ -135,3 +143,15 @@ def test_lenh(monkeypatch, tmp_path):
     assert cli(monkeypatch, tmp_path, "--yes") == (0, 0)  # đã đạt thì không gọi lại
     (tmp_path / "reports" / "phase1.json").write_text("hỏng", encoding="utf-8")
     assert cli(monkeypatch, tmp_path, "--yes") == (2, 0)
+
+
+def test_khong_lo_ma_nguon_bai_an_khi_sua(run):
+    agent = FakeAgent()
+    run(agent, [Check("e2e", False, 1.0, E2E_LOG)], GOOD)
+    assert "cần thấy nút" in agent.prompts[1] and "bai_an" not in agent.prompts[1] and "bi-mat" not in agent.prompts[1]
+
+
+def test_hai_cua_so_cung_chay_thi_chi_mot_duoc_goi(monkeypatch, tmp_path):
+    with trial.only_one(tmp_path / "runs"):
+        assert cli(monkeypatch, tmp_path, "--yes") == (2, 0)
+    assert cli(monkeypatch, tmp_path, "--yes") == (0, 1)

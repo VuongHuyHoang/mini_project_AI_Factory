@@ -1,8 +1,9 @@
 // Thêm ghi chú khi id là "new", ngược lại là xem và sửa.
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { request } from "../../../src/api";
 import { Button, DeleteButton, ErrorText, Field, Form, Loading, Screen } from "../../../src/ui";
+import { useLeave } from "../../../src/useLeave";
 import { useLoad } from "../../../src/useLoad";
 import type { Note } from "./index";
 
@@ -26,13 +27,14 @@ function NoteForm({ note }: { note?: Note }) {
   const [title, setTitle] = useState(note?.title ?? "");
   const [body, setBody] = useState(note?.body ?? "");
   const [error, setError] = useState<string | null>(null);
+  const leave = useLeave("/notes");
 
   /** Gửi lên API rồi về danh sách. Lỗi thì ở lại và giữ nội dung đang viết. */
   async function send(method: "POST" | "PUT" | "DELETE", data?: unknown) {
     setError(null);
     try {
       await request(method, note ? `/api/notes/${note.id}` : "/api/notes", data);
-      router.dismissTo("/notes");
+      leave();
     } catch (problem) {
       setError((problem as Error).message);
     }

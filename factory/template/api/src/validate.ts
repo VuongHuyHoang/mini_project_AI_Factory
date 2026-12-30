@@ -3,7 +3,8 @@ import { HttpError } from "./feature.ts";
 
 /** Chuỗi bắt buộc, đã bỏ khoảng trắng hai đầu. */
 export function requireText(body: Record<string, unknown>, field: string, max: number): string {
-  const value = optionalText(body, field, max, "").trim();
+  const raw = body[field];
+  const value = optionalText({ [field]: typeof raw === "string" ? raw.trim() : raw }, field, max, "");
   if (!value) throw new HttpError(400, `Thiếu ${field}`);
   return value;
 }
@@ -13,7 +14,7 @@ export function optionalText(body: Record<string, unknown>, field: string, max: 
   const value = body[field];
   if (value === undefined) return fallback;
   if (typeof value !== "string") throw new HttpError(400, `${field} phải là chữ`);
-  if (value.trim().length > max) throw new HttpError(400, `${field} dài tối đa ${max} ký tự`);
+  if (value.length > max) throw new HttpError(400, `${field} dài tối đa ${max} ký tự`);
   return value;
 }
 

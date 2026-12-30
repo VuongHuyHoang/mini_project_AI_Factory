@@ -1,5 +1,5 @@
 // Phiên đăng nhập dùng chung cho cả app.
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, request, setOnExpired, setToken } from "./api";
 import { clearToken, readToken, saveToken } from "./token";
 
@@ -30,18 +30,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const forget = useCallback(async () => {
-    setToken(null);
-    setUser(null);
-    await clearToken();
+  const current = useRef<string | null>(null);
+
+  const use = useCallback((token: string | null) => {
+    current.current = token;
+    setToken(token);
   }, []);
+
+  /** Quên phiên này trên máy. Chỉ xóa token đã lưu nếu đúng là nó, vì tab khác có thể đã đăng nhập lại. */
+  const forget = useCallback(async (token: string) => {
+    use(null);
+    setUser(null);
+    if ((await readToken()) === token) await clearToken();
+  }, [use]);
 
   const restore = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const saved = await readToken();
-      setToken(saved);
+      use(saved);
       if (saved) setUser((await request<{ user: User }>("GET", "/api/auth/me")).user);
     } catch (problem) {
       // Lỗi 401 đã được onExpired xử lý. Lỗi khác thì giữ phiên để thử lại.
@@ -51,24 +59,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [use]);
 
   useEffect(() => {
-    setOnExpired(() => void forget());
+    setOnExpired((expired) => void forget(expired));
     void restore();
   }, [forget, restore]);
 
   async function start(path: string, body: unknown) {
     const session = await request<{ token: string; user: User }>("POST", path, body);
     await saveToken(session.token);
-    setToken(session.token);
+    use(session.token);
     setUser(session.user);
   }
 
   async function signOut() {
-    // Mất mạng vẫn đăng xuất được trên máy này.
-    await request("POST", "/api/auth/logout").catch(() => {});
-    await forget();
+    const token = current.current;
+    if (!token) return;
+    // Không chờ server: mất mạng vẫn đăng xuất được, và câu trả lời muộn không ảnh hưởng người đăng nhập sau.
+    request("POST", "/api/auth/logout").catch(() => {});
+    await forget(token);
   }
 
   return (

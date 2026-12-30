@@ -3,6 +3,7 @@ import filecmp
 import os
 import re
 import shutil
+import stat
 from pathlib import Path
 
 TEMPLATE = Path(__file__).parent / "template"
@@ -12,7 +13,8 @@ GENERATED = {
     "api/data", "api/.test-data", "client/node_modules", "client/dist", "client/.expo", "client/expo-env.d.ts",
     "e2e/node_modules", "e2e/.data", "e2e/test-results",
 }
-RESERVED = {"auth", "con", "prn", "aux", "nul"}  # auth là của bộ khung, còn lại là tên riêng của Windows
+# Tên đã dùng trong bộ khung (đường dẫn, màn hình, file test) và tên riêng của Windows.
+RESERVED = {"auth", "app", "login", "register", "hidden", "con", "prn", "aux", "nul"}
 
 
 def _is_link(path):
@@ -58,6 +60,13 @@ def check_feature_name(feature):
         raise ValueError(f"Tên chức năng không hợp lệ: {feature!r}")
 
 
+def check_new_feature(app, feature):
+    """Từ chối tên trùng với chức năng đã có, vì khi đó file cũ sẽ không còn bị khóa."""
+    taken = [name for name in _scan(Path(app)) if name != "client/src/nav.ts" and allowed(name, feature)]
+    if taken:
+        raise ValueError(f"Chức năng {feature} đã có: {taken[0]}")
+
+
 def allowed(path, feature):
     """Agent làm chức năng này có được tạo hoặc sửa file đó không."""
     check_feature_name(feature)
@@ -81,7 +90,12 @@ def restore_locked(app, saved, feature):
             elif allowed(name, feature):
                 continue
         # Xóa trước khi chép lại, để không ghi xuyên qua liên kết tới file bên ngoài.
-        os.rmdir(path) if path.is_junction() else path.unlink()
+        if path.is_junction():
+            os.rmdir(path)
+        else:
+            if not path.is_symlink():
+                path.chmod(stat.S_IWRITE)  # Windows không cho xóa file chỉ đọc, ví dụ file trong .git
+            path.unlink()
         changed.add(name)
 
     for folder, _, _ in os.walk(app, topdown=False):

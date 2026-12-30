@@ -10,13 +10,13 @@ File này cho biết **đang ở đâu, việc tiếp theo là gì**. Đọc fil
 | Phase | Kết quả khi xong | Trạng thái |
 |---|---|---|
 | 0. Thử nghiệm | Biết Antigravity dùng được, an toàn và tốn bao nhiêu hạn mức | Xong |
-| 1. Bộ khung app | Một app mẫu có API, web, mobile, đăng nhập | Đang làm, xong việc 1 đến 4 trên 7 |
+| 1. Bộ khung app | Một app mẫu có API, web, mobile, đăng nhập | Xong phần web, chờ người dùng duyệt; phần Android hoãn |
 | 2. Factory làm app CRUD | Gõ yêu cầu, nhận app quản lý công việc | Chưa làm |
 | 3. Ổn định | Làm được nhiều app khác nhau, có số liệu | Chưa làm |
 | 4. Mạng xã hội | App mạng xã hội doanh nghiệp | Chưa làm, quyết định sau phase 3 |
 | 5. Vận hành | Người khác cài và dùng được theo tài liệu | Chưa làm |
 
-**Việc tiếp theo:** việc 6 trong [kế hoạch phase 1](ke_hoach_giai_doan_1.md), thử agent thêm chức năng. Cần người dùng cho phép tối đa 3 lần gọi Antigravity.
+**Việc tiếp theo:** người dùng duyệt kết quả phase 1, rồi lập kế hoạch phase 2.
 
 **Đang hoãn:** việc 5, chạy trên Android. **Không mở máy ảo Android trên máy này:** ngày 30/12/2026 máy tính tự khởi động lại 2 lần khi mở máy ảo lần thứ hai trong cùng phiên Windows, cả khi Riot Vanguard đã tắt. Chưa rõ nguyên nhân, nghi driver ảo hóa AEHD. Muốn làm tiếp thì dùng điện thoại Android thật.
 
@@ -65,7 +65,7 @@ Chưa có AI factory ở phase này. Mục tiêu là có một nền tốt để
 - [x] Một lệnh để cài, build và chạy hết test
 - [x] Thử giới hạn quyền khi build và test, ghi rõ phần nào không giới hạn được
 - [x] Cố định model của Antigravity, ghi tên model vào báo cáo
-- [ ] Thử cho agent thêm một chức năng đủ API, giao diện, test vào bộ khung (1 đến 3 lần gọi, hỏi trước khi chạy)
+- [x] Thử cho agent thêm một chức năng đủ API, giao diện, test vào bộ khung (1 đến 3 lần gọi, hỏi trước khi chạy)
 - [x] Đo xem máy ảo Android có chạy nổi không: đủ RAM (còn trống thấp nhất 2,8 GB) nhưng làm sập máy, xem mục "Đang hoãn"
 - [ ] **Hoãn:** thử đăng nhập và chức năng mẫu trên Android. Mới xác nhận app mở được và hiện màn hình đăng nhập
 
@@ -75,6 +75,13 @@ Chưa có AI factory ở phase này. Mục tiêu là có một nền tốt để
 - Đăng nhập và dùng chức năng mẫu được trên web và máy ảo Android, có ảnh chụp.
 - Dữ liệu tạo trên web hiện trên mobile.
 - Có kết quả thử agent thêm chức năng, để quyết định có làm phase 2 theo cách hiện tại không.
+
+**Kết quả thử agent ngày 30/12/2026:** đạt ngay lần gọi đầu, gồm cả bài kiểm tra ẩn. Số liệu gốc trong [báo cáo](../reports/factory/phase1.md).
+
+- Agent chỉ sửa đúng file được phép và làm theo cách viết của chức năng mẫu.
+- Một lần gọi mất 113 giây, dùng khoảng 1% hạn mức tuần và 2% hạn mức 5 giờ.
+- Chức năng này rất giống `notes`. Chưa biết agent làm tốt thế nào với việc khác mẫu, ví dụ dữ liệu liên quan giữa nhiều chức năng.
+- Sau lần thử, agent review tìm được 12 lỗi trong bộ khung và chương trình kiểm tra, đã sửa hết. Agent viết chức năng chưa chạy lại trên bản đã sửa.
 
 ## Phase 2: Factory làm app CRUD đầu tiên
 
@@ -180,6 +187,7 @@ Phase này chưa có trong bản thiết kế đã duyệt, được thêm vì n
 | 30/12/2026 | **Không** thử sandbox thêm (đọc file ngoài, truy cập mạng, ghi ra ngoài bằng công cụ sửa file) vì thấy nguy hiểm | Người dùng |
 | 30/12/2026 | Duyệt làm việc 1 đến 4 của phase 1, cài thư viện npm, thêm 2 lớp bảo vệ dự án | Người dùng |
 | 30/12/2026 | Hoãn phần Android sau khi máy tính sập 2 lần, làm việc 6 trước | Người dùng |
+| 30/12/2026 | Cho phép gọi Antigravity tối đa 3 lần cho việc 6 (đã dùng 1) | Người dùng |
 
 ## Câu hỏi còn mở
 

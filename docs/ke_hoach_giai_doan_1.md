@@ -289,14 +289,14 @@ Danh sách cho phép: file trong app, và với giao diện thêm `react`, `reac
 - [x] **Step 2: Viết lời giải mẫu** trong `tests_factory/solutions/tasks/`, xác nhận bài kiểm tra ẩn không đạt khi chưa có chức năng và đạt với lời giải mẫu.
 - [x] **Step 3: Viết test cho chương trình** với agent giả: đạt ngay lần đầu thì chỉ gọi 1 lần; lỗi thì gửi lại phần log cuối, tối đa 2 lần sửa; sửa file bị khóa thì khôi phục và ghi vi phạm; hết hạn mức hoặc quá giờ thì dừng; tổng không quá 3 lần gọi, kể cả khi chạy lại lệnh.
 - [x] **Step 4: Chạy test, phải lỗi. Viết code. Chạy lại, phải đạt.** Mỗi lần gọi có timeout 15 phút. Dùng lại cách lưu báo cáo của `factory/probe/run.py`, tách phần chung ra `factory/report.py` thay vì chép lại.
-- [ ] **Step 5: Hỏi người dùng, rồi chạy thật.** Báo cáo ghi: model, số lần gọi, kết quả từng bước kiểm tra, file bị khóa đã sửa, thời gian, token, hạn mức trước và sau.
-- [ ] **Step 6: Đọc code agent viết** và xem giao diện, ghi nhận xét cho người dùng.
+- [x] **Step 5: Hỏi người dùng, rồi chạy thật.** Báo cáo ghi: model, số lần gọi, kết quả từng bước kiểm tra, file bị khóa đã sửa, thời gian, token, hạn mức trước và sau.
+- [x] **Step 6: Đọc code agent viết** và xem giao diện, ghi nhận xét cho người dùng.
 
 ### Task 7: Kết thúc phase
 
-- [ ] Chạy lại `python -m pytest tests_factory`, `python -m pytest`, và `python -m factory.checks --new <thư mục trống>`.
-- [ ] Nhờ một agent khác review toàn bộ phần mới, sửa lỗi đáng kể.
-- [ ] Cập nhật [lo_trinh_factory.md](lo_trinh_factory.md), trình người dùng.
+- [x] Chạy lại `python -m pytest tests_factory`, `python -m pytest`, và `python -m factory.checks --new <thư mục trống>`.
+- [x] Nhờ một agent khác review toàn bộ phần mới, sửa lỗi đáng kể.
+- [x] Cập nhật [lo_trinh_factory.md](lo_trinh_factory.md), trình người dùng.
 
 ## Quyết định sau phase 1
 

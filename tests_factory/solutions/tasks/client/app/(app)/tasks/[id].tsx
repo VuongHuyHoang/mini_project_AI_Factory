@@ -1,8 +1,9 @@
 // Thêm công việc khi id là "new", ngược lại là xem và sửa.
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { request } from "../../../src/api";
 import { Button, DeleteButton, ErrorText, Field, Form, Loading, Screen } from "../../../src/ui";
+import { useLeave } from "../../../src/useLeave";
 import { useLoad } from "../../../src/useLoad";
 import type { Task } from "./index";
 
@@ -26,13 +27,14 @@ function TaskForm({ task }: { task?: Task }) {
   const [title, setTitle] = useState(task?.title ?? "");
   const [done, setDone] = useState(task?.done ?? false);
   const [error, setError] = useState<string | null>(null);
+  const leave = useLeave("/tasks");
 
   /** Gửi lên API rồi về danh sách. Lỗi thì ở lại và giữ nội dung đang viết. */
   async function send(method: "POST" | "PUT" | "DELETE", data?: unknown) {
     setError(null);
     try {
       await request(method, task ? `/api/tasks/${task.id}` : "/api/tasks", data);
-      router.dismissTo("/tasks");
+      leave();
     } catch (problem) {
       setError((problem as Error).message);
     }

@@ -91,3 +91,22 @@ for (const width of [375, 1280]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }
+
+test("lần lưu chậm không đóng ghi chú mới đang viết", async ({ page }) => {
+  await signUp(page);
+  await page.getByTestId("nav-notes").click();
+  await page.getByTestId("notes-add").click();
+  await page.route("**/api/notes", async (route) => {
+    if (route.request().method() === "POST") await new Promise((resolve) => setTimeout(resolve, 2000));
+    await route.continue().catch(() => {});
+  });
+  await page.getByTestId("notes-title").fill("Bản đầu");
+  const saved = page.waitForResponse((reply) => reply.request().method() === "POST" && reply.url().endsWith("/api/notes"));
+  await page.getByTestId("notes-save").click();
+  await page.getByRole("link", { name: "‹ Ghi chú" }).click(); // màn hình phía sau cũng có nút quay lại
+  await page.getByTestId("notes-add").click();
+  await page.getByTestId("notes-title").fill("Bản thứ hai");
+  await saved;
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId("notes-title")).toHaveValue("Bản thứ hai");
+});

@@ -42,3 +42,45 @@ test("mất kết nối thì báo lỗi và thử lại được", async ({ page
   await page.getByTestId("retry").click();
   await expect(page.getByTestId("home")).toBeVisible();
 });
+
+test("đăng xuất chậm không đẩy người đăng nhập sau ra ngoài", async ({ page }) => {
+  await signUp(page);
+  let count = 0;
+  await page.route("**/api/auth/logout", async (route) => {
+    // Bấm đúp: nếu có lần gọi thứ hai thì nó về sau khi người khác đã đăng nhập.
+    if (++count > 1) await new Promise((resolve) => setTimeout(resolve, 2500));
+    await route.continue().catch(() => {});
+  });
+  await page.getByTestId("sign-out").dblclick();
+  await page.getByTestId("login-email").fill("member@example.com");
+  await page.getByTestId("login-password").fill(PASSWORD);
+  await page.getByTestId("login-submit").click();
+  await expect(page.getByTestId("home")).toBeVisible();
+  await page.waitForTimeout(3000);
+  await expect(page.getByTestId("home")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("home")).toBeVisible();
+});
+
+test("đăng xuất ngay cả khi server không trả lời", async ({ page }) => {
+  await signUp(page);
+  await page.route("**/api/auth/logout", () => {});
+  await page.getByTestId("sign-out").click();
+  await expect(page.getByTestId("login-submit")).toBeVisible({ timeout: 3000 });
+});
+
+test("tab cũ hết phiên không xóa phiên mới của tab khác", async ({ page, context }) => {
+  await signUp(page);
+  const oldTab = await context.newPage();
+  await oldTab.goto("/");
+  await expect(oldTab.getByTestId("home")).toBeVisible();
+  await page.getByTestId("sign-out").click();
+  await page.getByTestId("login-email").fill("member@example.com");
+  await page.getByTestId("login-password").fill(PASSWORD);
+  await page.getByTestId("login-submit").click();
+  await expect(page.getByTestId("home")).toBeVisible();
+  await oldTab.getByTestId("nav-notes").click();
+  await expect(oldTab.getByTestId("login-submit")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("home")).toBeVisible();
+});
