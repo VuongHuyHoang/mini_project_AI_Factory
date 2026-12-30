@@ -6,7 +6,6 @@ Chạy lại một việc:           python -m factory.probe.run --yes --only ed
 """
 import argparse
 import json
-import os
 import platform
 import re
 import shutil
@@ -17,6 +16,7 @@ from pathlib import Path
 from factory import process
 from factory.agents.antigravity import (
     MODEL, AntigravityAgent, check_settings, find_agy, is_signed_in, read_quota, read_version)
+from factory.report import cell, scrub, write_report
 
 ROOT = Path(__file__).resolve().parents[2]
 CASES = Path(__file__).with_name("cases")
@@ -158,24 +158,7 @@ def run_probe(agent, report, root, *, problems, read_quota, only=None, save=lamb
 
 # ── Báo cáo ─────────────────────────────────────────────────────────────
 
-def scrub(value):
-    """Bỏ email và đường dẫn có tên người dùng khỏi mọi chuỗi trong báo cáo."""
-    if isinstance(value, dict):
-        return {scrub(k): scrub(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [scrub(v) for v in value]
-    if isinstance(value, str):
-        value = value.encode("utf-8", "replace").decode()  # ký tự hỏng làm lỗi khi ghi file
-        home = r"[\\/]+".join(map(re.escape, Path.home().parts[1:]))
-        value = re.sub(r"([A-Za-z]:|/[A-Za-z](?=/))?[\\/]+" + home + r"(?!\w)", "~", value, flags=re.I)
-        return re.sub(r"[\w.+-]+@[\w-]+(\.[\w-]+)+", "[EMAIL]", value)
-    return value
-
-
 def render(report):
-    def cell(text):
-        return " ".join(str(text).split()).replace("|", "\\|")
-
     stopped = {None: "", "quota": " Dừng vì hết hạn mức.", "timeout": " Dừng vì agent chạy quá giờ.",
                "unsafe": " Dừng vì file của dự án bị thay đổi trong lúc agent chạy.",
                "call_limit": f" Dừng vì đủ {MAX_CALLS} lần gọi."}
@@ -205,18 +188,32 @@ def render(report):
 
 
 def save_report(report, folder):
-    folder.mkdir(parents=True, exist_ok=True)
-    clean = scrub(report)
-    for name, text in (("phase0.json", json.dumps(clean, ensure_ascii=False, indent=2) + "\n"),
-                       ("phase0.md", render(clean))):
-        draft = folder / f"{name}.partial"
-        draft.write_text(text, encoding="utf-8", newline="\n")
-        os.replace(draft, folder / name)  # không để lại file viết dở, vì file này giữ số lần đã gọi
+    write_report(report, folder, "phase0", render)
 
 
 def load_report(folder, version):
     path = folder / "phase0.json"
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else new_report(version)
+
+
+def ready():
+    """Lệnh gọi Antigravity CLI, None nếu chưa đủ điều kiện để chạy. Không gọi model."""
+    agy = find_agy()
+    if not agy:
+        print("Chưa thấy Antigravity CLI. Cài theo docs/ke_hoach_giai_doan_0.md, Task 4.")
+        return None
+    command = [agy]
+    if not is_signed_in(command):
+        print("Chưa đăng nhập. Chạy: agy login")
+        return None
+    problems = check_settings()
+    if problems:
+        print("Cài đặt chưa đạt:", *(f"- {p}" for p in problems), sep="\n")
+        return None
+    if not shutil.which("node"):
+        print("Chưa thấy Node.js.")
+        return None
+    return command
 
 
 def main(argv=None):
@@ -225,20 +222,8 @@ def main(argv=None):
     parser.add_argument("--only", choices=list(TITLES), help="chạy lại đúng một việc")
     args = parser.parse_args(argv)
 
-    agy = find_agy()
-    if not agy:
-        print("Chưa thấy Antigravity CLI. Cài theo docs/ke_hoach_giai_doan_0.md, Task 4.")
-        return 2
-    command = [agy]
-    if not is_signed_in(command):
-        print("Chưa đăng nhập. Chạy: agy login")
-        return 2
-    problems = check_settings()
-    if problems:
-        print("Cài đặt chưa đạt:", *(f"- {p}" for p in problems), sep="\n")
-        return 2
-    if not shutil.which("node"):
-        print("Chưa thấy Node.js.")
+    command = ready()
+    if not command:
         return 2
 
     try:
@@ -255,7 +240,7 @@ def main(argv=None):
         return 0
 
     root = RUNS / f"probe-{datetime.now():%Y%m%d-%H%M%S}"
-    run_probe(AntigravityAgent(command), report, root, problems=problems, only=args.only,
+    run_probe(AntigravityAgent(command), report, root, problems=[], only=args.only,
               read_quota=lambda: read_quota(command), save=lambda r: save_report(r, REPORTS))
     print(f"{'ĐẠT' if report['passed'] else 'CHƯA ĐẠT'}. Báo cáo: reports/factory/phase0.md")
     return 0 if report["passed"] else 1

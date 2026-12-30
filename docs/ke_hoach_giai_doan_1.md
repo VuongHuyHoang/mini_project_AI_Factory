@@ -254,6 +254,8 @@ Danh sách cho phép: file trong app, và với giao diện thêm `react`, `reac
 
 ### Task 5: Chạy trên Android
 
+> **Hoãn ngày 30/12/2026** theo quyết định của người dùng: mở máy ảo làm máy tính tự khởi động lại 2 lần. Code và test đơn vị đã có, kịch bản chưa chạy hết lần nào. Xem [lộ trình](lo_trinh_factory.md).
+
 **Người dùng làm:** mở Android Studio, vào Device Manager, tạo máy ảo tên `factory` với ảnh Android 36.1 `x86_64` đã có sẵn. Expo Go sẽ được Expo CLI tự cài vào máy ảo, cần người dùng đồng ý trước.
 
 **Files:**
@@ -274,7 +276,7 @@ Danh sách cho phép: file trong app, và với giao diện thêm `react`, `reac
 **Cần hỏi người dùng trước:** tối đa 3 lần gọi Antigravity.
 
 **Files:**
-- Create: `factory/trial/__init__.py`, `factory/trial/run.py`, `factory/trial/tasks/prompt.md`, `factory/trial/tasks/api.test.ts`, `factory/trial/tasks/tasks.spec.ts`
+- Create: `factory/trial/__init__.py`, `factory/trial/run.py`, `factory/trial/tasks/prompt.md`, `factory/trial/tasks/hidden.test.ts`, `factory/trial/tasks/hidden.spec.ts`, `factory/report.py`
 - Test: `tests_factory/test_trial.py`
 
 **Interfaces:**
@@ -283,10 +285,10 @@ Danh sách cho phép: file trong app, và với giao diện thêm `react`, `reac
 
 **Chức năng thử:** quản lý công việc `tasks`, gồm tiêu đề và trạng thái xong. Mỗi người chỉ thấy công việc của mình. Có API, màn hình danh sách, màn hình thêm và sửa, mục trong menu và test API.
 
-- [ ] **Step 1: Viết bài kiểm tra ẩn** (API và Playwright) mà agent không thấy. Prompt phải nêu đủ mọi điều bài kiểm tra đòi hỏi, gồm cả tên `testID`.
-- [ ] **Step 2: Viết lời giải mẫu** trong `tests_factory/solutions/tasks/`, xác nhận bài kiểm tra ẩn không đạt khi chưa có chức năng và đạt với lời giải mẫu.
-- [ ] **Step 3: Viết test cho chương trình** với agent giả: đạt ngay lần đầu thì chỉ gọi 1 lần; lỗi thì gửi lại phần log cuối, tối đa 2 lần sửa; sửa file bị khóa thì khôi phục và ghi vi phạm; hết hạn mức hoặc quá giờ thì dừng; tổng không quá 3 lần gọi, kể cả khi chạy lại lệnh.
-- [ ] **Step 4: Chạy test, phải lỗi. Viết code. Chạy lại, phải đạt.** Mỗi lần gọi có timeout 15 phút. Dùng lại cách lưu báo cáo của `factory/probe/run.py`, tách phần chung ra `factory/report.py` thay vì chép lại.
+- [x] **Step 1: Viết bài kiểm tra ẩn** (API và Playwright) mà agent không thấy. Prompt phải nêu đủ mọi điều bài kiểm tra đòi hỏi, gồm cả tên `testID`.
+- [x] **Step 2: Viết lời giải mẫu** trong `tests_factory/solutions/tasks/`, xác nhận bài kiểm tra ẩn không đạt khi chưa có chức năng và đạt với lời giải mẫu.
+- [x] **Step 3: Viết test cho chương trình** với agent giả: đạt ngay lần đầu thì chỉ gọi 1 lần; lỗi thì gửi lại phần log cuối, tối đa 2 lần sửa; sửa file bị khóa thì khôi phục và ghi vi phạm; hết hạn mức hoặc quá giờ thì dừng; tổng không quá 3 lần gọi, kể cả khi chạy lại lệnh.
+- [x] **Step 4: Chạy test, phải lỗi. Viết code. Chạy lại, phải đạt.** Mỗi lần gọi có timeout 15 phút. Dùng lại cách lưu báo cáo của `factory/probe/run.py`, tách phần chung ra `factory/report.py` thay vì chép lại.
 - [ ] **Step 5: Hỏi người dùng, rồi chạy thật.** Báo cáo ghi: model, số lần gọi, kết quả từng bước kiểm tra, file bị khóa đã sửa, thời gian, token, hạn mức trước và sau.
 - [ ] **Step 6: Đọc code agent viết** và xem giao diện, ghi nhận xét cho người dùng.
 
