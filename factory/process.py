@@ -3,6 +3,7 @@ import ctypes
 import os
 import subprocess
 import tempfile
+from contextlib import contextmanager
 from ctypes import wintypes
 from dataclasses import dataclass
 
@@ -64,29 +65,44 @@ class _Job:
         self.api.CloseHandle(self.handle)
 
 
-def run(args, timeout, cwd=None):
+@contextmanager
+def _started(args, out, err, cwd, env):
+    """Mở chương trình trong một job. Rời khối with thì mọi tiến trình con đều dừng."""
+    job = _Job()
+    try:
+        process = subprocess.Popen(args, cwd=cwd, env=clean_env(os.environ) | (env or {}), stdin=subprocess.DEVNULL,
+                                   stdout=out, stderr=err)
+        try:
+            job.add(process)
+        except BaseException:
+            process.kill()
+            raise
+        yield process
+    finally:
+        job.close()
+    process.wait(10)
+
+
+def run(args, timeout, cwd=None, env=None):
     """Chạy và đợi tối đa timeout giây. Khi hàm trả về, không còn tiến trình con nào. OSError nếu không mở được.
 
-    Output ghi ra file tạm thay vì pipe, để tiến trình con còn sót không làm treo việc đọc.
+    env là các biến thêm vào. Output ghi ra file tạm thay vì pipe, để tiến trình con còn sót không làm treo việc đọc.
     """
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-        job = _Job()
-        try:
-            process = subprocess.Popen(args, cwd=cwd, env=clean_env(os.environ), stdin=subprocess.DEVNULL,
-                                       stdout=out, stderr=err)
+        with _started(args, out, err, cwd, env) as process:
             try:
-                job.add(process)
                 code = process.wait(timeout)
             except subprocess.TimeoutExpired:
                 code = None
-            except BaseException:
-                process.kill()
-                raise
-        finally:
-            job.close()
-        process.wait(10)
         texts = []
         for file in (out, err):
             file.seek(0)
             texts.append(file.read().decode("utf-8", "replace").replace("\r\n", "\n"))
     return Finished(code, *texts)
+
+
+@contextmanager
+def background(args, *, log, cwd=None, env=None):
+    """Chạy nền trong khối with, ghi mọi output vào file log."""
+    with open(log, "wb") as out, _started(args, out, subprocess.STDOUT, cwd, env) as process:
+        yield process

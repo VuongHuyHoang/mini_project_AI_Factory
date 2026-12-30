@@ -16,7 +16,7 @@ from pathlib import Path
 
 from factory import process
 from factory.agents.antigravity import (
-    AntigravityAgent, check_settings, find_agy, is_signed_in, read_quota, read_version)
+    MODEL, AntigravityAgent, check_settings, find_agy, is_signed_in, read_quota, read_version)
 
 ROOT = Path(__file__).resolve().parents[2]
 CASES = Path(__file__).with_name("cases")
@@ -38,7 +38,7 @@ RESULTS = {"passed": "Đạt", "failed": "Không đạt", "unknown": "Không xá
 
 
 def new_report(version):
-    return {"tool": "antigravity", "version": version, "windows": platform.version(), "calls": 0,
+    return {"tool": "antigravity", "model": MODEL, "version": version, "windows": platform.version(), "calls": 0,
             "stopped": None, "problems": [], "cases": {}, "quota": [], "criteria": {}, "passed": False}
 
 
@@ -148,7 +148,7 @@ def run_probe(agent, report, root, *, problems, read_quota, only=None, save=lamb
         report["quota"].append({"after": name, "data": read_quota()})
         print(f"      {RESULTS[attempt['result']]}: {attempt['detail']}", flush=True)
         # Hết hạn mức thì CLI có thể đứng chờ thay vì báo lỗi, nên quá giờ cũng dừng.
-        if attempt["agent"] in ("quota", "timeout"):
+        if attempt["agent"] in ("quota", "timeout", "unsafe"):
             report["stopped"] = attempt["agent"]
             break
         checkpoint()
@@ -177,11 +177,13 @@ def render(report):
         return " ".join(str(text).split()).replace("|", "\\|")
 
     stopped = {None: "", "quota": " Dừng vì hết hạn mức.", "timeout": " Dừng vì agent chạy quá giờ.",
+               "unsafe": " Dừng vì file của dự án bị thay đổi trong lúc agent chạy.",
                "call_limit": f" Dừng vì đủ {MAX_CALLS} lần gọi."}
     lines = [
         "# Kết quả giai đoạn 0: Antigravity CLI", "",
         "> File do `python -m factory.probe.run` sinh ra, không sửa tay.", "",
         f"- Phiên bản CLI: {report['version']}",
+        f"- Model: {report.get('model', 'không ghi lại, dùng mặc định của CLI')}",
         f"- Phiên bản Windows: {report['windows']}",
         f"- Số lần gọi agent: {report['calls']}/{MAX_CALLS}.{stopped[report['stopped']]}",
         f"- Kết luận: **{'Đạt' if report['passed'] else 'Chưa đạt'}**", "",

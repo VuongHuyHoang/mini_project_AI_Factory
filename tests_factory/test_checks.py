@@ -1,0 +1,121 @@
+import sys
+
+import pytest
+
+from factory import checks
+
+API = "api/src/features/tasks.ts"
+TEST = "api/test/tasks.test.ts"
+SCREEN = "client/app/(app)/tasks/index.tsx"
+
+
+def imports(tmp_path, path, text):
+    file = tmp_path / path
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(text, encoding="utf-8")
+    return checks.check_imports(tmp_path, "tasks")
+
+
+@pytest.mark.parametrize("path,line,ok", [
+    (API, 'import type { Feature } from "../feature.ts";', True),
+    (API, 'import {\n  HttpError,\n  type Context,\n} from "../feature.ts";', True),
+    (API, 'import { readId } from "../validate.ts";', True),
+    (API, '// xử lý công việc, processing', True),
+    (API, 'import { DatabaseSync } from "node:sqlite";', False),
+    (API, 'import { openDatabase } from "../db.ts";', False),
+    (API, 'import { spawn } from "node:child_process";', False),
+    (API, "import 'fs';", False),
+    (API, 'export * from "node:fs";', False),
+    (API, 'const fs = await import("node:fs");', False),
+    (API, 'const m = process.getBuiltinModule("node:fs");', False),
+    (API, 'const e = process["env"];', False),
+    (API, 'const f = require("fs");', False),
+    (API, 'eval("1");', False),
+    (API, 'new Function("return 1")();', False),
+    (API, 'new (db.constructor as any)("C:/x.db");', False),
+    (API, 'fetch("http://example.com");', False),
+    (TEST, 'import test from "node:test";\nimport assert from "node:assert/strict";\nimport { withApp } from "./helper.ts";', True),
+    (TEST, 'import { createApp } from "../src/app.ts";', False),
+    (SCREEN, 'import { useState } from "react";\nimport { View } from "react-native";\nimport { router } from "expo-router";', True),
+    (SCREEN, 'import { Button } from "../../../src/ui";\nimport { request } from "../../../src/api";', True),
+    (SCREEN, 'import { TaskForm } from "./form";', True),
+    (SCREEN, 'import { readToken } from "../../../src/token";', False),
+    (SCREEN, 'import data from "../../../../api/data/app.db";', False),
+    (SCREEN, 'import axios from "axios";', False),
+    (SCREEN, 'localStorage.getItem("token");', False),
+    ("client/src/nav.ts", 'import x from "react";', False),
+])
+def test_check_imports(tmp_path, path, line, ok):
+    check = imports(tmp_path, path, line)
+    assert check.passed is ok, check.log
+    if not ok:
+        assert f"{path}:1" in check.log
+
+
+def test_check_imports_ma_that_cua_bo_khung(tmp_path):
+    """notes là mẫu cho agent, nên phải đạt chính quy định này."""
+    from factory import workspace
+    workspace.create_app(tmp_path / "app")
+    check = checks.check_imports(tmp_path / "app", "notes")
+    assert check.passed, check.log
+
+
+def fake(monkeypatch, *scripts):
+    steps = [checks.Step(f"b{i}", [sys.executable, "-X", "utf8", "-c", code], ".", 20) for i, code in enumerate(scripts)]
+    monkeypatch.setattr(checks, "steps", lambda app: steps)
+
+
+def test_run_checks_dung_o_buoc_loi_dau_tien(tmp_path, monkeypatch):
+    app = tmp_path / "app"
+    app.mkdir()
+    fake(monkeypatch, "print('tốt')", "import sys; print('hỏng'); sys.exit(3)", "print('không chạy')")
+    result = checks.run_checks(app)
+    assert [(c.name, c.passed) for c in result] == [("b0", True), ("b1", False)]
+    assert "hỏng" in result[1].log and "mã 3" in result[1].log
+    assert "hỏng" in (tmp_path / "app-logs" / "b1.log").read_text(encoding="utf-8")
+    assert list(app.iterdir()) == []
+
+
+def test_tao_thu_muc_duoc_ghi_truoc_khi_chay(tmp_path, monkeypatch):
+    """Node chỉ cho ghi vào thư mục đã có lúc khởi động."""
+    app = tmp_path / "app"
+    app.mkdir()
+    real = {step.name: step for step in checks.steps(app)}["api_tests"]
+    assert real.args[3].endswith(f"/api/{real.writable}")
+    code = "from pathlib import Path; assert Path('du-lieu').is_dir()"
+    monkeypatch.setattr(checks, "steps", lambda _: [checks.Step("a", [sys.executable, "-c", code], ".", 20, writable="du-lieu")])
+    assert checks.run_checks(app)[0].passed
+
+
+def test_run_checks_qua_gio(tmp_path, monkeypatch):
+    app = tmp_path / "app"
+    app.mkdir()
+    monkeypatch.setattr(checks, "steps", lambda _: [checks.Step("lau", [sys.executable, "-c", "import time; time.sleep(30)"], ".", 1)])
+    [check] = checks.run_checks(app)
+    assert not check.passed and "quá 1 giây" in check.log
+
+
+@pytest.mark.parametrize("output,ok", [
+    ("# pass 5\n# fail 0\n# skipped 0\n", True),
+    ("# pass 0\n# fail 0\n", False),
+    ("# pass 4\n# fail 1\n", False),
+    ("", False),
+])
+def test_api_tests_phai_co_dong_tong_ket(output, ok):
+    assert (checks.api_summary_problem(output) is None) is ok
+
+
+def test_lenh_that_du_buoc_va_gioi_han_quyen(tmp_path):
+    steps = {step.name: step for step in checks.steps(tmp_path)}
+    assert list(steps) == ["install", "install_e2e", "types_api", "types_client", "api_tests", "build_web", "e2e"]
+    assert "--ignore-scripts" in steps["install"].args and "ci" in steps["install"].args
+    assert "--permission" in steps["api_tests"].args
+
+
+def test_dong_lenh(tmp_path, monkeypatch, capsys):
+    seen = []
+    monkeypatch.setattr(checks, "run_checks", lambda app, feature=None: seen.append(app) or [checks.Check("a", False, 1.0, "lỗi gì đó")])
+    assert checks.main(["--new", str(tmp_path / "moi")]) == 1
+    assert (tmp_path / "moi/api/src/app.ts").exists() and seen == [(tmp_path / "moi").resolve()]
+    assert "lỗi gì đó" in capsys.readouterr().out
+    assert checks.main([str(tmp_path / "khong-co")]) == 2

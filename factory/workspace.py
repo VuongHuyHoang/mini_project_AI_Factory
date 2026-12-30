@@ -1,0 +1,95 @@
+"""Tạo app từ bộ khung và giữ nguyên các file agent không được sửa."""
+import filecmp
+import os
+import re
+import shutil
+from pathlib import Path
+
+TEMPLATE = Path(__file__).parent / "template"
+
+# Thư mục và file do công cụ sinh ra, chỉ bỏ qua ở đúng các vị trí này.
+GENERATED = {
+    "api/data", "api/.test-data", "client/node_modules", "client/dist", "client/.expo", "client/expo-env.d.ts",
+    "e2e/node_modules", "e2e/.data", "e2e/test-results",
+}
+RESERVED = {"auth", "con", "prn", "aux", "nul"}  # auth là của bộ khung, còn lại là tên riêng của Windows
+
+
+def _is_link(path):
+    return path.is_symlink() or path.is_junction()
+
+
+def _scan(root, folder=None):
+    """Mọi file trong root, dạng đường dẫn tương đối. Liên kết được tính là một file và không đi vào trong."""
+    for path in sorted((folder or root).iterdir()):
+        name = path.relative_to(root).as_posix()
+        if _is_link(path):
+            yield name
+        elif name in GENERATED:
+            continue
+        elif path.is_dir():
+            yield from _scan(root, path)
+        else:
+            yield name
+
+
+def _copy(source, dest, name):
+    (dest / name).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source / name, dest / name)
+
+
+def backup(app, dest):
+    """Chép app sang dest, bỏ thư viện, bản build và dữ liệu. dest phải chưa có hoặc trống."""
+    app, dest = Path(app), Path(dest)
+    if dest.exists() and any(dest.iterdir()):
+        raise FileExistsError(f"Thư mục đã có file: {dest}")
+    for name in _scan(app):
+        if _is_link(app / name):
+            raise ValueError(f"App chứa liên kết ra ngoài: {name}")
+        _copy(app, dest, name)
+
+
+def create_app(dest):
+    backup(TEMPLATE, dest)
+
+
+def check_feature_name(feature):
+    if not re.fullmatch(r"[a-z][a-z0-9-]{0,39}", feature) or feature in RESERVED:
+        raise ValueError(f"Tên chức năng không hợp lệ: {feature!r}")
+
+
+def allowed(path, feature):
+    """Agent làm chức năng này có được tạo hoặc sửa file đó không."""
+    check_feature_name(feature)
+    if path in (f"api/src/features/{feature}.ts", f"api/test/{feature}.test.ts", "client/src/nav.ts"):
+        return True
+    prefix = f"client/app/(app)/{feature}/"
+    return path.startswith(prefix) and ".." not in path.split("/") and path.endswith((".ts", ".tsx"))
+
+
+def restore_locked(app, saved, feature):
+    """Đưa các file bị khóa về như bản đã lưu, xóa file lạ. Trả về danh sách đã phải sửa."""
+    app, saved = Path(app), Path(saved)
+    locked = {name for name in _scan(saved) if not allowed(name, feature)}
+    changed = set()
+    for name in list(_scan(app)):
+        path = app / name
+        if not _is_link(path):
+            if name in locked:
+                if filecmp.cmp(path, saved / name, shallow=False):
+                    continue
+            elif allowed(name, feature):
+                continue
+        # Xóa trước khi chép lại, để không ghi xuyên qua liên kết tới file bên ngoài.
+        os.rmdir(path) if path.is_junction() else path.unlink()
+        changed.add(name)
+
+    for folder, _, _ in os.walk(app, topdown=False):
+        path = Path(folder)
+        if path != app and not any(path.iterdir()):
+            path.rmdir()
+    for name in locked:
+        if not (app / name).exists():
+            _copy(saved, app, name)
+            changed.add(name)
+    return sorted(changed)

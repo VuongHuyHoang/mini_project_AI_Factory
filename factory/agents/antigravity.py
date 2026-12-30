@@ -11,6 +11,9 @@ from factory.agents.base import AgentResult
 
 MAX_COMMAND = 32_000  # Windows giới hạn dòng lệnh ở 32.767 ký tự
 GRACE = 15            # giây đợi thêm sau timeout rồi mới dừng tiến trình
+MODEL = "gemini-4-neon-medium"  # hạn mức trừ theo giá token, Neon rẻ hơn Carbon
+ROOT = Path(__file__).resolve().parents[2]
+GENERATED = {"node_modules", "__pycache__", ".pytest_cache", "dist", ".expo"}
 SETTINGS = Path.home() / ".gemini" / "antigravity-cli" / "settings.json"
 
 
@@ -18,21 +21,54 @@ def _text(value):
     return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
 
 
+def session_settings():
+    """Cài đặt chỉ cho lần gọi này: không dùng AI credits, cấm đọc và ghi thư mục dự án vì có file .env."""
+    # Theo tài liệu, agy bỏ ký tự ổ đĩa khi so đường dẫn, nên ghi cả hai dạng.
+    paths = (ROOT.as_posix(), "/" + "/".join(ROOT.parts[1:]))
+    deny = [f"{action}({path})" for action in ("read_file", "write_file") for path in paths]
+    return {"useG1Credits": False, "permissions": {"deny": deny}}
+
+
+def project_state():
+    """Thời gian sửa và kích thước mọi file của dự án, để biết có file nào bị thay đổi. Không đọc nội dung."""
+    state = {}
+    for folder, names, files in os.walk(ROOT):
+        path = Path(folder)
+        if path == ROOT / ".git":
+            names[:], files = [name for name in names if name == "hooks"], ["config"]
+        names[:] = [name for name in names if name not in GENERATED]
+        for name in files:
+            try:
+                stat = (path / name).stat()
+            except OSError:
+                continue
+            state[(path / name).relative_to(ROOT).as_posix()] = (stat.st_mtime_ns, stat.st_size)
+    return state
+
+
 class AntigravityAgent:
     tool = "antigravity"
 
-    def __init__(self, command):
+    def __init__(self, command, model=MODEL):
         self.command = list(command)
+        self.model = model
 
     def run(self, prompt, workdir, timeout=600):
+        if Path(workdir).resolve().is_relative_to(ROOT):
+            raise ValueError("Agent không được làm việc trong thư mục dự án")
         args = [*self.command, "-p", prompt, "--output-format", "json", "--mode", "auto", "--sandbox",
-                "--print-timeout", f"{timeout}s"]
+                "--model", self.model, "--settings", json.dumps(session_settings()), "--print-timeout", f"{timeout}s"]
         length = len(subprocess.list2cmdline(args))
         if length > MAX_COMMAND:
             raise ValueError(f"Prompt quá dài: dòng lệnh {length} ký tự, giới hạn {MAX_COMMAND}")
+        before = project_state()
         started = time.perf_counter()
 
         def finish(status, text, notices="", usage=None):
+            after = project_state()
+            changed = sorted(name for name in before.keys() | after.keys() if before.get(name) != after.get(name))
+            if changed:  # có thể do người dùng đang sửa, nhưng vẫn dừng để người dùng xem
+                status, text = "unsafe", "File của dự án bị thay đổi trong lúc agent chạy: " + ", ".join(changed[:10])
             return AgentResult(status, text, notices, usage if isinstance(usage, dict) else {},
                                round(time.perf_counter() - started, 1))
 

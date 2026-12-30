@@ -9,14 +9,14 @@ File này cho biết **đang ở đâu, việc tiếp theo là gì**. Đọc fil
 
 | Phase | Kết quả khi xong | Trạng thái |
 |---|---|---|
-| 0. Thử nghiệm | Biết Antigravity dùng được, an toàn và tốn bao nhiêu hạn mức | Đạt, chờ người dùng duyệt |
-| 1. Bộ khung app | Một app mẫu có API, web, mobile, đăng nhập | Chưa làm |
+| 0. Thử nghiệm | Biết Antigravity dùng được, an toàn và tốn bao nhiêu hạn mức | Xong |
+| 1. Bộ khung app | Một app mẫu có API, web, mobile, đăng nhập | Đang làm, xong việc 1 đến 4 trên 7 |
 | 2. Factory làm app CRUD | Gõ yêu cầu, nhận app quản lý công việc | Chưa làm |
 | 3. Ổn định | Làm được nhiều app khác nhau, có số liệu | Chưa làm |
 | 4. Mạng xã hội | App mạng xã hội doanh nghiệp | Chưa làm, quyết định sau phase 3 |
 | 5. Vận hành | Người khác cài và dùng được theo tài liệu | Chưa làm |
 
-**Việc tiếp theo:** người dùng duyệt kết quả phase 0, sau đó viết kế hoạch chi tiết cho phase 1.
+**Việc tiếp theo:** việc 5 trong [kế hoạch phase 1](ke_hoach_giai_doan_1.md), chạy trên Android. Cần người dùng tạo máy ảo `factory` trong Android Studio và cho phép cài Expo Go vào đó.
 
 ## Quy tắc khi làm
 
@@ -39,7 +39,7 @@ Chi tiết: [ke_hoach_giai_doan_0.md](ke_hoach_giai_doan_0.md).
 - [x] Agent khác review, sửa lỗi
 - [x] Người dùng cài và đăng nhập Antigravity CLI
 - [x] Chạy thật 5 lần gọi
-- [ ] Người dùng xem kết quả và quyết định
+- [x] Người dùng xem kết quả và quyết định làm tiếp
 
 **Xong khi:** báo cáo `reports/factory/phase0.md` đạt đủ 6 tiêu chí.
 
@@ -55,13 +55,15 @@ Chi tiết: [ke_hoach_giai_doan_0.md](ke_hoach_giai_doan_0.md).
 
 Chưa có AI factory ở phase này. Mục tiêu là có một nền tốt để agent viết thêm vào.
 
-- [ ] Viết kế hoạch chi tiết, tra phiên bản thư viện từ tài liệu chính thức
+- [x] Viết kế hoạch chi tiết, tra phiên bản thư viện từ tài liệu chính thức
 - [ ] Hỏi người dùng trước khi cài thư viện npm, trình duyệt để test, tạo máy ảo Android
-- [ ] API: đăng ký, đăng nhập, đăng xuất, phân quyền, database SQLite, dữ liệu mẫu
-- [ ] Giao diện Expo dùng chung cho web và mobile: đăng nhập, danh sách, biểu mẫu, báo lỗi
-- [ ] Một chức năng mẫu đủ API, giao diện, test
-- [ ] Một lệnh để cài, build và chạy hết test
-- [ ] Thử giới hạn quyền khi build và test, ghi rõ phần nào không giới hạn được
+- [x] API: đăng ký, đăng nhập, đăng xuất, phân quyền, database SQLite, dữ liệu mẫu
+- [x] Giao diện Expo dùng chung cho web và mobile: đăng nhập, danh sách, biểu mẫu, báo lỗi (mới chạy thử trên web)
+- [x] Một chức năng mẫu đủ API, giao diện, test
+- [x] Một lệnh để cài, build và chạy hết test
+- [x] Thử giới hạn quyền khi build và test, ghi rõ phần nào không giới hạn được
+- [x] Cố định model của Antigravity, ghi tên model vào báo cáo
+- [ ] Thử cho agent thêm một chức năng đủ API, giao diện, test vào bộ khung (1 đến 3 lần gọi, hỏi trước khi chạy)
 - [ ] Đo xem máy ảo Android có chạy nổi trên máy 16 GB RAM không
 
 **Xong khi:**
@@ -69,6 +71,7 @@ Chưa có AI factory ở phase này. Mục tiêu là có một nền tốt để
 - Tạo app mới từ bộ khung ở thư mục trống, một lệnh là build và test đạt 100%.
 - Đăng nhập và dùng chức năng mẫu được trên web và máy ảo Android, có ảnh chụp.
 - Dữ liệu tạo trên web hiện trên mobile.
+- Có kết quả thử agent thêm chức năng, để quyết định có làm phase 2 theo cách hiện tại không.
 
 ## Phase 2: Factory làm app CRUD đầu tiên
 
@@ -170,6 +173,9 @@ Phase này chưa có trong bản thiết kế đã duyệt, được thêm vì n
 | 30/12/2026 | Lưu `CLAUDE.md` trong git ở nhánh `nang-cap-factory` | Người dùng |
 | 30/12/2026 | Duyệt bản thiết kế, bắt đầu phase 0 | Người dùng |
 | 30/12/2026 | Cho phép chạy thật 5 lần gọi Antigravity | Người dùng |
+| 30/12/2026 | Làm tiếp phase 1, cố định model, thử agent thêm một chức năng ở cuối phase 1 | Người dùng |
+| 30/12/2026 | **Không** thử sandbox thêm (đọc file ngoài, truy cập mạng, ghi ra ngoài bằng công cụ sửa file) vì thấy nguy hiểm | Người dùng |
+| 30/12/2026 | Duyệt làm việc 1 đến 4 của phase 1, cài thư viện npm, thêm 2 lớp bảo vệ dự án | Người dùng |
 
 ## Câu hỏi còn mở
 

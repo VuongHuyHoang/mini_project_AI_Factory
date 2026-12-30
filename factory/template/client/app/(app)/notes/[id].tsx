@@ -1,0 +1,50 @@
+// Thêm ghi chú khi id là "new", ngược lại là xem và sửa.
+import { router, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
+import { request } from "../../../src/api";
+import { Button, DeleteButton, ErrorText, Field, Form, Loading, Screen } from "../../../src/ui";
+import { useLoad } from "../../../src/useLoad";
+import type { Note } from "./index";
+
+export default function NoteScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const isNew = id === "new";
+  return (
+    <Screen title={isNew ? "Thêm ghi chú" : "Sửa ghi chú"} back={{ href: "/notes", title: "Ghi chú" }}>
+      {isNew ? <NoteForm /> : <ExistingNote id={id} />}
+    </Screen>
+  );
+}
+
+function ExistingNote({ id }: { id: string }) {
+  const { data: note, error, reload } = useLoad<Note>(`/api/notes/${id}`);
+  if (!note) return <Loading error={error} onRetry={reload} />;
+  return <NoteForm note={note} />;
+}
+
+function NoteForm({ note }: { note?: Note }) {
+  const [title, setTitle] = useState(note?.title ?? "");
+  const [body, setBody] = useState(note?.body ?? "");
+  const [error, setError] = useState<string | null>(null);
+
+  /** Gửi lên API rồi về danh sách. Lỗi thì ở lại và giữ nội dung đang viết. */
+  async function send(method: "POST" | "PUT" | "DELETE", data?: unknown) {
+    setError(null);
+    try {
+      await request(method, note ? `/api/notes/${note.id}` : "/api/notes", data);
+      router.dismissTo("/notes");
+    } catch (problem) {
+      setError((problem as Error).message);
+    }
+  }
+
+  return (
+    <Form>
+      <Field label="Tiêu đề" testID="notes-title" value={title} onChangeText={setTitle} maxLength={200} />
+      <Field label="Nội dung" testID="notes-body" value={body} onChangeText={setBody} maxLength={10_000} multiline />
+      <ErrorText message={error} />
+      <Button title="Lưu" testID="notes-save" onPress={() => send(note ? "PUT" : "POST", { title, body })} />
+      {note && <DeleteButton title="Xóa ghi chú" testID="notes-delete" onConfirm={() => send("DELETE")} />}
+    </Form>
+  );
+}

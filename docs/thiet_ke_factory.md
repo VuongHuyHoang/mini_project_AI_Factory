@@ -226,7 +226,7 @@ Mỗi lần gọi agent hoặc kiểm tra ghi một dòng JSONL: thời gian, ru
 | Rủi ro | Cách giảm |
 |---|---|
 | Agent chạy lệnh nguy hiểm | Sandbox của Antigravity, không cấp quyền bỏ qua kiểm tra |
-| Code AI sinh ra chạy khi build và test | Chế độ `--permission` của Node nếu công cụ build và test chạy được với nó [Cần đo], không truyền API key, timeout, dừng cả tiến trình con, server chỉ mở trên máy |
+| Code AI sinh ra chạy khi build và test | Chế độ `--permission` của Node cho API. Đã thử ngày 30/12/2026: chế độ này **không chặn** `node:sqlite` mở file ở nơi khác, nên factory kiểm tra danh sách `import` của code AI, và database chặn `ATTACH`, `VACUUM INTO`. Test API và server trong test giao diện chạy với chế độ này; kiểm tra kiểu, build web và trình duyệt test thì không. Chế độ này cũng không chặn mạng. Cài thư viện bằng `npm ci --ignore-scripts`. Không truyền API key, timeout, dừng cả tiến trình con, server chỉ mở trên máy |
 | Thư viện độc hại | Khóa danh sách thư viện, cài từ lockfile, tắt install script nếu bộ khung vẫn build được [Cần đo] |
 | Lộ dữ liệu | Redact trước khi gửi, chỉ dùng mock data, tắt thu thập dữ liệu trong Settings của Antigravity |
 | Chỉ dẫn độc hại trong yêu cầu hoặc log | Agent chỉ có quyền hẹp, kết quả vẫn phải qua kiểm tra bằng code |

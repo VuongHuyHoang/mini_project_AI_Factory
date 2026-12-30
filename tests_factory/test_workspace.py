@@ -1,0 +1,117 @@
+import subprocess
+
+import pytest
+
+from factory import workspace
+
+FEATURE = "tasks"
+
+
+def write(root, files):
+    for path, text in files.items():
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text(text, encoding="utf-8")
+
+
+def tree(root):
+    return {p.relative_to(root).as_posix(): p.read_bytes().decode("utf-8", "replace") for p in root.rglob("*") if p.is_file()}
+
+
+BASE = {"api/src/app.ts": "gốc", "api/src/features/notes.ts": "gốc", "client/src/nav.ts": "gốc", "client/app/login.tsx": "gốc"}
+
+
+@pytest.fixture
+def pair(tmp_path):
+    app, saved = tmp_path / "app", tmp_path / "saved"
+    write(app, BASE)
+    workspace.backup(app, saved)
+    return app, saved
+
+
+def test_create_app_chi_chep_ma_nguon(tmp_path):
+    app = tmp_path / "app"
+    workspace.create_app(app)
+    files = tree(app)
+    assert {"api/src/app.ts", "client/app/(app)/notes/[id].tsx", "client/package-lock.json",
+            "e2e/notes.spec.ts", "HUONG_DAN_AGENT.md"} <= files.keys()
+    assert not any("node_modules" in path or "/dist/" in path or path.endswith(".db") for path in files)
+
+
+def test_create_app_tu_choi_thu_muc_co_file(tmp_path):
+    write(tmp_path, {"cua-toi.txt": "x"})
+    with pytest.raises(FileExistsError):
+        workspace.create_app(tmp_path)
+    assert tree(tmp_path) == {"cua-toi.txt": "x"}
+
+
+@pytest.mark.parametrize("path,ok", [
+    ("api/src/features/tasks.ts", True),
+    ("api/test/tasks.test.ts", True),
+    ("client/app/(app)/tasks/index.tsx", True),
+    ("client/app/(app)/tasks/sub/[id].tsx", True),
+    ("client/src/nav.ts", True),
+    ("client/app/(app)/tasks/../../login.tsx", False),
+    ("client/app/(app)/tasks/package.json", False),
+    ("client/app/(app)/tasks2/index.tsx", False),
+    ("client/app/tasks/index.tsx", False),
+    ("api/src/features/notes.ts", False),
+    ("api/src/features/tasks.ts/x.ts", False),
+    ("api/src/app.ts", False),
+    ("e2e/tasks.spec.ts", False),
+])
+def test_allowed(path, ok):
+    assert workspace.allowed(path, FEATURE) is ok
+
+
+@pytest.mark.parametrize("name", ["", "auth", "Tasks", "../x", "a/b", "tasks.ts", "x" * 41, "con"])
+def test_ten_chuc_nang_khong_hop_le(name):
+    with pytest.raises(ValueError):
+        workspace.allowed("client/src/nav.ts", name)
+
+
+def test_restore_locked(pair):
+    app, saved = pair
+    mine = {"api/src/features/tasks.ts": "mới", "client/app/(app)/tasks/index.tsx": "mới", "client/src/nav.ts": "đã sửa"}
+    write(app, mine | {"api/src/app.ts": "bị sửa", "api/node_modules/fake/index.js": "lạ", "client/.env": "lạ"})
+    (app / "client/app/login.tsx").unlink()
+    write(app, {"client/node_modules/a/index.js": "thư viện", "client/dist/index.html": "bản build"})
+
+    changed = workspace.restore_locked(app, saved, FEATURE)
+
+    assert changed == ["api/node_modules/fake/index.js", "api/src/app.ts", "client/.env", "client/app/login.tsx"]
+    assert tree(app) == BASE | mine | {"client/node_modules/a/index.js": "thư viện", "client/dist/index.html": "bản build"}
+    assert not (app / "api/node_modules").exists()
+    assert workspace.restore_locked(app, saved, FEATURE) == []
+
+
+def test_restore_locked_khi_file_bi_thay_bang_thu_muc(pair):
+    app, saved = pair
+    (app / "api/src/app.ts").unlink()
+    write(app, {"api/src/app.ts/x.ts": "lạ"})
+    assert workspace.restore_locked(app, saved, FEATURE) == ["api/src/app.ts", "api/src/app.ts/x.ts"]
+    assert tree(app) == BASE
+
+
+@pytest.mark.parametrize("place", ["api/src", "client/app/(app)/tasks", "client/dist"])
+def test_restore_locked_go_lien_ket_ra_ngoai(pair, tmp_path, place):
+    app, saved = pair
+    outside = tmp_path / "outside"
+    write(outside, {"app.ts": "không được đụng"})
+    link = app / place
+    if link.exists():
+        link.rename(tmp_path / "old")
+    link.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(outside)], check=True, capture_output=True)
+    assert place in workspace.restore_locked(app, saved, FEATURE)
+    assert tree(outside) == {"app.ts": "không được đụng"}
+    assert not link.is_junction() and tree(app) == BASE
+
+
+def test_restore_locked_khong_ghi_qua_hard_link(pair, tmp_path):
+    app, saved = pair
+    outside = tmp_path / "outside.txt"
+    outside.write_text("không được đụng", encoding="utf-8")
+    (app / "api/src/app.ts").unlink()
+    (app / "api/src/app.ts").hardlink_to(outside)
+    assert workspace.restore_locked(app, saved, FEATURE) == ["api/src/app.ts"]
+    assert outside.read_text(encoding="utf-8") == "không được đụng" and tree(app) == BASE

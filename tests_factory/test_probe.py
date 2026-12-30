@@ -135,7 +135,9 @@ def test_bao_cao_khong_lo_ten_nguoi_dung(probe, tmp_path):
         for path in (str(home), str(home).replace("\\", "\\\\"), home.as_posix()):
             assert path.lower() not in text.lower()
     assert probe_run.load_report(tmp_path / "out", "9.9.9")["calls"] == 5
-    assert "sandbox" in text and "9.9.9" in text
+    assert "sandbox" in text and "9.9.9" in text and "gemini-4-neon-medium" in text
+    del report["model"]  # báo cáo cũ chưa có trường này
+    assert "không ghi lại" in probe_run.render(report)
 
 
 def cli(monkeypatch, tmp_path, *args, agy="agy.exe", signed_in=True, problems=()):
@@ -193,8 +195,10 @@ def test_han_muc_phai_doc_duoc_ngay_truoc_chuc_nang(probe):
 
 
 def test_agent_qua_gio_thi_dung(probe):
-    report = probe(FakeAgent(statuses=["timeout"]))
-    assert report["calls"] == 1 and report["stopped"] == "timeout"
+    for status in ("timeout", "unsafe"):
+        report = probe(FakeAgent(statuses=[status]))
+        assert report["calls"] == 1 and report["stopped"] == status
+        assert "Dừng vì" in probe_run.render(report)
     assert probe_run.pending(report) == ["edit_2", "edit_3", "sandbox", "feature"]
 
 

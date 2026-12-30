@@ -14,6 +14,19 @@ FAKE = str(Path(__file__).with_name("fake_agy.py"))
 PROMPT = 'Sửa hàm "tổng"\nDòng 2: 100% & <a> | \'b\''
 
 
+REAL_ROOT = antigravity.ROOT
+
+
+@pytest.fixture(autouse=True)
+def project(tmp_path_factory, monkeypatch):
+    """Dự án giả, để test không phụ thuộc vào file đang sửa trong dự án thật."""
+    root = tmp_path_factory.mktemp("du-an")
+    (root / ".env").write_text("KEY=gia")
+    (root / "factory").mkdir()
+    monkeypatch.setattr(antigravity, "ROOT", root)
+    return root
+
+
 @pytest.fixture
 def agent(monkeypatch):
     def make(scenario):
@@ -41,6 +54,14 @@ def test_ok_truyen_dung_tham_so(agent, tmp_path, monkeypatch):
     assert "--sandbox" in args and "--dangerously-skip-permissions" not in args
     assert Path(seen["cwd"]) == tmp_path
     assert "GEMINI_API_KEY" not in seen["env"]
+    assert args[args.index("--model") + 1] == antigravity.MODEL == "gemini-4-neon-medium"
+    settings = json.loads(args[args.index("--settings") + 1])
+    root = antigravity.ROOT
+    assert settings["useG1Credits"] is False and "allow" not in settings["permissions"]
+    # agy bỏ ký tự ổ đĩa khi so đường dẫn
+    without_drive = "/" + "/".join(root.parts[1:])
+    for action in ("read_file", "write_file"):
+        assert {f"{action}({root.as_posix()})", f"{action}({without_drive})"} <= set(settings["permissions"]["deny"])
 
 
 @pytest.mark.parametrize("scenario,status", [
@@ -138,3 +159,40 @@ def test_tien_trinh_mo_coi(agent, tmp_path, monkeypatch, scenario, status):
 def test_gia_tri_la_tu_cli(agent, tmp_path):
     result = agent("odd").run("x", tmp_path)
     assert result.status == "ok" and result.usage == {} and isinstance(result.text, str)
+
+
+def test_khong_lam_viec_trong_thu_muc_du_an(agent):
+    root = antigravity.ROOT
+    assert (REAL_ROOT / "CLAUDE.md").exists()
+    for workdir in (root, root / "factory"):
+        with pytest.raises(ValueError):
+            agent("ok").run("x", workdir)
+
+
+@pytest.mark.parametrize("change", ["sửa", "thêm", "xóa"])
+def test_phat_hien_file_du_an_bi_thay_doi(agent, project, tmp_path, monkeypatch, change):
+    real = antigravity.process.run
+
+    def run(*args, **kwargs):
+        done = real(*args, **kwargs)
+        if change == "xóa":
+            (project / ".env").unlink()
+        else:
+            (project / (".env" if change == "sửa" else "la.txt")).write_text("noi dung khac")
+        return done
+
+    monkeypatch.setattr(antigravity.process, "run", run)
+    result = agent("ok").run("x", tmp_path)
+    assert result.status == "unsafe"
+    assert ("la.txt" if change == "thêm" else ".env") in result.text
+
+
+def test_bo_qua_file_do_cong_cu_sinh_ra(project):
+    before = antigravity.project_state()
+    for name in ("node_modules/a.js", "factory/__pycache__/a.pyc", ".pytest_cache/a", ".git/index"):
+        (project / name).parent.mkdir(parents=True, exist_ok=True)
+        (project / name).write_text("x")
+    assert antigravity.project_state() == before
+    (project / ".git/hooks").mkdir()
+    (project / ".git/hooks/pre-commit").write_text("x")
+    assert antigravity.project_state() != before

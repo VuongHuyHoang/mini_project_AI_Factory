@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.expo/
+/api/data/
+/api/.test-data/
+/test-results/
+expo-env.d.ts
+.data/
