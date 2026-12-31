@@ -11,12 +11,12 @@ File này cho biết **đang ở đâu, việc tiếp theo là gì**. Đọc fil
 |---|---|---|
 | 0. Thử nghiệm | Biết Antigravity dùng được, an toàn và tốn bao nhiêu hạn mức | Xong |
 | 1. Bộ khung app | Một app mẫu có API, web, mobile, đăng nhập | Xong phần web; phần Android hoãn |
-| 2. Factory làm app CRUD | Gõ yêu cầu, nhận app quản lý công việc | Model thật làm đạt, chờ người dùng dùng thử và `accept` |
+| 2. Factory làm app CRUD | Gõ yêu cầu, nhận app quản lý công việc | Xong phần web, người dùng đã duyệt app; phần Android hoãn |
 | 3. Ổn định | Làm được nhiều app khác nhau, có số liệu | Chưa làm |
 | 4. Mạng xã hội | App mạng xã hội doanh nghiệp | Chưa làm, quyết định sau phase 3 |
 | 5. Vận hành | Người khác cài và dùng được theo tài liệu | Chưa làm |
 
-**Việc tiếp theo:** người dùng dùng thử app `20261231-083829` (lệnh `start`), rồi `accept` hoặc `revise`. Xong thì viết kế hoạch phase 3.
+**Việc tiếp theo:** việc 5 của [kế hoạch phase 3](ke_hoach_giai_doan_3.md), chấm agent review, tối đa 24 lần gọi Gemini/Groq. Cần người dùng cho phép.
 
 **Đang hoãn:** việc 5, chạy trên Android. **Không mở máy ảo Android trên máy này:** ngày 30/12/2026 máy tính tự khởi động lại 2 lần khi mở máy ảo lần thứ hai trong cùng phiên Windows, cả khi Riot Vanguard đã tắt. Chưa rõ nguyên nhân, nghi driver ảo hóa AEHD. Muốn làm tiếp thì dùng điện thoại Android thật.
 
@@ -109,7 +109,8 @@ Chưa có AI factory ở phase này. Mục tiêu là có một nền tốt để
 - [x] Lệnh `start`, `accept` và `report`
 - [x] Báo số lần gọi dự kiến, chờ người dùng cho phép
 - [x] Tạo app quản lý công việc từ một câu yêu cầu
-- [ ] Người dùng dùng thử trên web và Android
+- [x] Người dùng duyệt app trên web
+- [ ] Dùng thử trên Android (hoãn)
 
 **Xong khi:**
 
@@ -119,18 +120,30 @@ Chưa có AI factory ở phase này. Mục tiêu là có một nền tốt để
 
 ## Phase 3: Ổn định
 
-- [ ] Viết kế hoạch chi tiết
-- [ ] Agent kiến trúc: thiết kế API cho chức năng không theo mẫu CRUD
-- [ ] Agent review: tìm lỗi bảo mật và phần thiếu so với đặc tả
+- [x] Viết [kế hoạch chi tiết](ke_hoach_giai_doan_3.md)
+**3A, không gọi model thật:**
+
+- [x] Sửa điểm yếu thấy ở phase 2: thông báo lỗi, bộ lọc trống, bài test chặt hơn
+- [x] Lệnh `stats`: số lần sửa, thời gian, hạn mức cho mỗi chức năng, lấy từ log
+- [x] Lệnh `fix`: sửa code của app đã đạt mà không đổi đặc tả
+- [x] Agent review và 10 lỗi cài sẵn để chấm
+
+**3A, chạy thật, hỏi phép riêng từng việc:**
+
+- [ ] Chấm agent review
 - [ ] Chạy 3 yêu cầu CRUD khác nhau
 - [ ] Cải thiện prompt theo log lỗi, ghi lại trước và sau
-- [ ] Báo cáo sinh từ log: số lần sửa, thời gian, hạn mức cho mỗi chức năng
 
-**Xong khi:**
+**3B, có kế hoạch riêng sau khi xem kết quả 3A:**
 
-- Ít nhất 2 trên 3 yêu cầu ra app đạt toàn bộ test.
-- Agent review tìm được ít nhất 3 trên 5 lỗi cài sẵn.
-- Có ước tính hạn mức cho mạng xã hội dựa trên số liệu thật.
+- [ ] Dữ liệu liên quan nhau và agent kiến trúc: thiết kế API cho chức năng không theo mẫu CRUD
+- [ ] Ước tính hạn mức cho mạng xã hội dựa trên số liệu thật
+
+**3A xong khi:**
+
+- Ít nhất 2 trên 3 yêu cầu ra app đạt toàn bộ test trong lượt gọi đầu.
+- Agent review tìm được ít nhất 3 trên 5 lỗi của bộ chấm.
+- Có số lần sửa, thời gian và hạn mức cho mỗi chức năng.
 
 **Điểm quyết định:** người dùng chọn làm phase 4, hoặc bỏ qua và sang phase 5.
 
@@ -190,6 +203,8 @@ Phase này chưa có trong bản thiết kế đã duyệt, được thêm vì n
 | 30/12/2026 | Cho phép gọi Antigravity tối đa 3 lần cho việc 6 (đã dùng 1) | Người dùng |
 | 30/12/2026 | Duyệt kế hoạch phase 2, làm việc 1 đến 7 | Người dùng |
 | 31/12/2026 | Cho phép chạy thật tối đa 4 lần Gemini/Groq và 6 lần Antigravity (đã dùng 3 và 2), duyệt đặc tả sau một lần sửa | Người dùng |
+| 31/12/2026 | Duyệt app quản lý công việc | Người dùng |
+| 31/12/2026 | Duyệt kế hoạch phase 3: tách agent kiến trúc sang 3B, agent review dùng Gemini và chỉ góp ý, thêm lệnh `fix` | Người dùng |
 
 ## Câu hỏi còn mở
 

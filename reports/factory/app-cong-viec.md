@@ -3,7 +3,7 @@
 > File do `python -m factory.cli report` sinh ra, không sửa tay.
 
 - Yêu cầu, đã che dữ liệu nhạy cảm: Làm app quản lý công việc cho nhân viên. Mỗi người có danh sách công việc riêng, ghi tên việc, hạn chót và mức ưu tiên, đánh dấu được việc đã xong và lọc theo trạng thái.
-- Trạng thái: **chờ người dùng dùng thử và duyệt**
+- Trạng thái: **đã duyệt**
 - Phiên bản đặc tả: 2
 - Số lần gọi Gemini/Groq: 3
 - Số lần gọi Antigravity: 2
@@ -29,6 +29,7 @@
 | 09:02:58 | coder | tasks | 1 | gemini-4-neon-medium | ok | 125.9 | 66408 |  |
 | 09:04:30 | checks | tasks | 1 |  | pass | 92.0 |  |  |
 | 09:05:41 | release |  |  |  | pass | 69.8 |  |  |
+| 09:12:43 | accept |  |  |  | accepted |  |  |  |
 
 ## Kết quả build và test
 

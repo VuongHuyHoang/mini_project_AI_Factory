@@ -96,3 +96,9 @@ def test_prompt_du_nho_cho_groq():
     gemini = Runner(GOOD)
     analyse(gemini, request="App", previous=json.loads(GOOD), note="x")
     assert estimate_tokens(gemini.prompts[0]) < 3000
+
+
+def test_ghi_lai_ly_do_runner_dau_loi_du_runner_sau_thanh_cong():
+    result, _ = analyse(Runner(RunnerError("HTTP 429")), Runner(GOOD, tool="groq"))
+    assert result.spec and result.tool == "groq" and result.reason == ""
+    assert len(result.failures) == 1 and "gemini" in result.failures[0] and "HTTP 429" in result.failures[0]

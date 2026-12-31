@@ -1,5 +1,5 @@
 """Báo cáo một lần chạy, sinh từ state.json và audit.jsonl."""
-from factory import audit
+from factory import audit, reviewer
 from factory.report import cell
 from factory.state import STATUS
 
@@ -7,7 +7,7 @@ MOCK_NOTE = "Kết quả MOCK: agent giả dùng bài soạn sẵn, không phả
 
 
 def collect(run):
-    return {"state": {k: v for k, v in run.data.items() if k not in ("prepared", "shown_spec")}, "audit": audit.read(run)}
+    return {"state": {k: v for k, v in run.data.items() if k not in ("prepared", "shown_spec")}, "audit": audit.read(run), "review": reviewer.current(run)}
 
 
 def _tokens(usage):
@@ -29,6 +29,7 @@ def render(report):
         f"- Phiên bản đặc tả: {state['spec_version']}",
         f"- Số lần gọi Gemini/Groq: {state['calls']['analyst']}" + (" (giả)" if mock else ""),
         f"- Số lần gọi Antigravity: {state['calls']['antigravity']}" + (" (giả)" if mock else ""),
+        f"- Số lần gọi Gemini/Groq để review: {state['calls'].get('review', 0)}" + (" (giả)" if mock else ""),
         "- Chưa thử trên Android", "",
         "## Chức năng", "", "| Chức năng | Trạng thái | Lần viết test | Lần viết code |", "|---|---|---|---|",
         *(f"| {f['name']} | {f['status']} | {f['tester_calls']} | {f['coder_calls']} |" for f in state["features"]), "",
@@ -40,6 +41,12 @@ def render(report):
         lines.append("| " + " | ".join(cell("" if v is None else v) for v in (
             x["time"][11:19], x["step"], x["feature"], x["attempt"], x["model"], x["decision"] or x["status"], seconds,
             _tokens(x["usage"]), "; ".join(filter(None, note)))) + " |")
+    lines += ["", "## Agent review", ""]
+    for f in state["features"]:
+        review = report["review"].get(f["name"])
+        lines += [f"- {f['name']}: " + (f"{len(review['findings'])} phát hiện, model {review['model']}" if review else "chưa review")]
+        lines += [f"  {i}. [{reviewer.SEVERITY[x['severity']]}] `{x['file']}:{x['line']}`: {cell(x['problem'])}" for i, x in enumerate((review or {}).get("findings", []), 1)]
+    lines += ["", reviewer.NOTE]
     checked = [x for x in log if x["checks"]]
     if checked:
         lines += ["", "## Kết quả build và test"]

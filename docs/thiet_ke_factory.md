@@ -1,7 +1,7 @@
 # Thiết kế AI factory
 
 > Trạng thái: **đã duyệt** ngày 30/12/2026, nhánh `nang-cap-factory`.
-> Kế hoạch chi tiết: [giai đoạn 0](ke_hoach_giai_doan_0.md), [1](ke_hoach_giai_doan_1.md), [2](ke_hoach_giai_doan_2.md).
+> Kế hoạch chi tiết: [giai đoạn 0](ke_hoach_giai_doan_0.md), [1](ke_hoach_giai_doan_1.md), [2](ke_hoach_giai_doan_2.md), [3](ke_hoach_giai_doan_3.md).
 > Người dùng duyệt thay đổi ngày 30/12/2026: viết test trước, vai trò và màn hình do code sinh, menu do factory sinh, Android hoãn.
 
 Nhãn trong file:
@@ -81,7 +81,7 @@ Mỗi chức năng đi hết bước 4 đến 6 rồi mới tới chức năng t
 | Lập trình | Antigravity CLI | Đặc tả của một chức năng, quy ước của bộ khung, log lỗi nếu có | Code trong app | Đọc và sửa file trong app, không sửa test và file bị khóa |
 | Kiểm thử | Antigravity CLI | Đặc tả, quy ước API, test mẫu | File test | Chạy ở thư mục riêng không chứa code của app |
 
-Agent kiến trúc và agent review được thêm ở giai đoạn 3. Ở app CRUD, thiết kế API theo quy ước cố định của bộ khung nên chưa cần agent kiến trúc.
+Agent review được thêm ở phase 3A, agent kiến trúc ở phase 3B. Agent review dùng Gemini, dự phòng Groq, chạy sau khi app đã đạt. Nó chỉ góp ý, không quyết định đạt hay không. Ở app CRUD, thiết kế API theo quy ước cố định của bộ khung nên chưa cần agent kiến trúc.
 
 **Quy tắc chung [Đề xuất]:**
 
@@ -205,12 +205,15 @@ tests_factory/        test của factory, chạy bằng mock
 |---|---|
 | `python -m factory.cli new --request "..."` | Tạo lần chạy mới, dừng lại chờ duyệt đặc tả |
 | `python -m factory.cli approve <run_id>` | Duyệt đặc tả và bắt đầu viết code |
-| `python -m factory.cli revise <run_id> --note "..."` | Yêu cầu sửa đặc tả hoặc app |
-| `python -m factory.cli resume <run_id>` | Chạy tiếp từ chỗ dừng |
+| `python -m factory.cli revise <run_id> --note "..."` | Yêu cầu sửa đặc tả |
+| `python -m factory.cli fix <run_id> --feature <tên> --note "..."` | Sửa code của app đã đạt, không đổi đặc tả. Dùng `--finding 1,3` để chọn phát hiện của agent review |
+| `python -m factory.cli resume <run_id>` | Chạy tiếp từ chỗ dừng. `--cancel-fix` để bỏ việc sửa đang dở |
 | `python -m factory.cli status <run_id>` | Xem tiến độ |
 | `python -m factory.cli start <run_id>` | Mở app để xem thử |
 | `python -m factory.cli accept <run_id>` | Duyệt lần cuối |
 | `python -m factory.cli report <run_id>` | Ghi báo cáo vào `reports/factory/` |
+| `python -m factory.cli stats <run_id>... --name <tên>` | Cộng số liệu nhiều lần chạy |
+| `python -m factory.review_eval bo_a` | Chấm agent review trên code có lỗi cài sẵn |
 
 Lệnh có gọi model thật (`new`, `approve`, `revise`, `resume`) cần thêm `--yes`. Không có thì chỉ báo số lần gọi tối đa.
 

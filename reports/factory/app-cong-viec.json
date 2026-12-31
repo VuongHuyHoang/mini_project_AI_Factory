@@ -2,7 +2,7 @@
   "state": {
     "run_id": "20261231-083829",
     "agent": "real",
-    "status": "needs_review",
+    "status": "accepted",
     "reason": "",
     "request": "Làm app quản lý công việc cho nhân viên. Mỗi người có danh sách công việc riêng, ghi tên việc, hạn chót và mức ưu tiên, đánh dấu được việc đã xong và lọc theo trạng thái.",
     "spec_version": 2,
@@ -424,6 +424,28 @@
       "usage": null,
       "quota": null,
       "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:12:43+07:00",
+      "run_id": "20261231-083829",
+      "agent": "real",
+      "step": "accept",
+      "feature": null,
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 2,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "accepted",
       "reason": null
     }
   ]

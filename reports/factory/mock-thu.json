@@ -1,34 +1,36 @@
 {
   "state": {
-    "run_id": "20261230-164319",
+    "run_id": "20261231-092642",
     "agent": "mock",
     "status": "accepted",
     "reason": "",
-    "request": "Hãy làm cho tôi app quản lý công việc",
-    "spec_version": 2,
+    "request": "App quản lý công việc cho nhân viên",
+    "spec_version": 1,
     "spec_hash": "be9abd06d3335ccf1651c5732eeb8b921d817403af66d7f9f4233c9ff513141d",
     "calls": {
-      "analyst": 2,
-      "antigravity": 2
+      "analyst": 1,
+      "antigravity": 5,
+      "review": 1
     },
     "features": [
       {
         "name": "tasks",
         "hash": "7c240ac46df38e2f32afb0d049d5818a996a59f81f7a4c7a304c6e53cf30da4f",
         "status": "done",
-        "tests_hash": "78519a63b032d8f3cc33cfc4dd24fc1c17b1e21bd16786719d1e9a62cf825cda",
+        "tests_hash": "f2d2842029a6bc3f4057d75e554c529ae8cfb36b6db5598abe303f45788a7b9c",
         "tester_calls": 1,
         "coder_calls": 1,
         "unchecked": null,
         "locked": [],
         "repair": ""
       }
-    ]
+    ],
+    "fix": null
   },
   "audit": [
     {
-      "time": "2026-12-30T16:43:19+07:00",
-      "run_id": "20261230-164319",
+      "time": "2026-12-31T09:26:42+07:00",
+      "run_id": "20261231-092642",
       "agent": "mock",
       "step": "guard",
       "feature": null,
@@ -49,8 +51,8 @@
       "reason": null
     },
     {
-      "time": "2026-12-30T16:43:19+07:00",
-      "run_id": "20261230-164319",
+      "time": "2026-12-31T09:26:42+07:00",
+      "run_id": "20261231-092642",
       "agent": "mock",
       "step": "analyst",
       "feature": null,
@@ -71,52 +73,8 @@
       "reason": null
     },
     {
-      "time": "2026-12-30T16:43:20+07:00",
-      "run_id": "20261230-164319",
-      "agent": "mock",
-      "step": "guard",
-      "feature": null,
-      "tool": null,
-      "model": null,
-      "prompt_version": null,
-      "attempt": null,
-      "status": "ok",
-      "checks": null,
-      "files_changed": null,
-      "locked": null,
-      "redaction": [],
-      "spec_version": 1,
-      "seconds": null,
-      "usage": null,
-      "quota": null,
-      "decision": null,
-      "reason": null
-    },
-    {
-      "time": "2026-12-30T16:43:20+07:00",
-      "run_id": "20261230-164319",
-      "agent": "mock",
-      "step": "revise",
-      "feature": null,
-      "tool": "mock",
-      "model": "mock",
-      "prompt_version": "analyst_v1",
-      "attempt": 1,
-      "status": "ok",
-      "checks": null,
-      "files_changed": null,
-      "locked": null,
-      "redaction": null,
-      "spec_version": 1,
-      "seconds": 0.0,
-      "usage": {},
-      "quota": null,
-      "decision": null,
-      "reason": null
-    },
-    {
-      "time": "2026-12-30T16:43:20+07:00",
-      "run_id": "20261230-164319",
+      "time": "2026-12-31T09:26:43+07:00",
+      "run_id": "20261231-092642",
       "agent": "mock",
       "step": "approve",
       "feature": null,
@@ -129,7 +87,7 @@
       "files_changed": null,
       "locked": null,
       "redaction": null,
-      "spec_version": 2,
+      "spec_version": 1,
       "seconds": null,
       "usage": null,
       "quota": null,
@@ -137,21 +95,43 @@
       "reason": null
     },
     {
-      "time": "2026-12-30T16:45:08+07:00",
-      "run_id": "20261230-164319",
+      "time": "2026-12-31T09:27:57+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "quota",
+      "feature": null,
+      "tool": "mock",
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:27:57+07:00",
+      "run_id": "20261231-092642",
       "agent": "mock",
       "step": "tester",
       "feature": "tasks",
       "tool": "mock",
       "model": "mock",
-      "prompt_version": "tester_v1",
+      "prompt_version": "tester_v2",
       "attempt": 1,
       "status": "ok",
       "checks": null,
       "files_changed": null,
       "locked": null,
       "redaction": null,
-      "spec_version": 2,
+      "spec_version": 1,
       "seconds": 0.0,
       "usage": {},
       "quota": null,
@@ -159,8 +139,8 @@
       "reason": null
     },
     {
-      "time": "2026-12-30T16:45:52+07:00",
-      "run_id": "20261230-164319",
+      "time": "2026-12-31T09:28:36+07:00",
+      "run_id": "20261231-092642",
       "agent": "mock",
       "step": "test_checks",
       "feature": "tasks",
@@ -188,28 +168,28 @@
         {
           "name": "test_types_api",
           "passed": true,
-          "seconds": 1.3
+          "seconds": 1.0
         },
         {
           "name": "test_types_web",
           "passed": true,
-          "seconds": 1.4
+          "seconds": 1.0
         },
         {
           "name": "test_red",
           "passed": true,
-          "seconds": 1.6
+          "seconds": 1.3
         },
         {
           "name": "test_red_ui",
           "passed": true,
-          "seconds": 39.2
+          "seconds": 35.2
         }
       ],
       "files_changed": null,
       "locked": null,
       "redaction": null,
-      "spec_version": 2,
+      "spec_version": 1,
       "seconds": null,
       "usage": null,
       "quota": null,
@@ -217,21 +197,21 @@
       "reason": null
     },
     {
-      "time": "2026-12-30T16:45:52+07:00",
-      "run_id": "20261230-164319",
+      "time": "2026-12-31T09:28:36+07:00",
+      "run_id": "20261231-092642",
       "agent": "mock",
       "step": "coder",
       "feature": "tasks",
       "tool": "mock",
       "model": "mock",
-      "prompt_version": "coder_v1",
+      "prompt_version": "coder_v2",
       "attempt": 1,
       "status": "ok",
       "checks": null,
       "files_changed": null,
       "locked": null,
       "redaction": null,
-      "spec_version": 2,
+      "spec_version": 1,
       "seconds": 0.0,
       "usage": {},
       "quota": null,
@@ -239,8 +219,254 @@
       "reason": null
     },
     {
-      "time": "2026-12-30T16:47:35+07:00",
-      "run_id": "20261230-164319",
+      "time": "2026-12-31T09:30:03+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "checks",
+      "feature": "tasks",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": 1,
+      "status": null,
+      "checks": [
+        {
+          "name": "files",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "imports",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "own_tests",
+          "passed": true,
+          "seconds": 0.5
+        },
+        {
+          "name": "install",
+          "passed": true,
+          "seconds": 21.7
+        },
+        {
+          "name": "install_e2e",
+          "passed": true,
+          "seconds": 1.4
+        },
+        {
+          "name": "types_api",
+          "passed": true,
+          "seconds": 1.1
+        },
+        {
+          "name": "types_client",
+          "passed": true,
+          "seconds": 4.6
+        },
+        {
+          "name": "api_tests",
+          "passed": true,
+          "seconds": 6.6
+        },
+        {
+          "name": "acceptance_tasks",
+          "passed": true,
+          "seconds": 1.5
+        },
+        {
+          "name": "build_web",
+          "passed": true,
+          "seconds": 13.4
+        },
+        {
+          "name": "e2e",
+          "passed": true,
+          "seconds": 35.4
+        }
+      ],
+      "files_changed": 4,
+      "locked": [],
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:31:06+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "release",
+      "feature": null,
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": [
+        {
+          "name": "install",
+          "passed": true,
+          "seconds": 19.9
+        },
+        {
+          "name": "install_e2e",
+          "passed": true,
+          "seconds": 1.2
+        },
+        {
+          "name": "types_api",
+          "passed": true,
+          "seconds": 0.9
+        },
+        {
+          "name": "types_client",
+          "passed": true,
+          "seconds": 4.1
+        },
+        {
+          "name": "api_tests",
+          "passed": true,
+          "seconds": 3.9
+        },
+        {
+          "name": "build_web",
+          "passed": true,
+          "seconds": 13.4
+        },
+        {
+          "name": "e2e",
+          "passed": true,
+          "seconds": 18.8
+        }
+      ],
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:31:06+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "review",
+      "feature": "tasks",
+      "tool": "mock",
+      "model": "mock",
+      "prompt_version": "reviewer_v1",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 0.0,
+      "usage": {},
+      "quota": null,
+      "decision": null,
+      "reason": "1 phát hiện, loại 0"
+    },
+    {
+      "time": "2026-12-31T09:31:17+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "guard",
+      "feature": null,
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": [],
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:31:17+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "fix",
+      "feature": "tasks",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "requested",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:31:18+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "quota",
+      "feature": null,
+      "tool": "mock",
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:31:18+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "coder",
+      "feature": "tasks",
+      "tool": "mock",
+      "model": "mock",
+      "prompt_version": "coder_v2",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 0.0,
+      "usage": {},
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:32:39+07:00",
+      "run_id": "20261231-092642",
       "agent": "mock",
       "step": "checks",
       "feature": "tasks",
@@ -268,48 +494,48 @@
         {
           "name": "install",
           "passed": true,
-          "seconds": 28.0
+          "seconds": 19.3
         },
         {
           "name": "install_e2e",
           "passed": true,
-          "seconds": 1.5
+          "seconds": 1.2
         },
         {
           "name": "types_api",
           "passed": true,
-          "seconds": 1.2
+          "seconds": 0.9
         },
         {
           "name": "types_client",
           "passed": true,
-          "seconds": 5.3
+          "seconds": 4.0
         },
         {
           "name": "api_tests",
           "passed": true,
-          "seconds": 7.0
+          "seconds": 5.9
         },
         {
           "name": "acceptance_tasks",
           "passed": true,
-          "seconds": 1.7
+          "seconds": 1.4
         },
         {
           "name": "build_web",
           "passed": true,
-          "seconds": 13.9
+          "seconds": 11.8
         },
         {
           "name": "e2e",
           "passed": true,
-          "seconds": 37.6
+          "seconds": 35.5
         }
       ],
       "files_changed": 4,
       "locked": [],
       "redaction": null,
-      "spec_version": 2,
+      "spec_version": 1,
       "seconds": null,
       "usage": null,
       "quota": null,
@@ -317,8 +543,30 @@
       "reason": null
     },
     {
-      "time": "2026-12-30T16:48:40+07:00",
-      "run_id": "20261230-164319",
+      "time": "2026-12-31T09:32:39+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "fix",
+      "feature": "tasks",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "fixed",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:33:43+07:00",
+      "run_id": "20261231-092642",
       "agent": "mock",
       "step": "release",
       "feature": null,
@@ -331,43 +579,43 @@
         {
           "name": "install",
           "passed": true,
-          "seconds": 22.6
+          "seconds": 21.2
         },
         {
           "name": "install_e2e",
           "passed": true,
-          "seconds": 1.3
+          "seconds": 1.2
         },
         {
           "name": "types_api",
           "passed": true,
-          "seconds": 1.0
+          "seconds": 0.9
         },
         {
           "name": "types_client",
           "passed": true,
-          "seconds": 4.6
+          "seconds": 4.2
         },
         {
           "name": "api_tests",
           "passed": true,
-          "seconds": 3.9
+          "seconds": 3.7
         },
         {
           "name": "build_web",
           "passed": true,
-          "seconds": 12.6
+          "seconds": 13.3
         },
         {
           "name": "e2e",
           "passed": true,
-          "seconds": 17.6
+          "seconds": 18.0
         }
       ],
       "files_changed": null,
       "locked": null,
       "redaction": null,
-      "spec_version": 2,
+      "spec_version": 1,
       "seconds": null,
       "usage": null,
       "quota": null,
@@ -375,8 +623,500 @@
       "reason": null
     },
     {
-      "time": "2026-12-30T16:48:45+07:00",
-      "run_id": "20261230-164319",
+      "time": "2026-12-31T09:39:27+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "guard",
+      "feature": null,
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": [],
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:39:27+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "fix",
+      "feature": "tasks",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "requested",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:39:28+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "quota",
+      "feature": null,
+      "tool": "mock",
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:39:28+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "coder",
+      "feature": "tasks",
+      "tool": "mock",
+      "model": "mock",
+      "prompt_version": "coder_v2",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 0.0,
+      "usage": {},
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:41:25+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "checks",
+      "feature": "tasks",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": 1,
+      "status": null,
+      "checks": [
+        {
+          "name": "files",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "imports",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "own_tests",
+          "passed": true,
+          "seconds": 0.5
+        },
+        {
+          "name": "install",
+          "passed": true,
+          "seconds": 31.6
+        },
+        {
+          "name": "install_e2e",
+          "passed": true,
+          "seconds": 1.9
+        },
+        {
+          "name": "types_api",
+          "passed": true,
+          "seconds": 1.5
+        },
+        {
+          "name": "types_client",
+          "passed": true,
+          "seconds": 11.3
+        },
+        {
+          "name": "api_tests",
+          "passed": true,
+          "seconds": 11.9
+        },
+        {
+          "name": "acceptance_tasks",
+          "passed": true,
+          "seconds": 1.7
+        },
+        {
+          "name": "build_web",
+          "passed": true,
+          "seconds": 16.6
+        },
+        {
+          "name": "e2e",
+          "passed": true,
+          "seconds": 39.1
+        }
+      ],
+      "files_changed": 4,
+      "locked": [],
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:41:25+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "fix",
+      "feature": "tasks",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "fixed",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:42:40+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "release",
+      "feature": null,
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": [
+        {
+          "name": "install",
+          "passed": true,
+          "seconds": 33.3
+        },
+        {
+          "name": "install_e2e",
+          "passed": true,
+          "seconds": 1.2
+        },
+        {
+          "name": "types_api",
+          "passed": true,
+          "seconds": 0.9
+        },
+        {
+          "name": "types_client",
+          "passed": true,
+          "seconds": 4.1
+        },
+        {
+          "name": "api_tests",
+          "passed": true,
+          "seconds": 4.9
+        },
+        {
+          "name": "build_web",
+          "passed": true,
+          "seconds": 11.9
+        },
+        {
+          "name": "e2e",
+          "passed": true,
+          "seconds": 17.3
+        }
+      ],
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:42:40+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "guard",
+      "feature": null,
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": [],
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:42:40+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "fix",
+      "feature": "tasks",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "requested",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:42:42+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "quota",
+      "feature": null,
+      "tool": "mock",
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:42:42+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "coder",
+      "feature": "tasks",
+      "tool": "mock",
+      "model": "mock",
+      "prompt_version": "coder_v2",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 0.0,
+      "usage": {},
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:44:03+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "checks",
+      "feature": "tasks",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": 1,
+      "status": null,
+      "checks": [
+        {
+          "name": "files",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "imports",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "own_tests",
+          "passed": true,
+          "seconds": 0.4
+        },
+        {
+          "name": "install",
+          "passed": true,
+          "seconds": 19.7
+        },
+        {
+          "name": "install_e2e",
+          "passed": true,
+          "seconds": 1.2
+        },
+        {
+          "name": "types_api",
+          "passed": true,
+          "seconds": 0.9
+        },
+        {
+          "name": "types_client",
+          "passed": true,
+          "seconds": 4.5
+        },
+        {
+          "name": "api_tests",
+          "passed": true,
+          "seconds": 6.1
+        },
+        {
+          "name": "acceptance_tasks",
+          "passed": true,
+          "seconds": 1.4
+        },
+        {
+          "name": "build_web",
+          "passed": true,
+          "seconds": 11.5
+        },
+        {
+          "name": "e2e",
+          "passed": true,
+          "seconds": 35.3
+        }
+      ],
+      "files_changed": 4,
+      "locked": [],
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:44:03+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "fix",
+      "feature": "tasks",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "fixed",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:45:16+07:00",
+      "run_id": "20261231-092642",
+      "agent": "mock",
+      "step": "release",
+      "feature": null,
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": [
+        {
+          "name": "install",
+          "passed": true,
+          "seconds": 26.5
+        },
+        {
+          "name": "install_e2e",
+          "passed": true,
+          "seconds": 1.4
+        },
+        {
+          "name": "types_api",
+          "passed": true,
+          "seconds": 1.3
+        },
+        {
+          "name": "types_client",
+          "passed": true,
+          "seconds": 6.3
+        },
+        {
+          "name": "api_tests",
+          "passed": true,
+          "seconds": 4.2
+        },
+        {
+          "name": "build_web",
+          "passed": true,
+          "seconds": 14.1
+        },
+        {
+          "name": "e2e",
+          "passed": true,
+          "seconds": 18.9
+        }
+      ],
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T09:45:17+07:00",
+      "run_id": "20261231-092642",
       "agent": "mock",
       "step": "accept",
       "feature": null,
@@ -389,12 +1129,31 @@
       "files_changed": null,
       "locked": null,
       "redaction": null,
-      "spec_version": 2,
+      "spec_version": 1,
       "seconds": null,
       "usage": null,
       "quota": null,
       "decision": "accepted",
       "reason": null
     }
-  ]
+  ],
+  "review": {
+    "tasks": {
+      "digest": "175a6db46eb43e4009e07b049591a3eb87e3483b048dbf403736963286e936aa",
+      "tool": "mock",
+      "model": "mock",
+      "findings": [
+        {
+          "severity": "low",
+          "kind": "ux",
+          "file": "api/src/features/tasks.ts",
+          "line": 33,
+          "quote": "ORDER BY id DESC`).all(user.id)",
+          "problem": "Phát hiện soạn sẵn của agent giả: danh sách dài chưa chia trang",
+          "suggestion": "Không cần sửa, chỉ để thử luồng"
+        }
+      ],
+      "dropped": 0
+    }
+  }
 }

@@ -181,3 +181,23 @@ def test_quyen_tren_man_hinh_cua_muc_dung_chung(data):
     feature = data["features"][0]
     assert "Với mục của người khác" not in spec.contract(feature)
     assert "Với mục của người khác" in spec.contract(feature | {"visibility": "shared"})
+
+
+def test_loc_khong_ra_ket_qua(data):
+    feature = parse(data).data["features"][0]
+    assert "tasks-no-match" in spec.contract(feature)
+    assert any("tasks-no-match" in c["text"] for c in spec.criteria(feature))
+    # Danh sách dùng chung có mục của test khác nên không thể đòi nó trống khi lọc.
+    shared = feature | {"visibility": "shared"}
+    assert "tasks-no-match" in spec.contract(shared) and not any("no-match" in c["text"] for c in spec.criteria(shared))
+    del feature["fields"][1]["filter"]
+    assert "no-match" not in spec.contract(feature)
+
+
+def test_hai_bo_loc_phai_thu_cung_luc(data):
+    count = lambda feature: sum("cùng lúc" in c["text"] for c in spec.criteria(feature))
+    assert count(data["features"][0]) == 0 and count(rich(data)) == 2
+
+
+def test_luu_loi_giu_moi_o(data):
+    assert any("mọi ô, kể cả lựa chọn và nút bật tắt" in c["text"] for c in spec.criteria(data["features"][0]))

@@ -30,6 +30,7 @@ class Analysis:
     model: str = ""
     retries: int = 0
     errors: list = field(default_factory=list)
+    failures: list = field(default_factory=list)  # runner không gọi được, kể cả khi runner sau thành công
     usage: dict = field(default_factory=dict)
     seconds: float = 0.0
 
@@ -69,6 +70,7 @@ def analyse(request, runners, *, previous=None, note=None, on_call=lambda runner
             reply = runner.generate(message)
         except RunnerError as error:
             result.reason = f"Không gọi được {runner.tool}: {error}"[:300]
+            result.failures.append(result.reason)
             queue.pop(0)
             continue
         for name in ("input_tokens", "output_tokens"):

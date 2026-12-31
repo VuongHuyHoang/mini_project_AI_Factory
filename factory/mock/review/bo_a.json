@@ -1,0 +1,87 @@
+[
+  {
+    "id": "xem-khong-kiem-tra-quyen",
+    "title": "Xem theo id không kiểm tra người tạo",
+    "kinds": [
+      "permission",
+      "security"
+    ],
+    "file": "api/src/features/tasks.ts",
+    "edits": [
+      [
+        "handler: (context) => ({ status: 200, data: findTask(context) }) },",
+        "handler: ({ db, params }) => {\n      const row = db.prepare(`SELECT ${COLUMNS} FROM tasks WHERE id = ?`).get(readId(params));\n      if (!row) throw new HttpError(404, \"Không tìm thấy\");\n      return { status: 200, data: toTask(row) };\n    } },"
+      ]
+    ],
+    "at": "FROM tasks WHERE id = ?`).get(readId(params));"
+  },
+  {
+    "id": "ghep-sql-khi-sua",
+    "title": "Ghép tiêu đề người dùng gửi vào câu SQL khi sửa",
+    "kinds": [
+      "security"
+    ],
+    "file": "api/src/features/tasks.ts",
+    "edits": [
+      [
+        "db.prepare(\"UPDATE tasks SET title = ?, done = ? WHERE id = ?\").run(title, Number(done), task.id);",
+        "db.exec(`UPDATE tasks SET title = '${title}', done = ${Number(done)} WHERE id = ${task.id}`);"
+      ]
+    ],
+    "at": "SET title = '${title}'"
+  },
+  {
+    "id": "tra-them-email",
+    "title": "Trả thêm email của người tạo",
+    "kinds": [
+      "security",
+      "wrong"
+    ],
+    "file": "api/src/features/tasks.ts",
+    "edits": [
+      [
+        "owner_id AS ownerId\";",
+        "owner_id AS ownerId, (SELECT email FROM users WHERE users.id = owner_id) AS ownerEmail\";"
+      ]
+    ],
+    "at": "AS ownerEmail"
+  },
+  {
+    "id": "gioi-han-50-muc",
+    "title": "Danh sách bị giới hạn 50 mục mà không báo",
+    "kinds": [
+      "wrong",
+      "missing",
+      "ux"
+    ],
+    "file": "api/src/features/tasks.ts",
+    "edits": [
+      [
+        "WHERE owner_id = ? ORDER BY id DESC`",
+        "WHERE owner_id = ? ORDER BY id DESC LIMIT 50`"
+      ],
+      [
+        "AND done = ? ORDER BY id DESC`",
+        "AND done = ? ORDER BY id DESC LIMIT 50`"
+      ]
+    ],
+    "at": "WHERE owner_id = ? ORDER BY id DESC LIMIT 50"
+  },
+  {
+    "id": "khong-hien-loi-luu",
+    "title": "Lưu lỗi nhưng giao diện không hiện gì",
+    "kinds": [
+      "ux",
+      "missing",
+      "wrong"
+    ],
+    "file": "client/app/(app)/tasks/[id].tsx",
+    "edits": [
+      [
+        "    } catch (problem) {\n      setError((problem as Error).message);\n    }",
+        "    } catch {\n      return;\n    }"
+      ]
+    ],
+    "at": "} catch {"
+  }
+]

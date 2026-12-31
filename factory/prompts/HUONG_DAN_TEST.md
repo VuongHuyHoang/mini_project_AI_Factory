@@ -35,6 +35,8 @@ Tên bắt đầu bằng mã tiêu chí rồi dấu hai chấm: `test("A3: xóa 
 - Tìm phần tử bằng `getByTestId` với testID trong hợp đồng. Danh sách: `page.getByTestId(/^<ten>-item-/)`, thêm `.filter({ hasText: "..." })` để chọn một dòng.
 - Dùng `expect(...).toBeVisible()`, `toContainText`, `toHaveCount`, `toHaveValue` vì chúng tự chờ. Không dùng `waitForTimeout`.
 - Sau khi bấm lưu hoặc xóa, chờ kết quả hiện ra rồi mới `page.goto` sang trang khác.
+- Test lưu lỗi: điền mọi ô trước khi lưu, rồi so lại từng ô. Lựa chọn và nút bật tắt không có giá trị để đọc trực tiếp: gỡ lỗi mạng bằng `page.unroute`, lưu lại rồi xem danh sách hiện đúng lựa chọn đó.
+- Có từ hai bộ lọc: tạo các mục sao cho mỗi bộ lọc riêng ra nhiều mục, dùng cùng lúc chỉ còn một.
 - Giả lỗi mạng khi lưu bằng `page.route("**/api/<ten>", (route) => route.abort())`.
 - Chỉ import `@playwright/test`, `./helper.ts`.
 

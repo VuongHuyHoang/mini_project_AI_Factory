@@ -33,7 +33,7 @@ test("A9, A10, A11, A12: thêm, đánh dấu xong, sửa, xóa công việc", as
   await expect(page.getByTestId("tasks-empty")).toBeVisible();
 });
 
-test("A15: bấm đổi trạng thái mà không lưu thì không ghi lại", async ({ page }) => {
+test("A16: bấm đổi trạng thái mà không lưu thì không ghi lại", async ({ page }) => {
   await signUp(page);
   await page.goto("/tasks/new");
   await page.getByTestId("tasks-title").fill("Chưa lưu");
@@ -50,10 +50,12 @@ test("A13: lưu lỗi thì hiện lỗi và giữ nội dung", async ({ page }) 
   await page.getByTestId("tasks-save").click();
   await expect(page.getByTestId("error")).toBeVisible();
   await page.getByTestId("tasks-title").fill("Đang viết");
+  await page.getByTestId("tasks-done").click();
   await page.route("**/api/tasks", (route) => route.abort());
   await page.getByTestId("tasks-save").click();
   await expect(page.getByTestId("error")).toContainText("Không kết nối được");
   await expect(page.getByTestId("tasks-title")).toHaveValue("Đang viết");
+  await expect(page.getByTestId("tasks-done")).toContainText("Đã xong");
 });
 
 test("A14: lọc theo trạng thái", async ({ page }) => {
@@ -73,4 +75,15 @@ test("A14: lọc theo trạng thái", async ({ page }) => {
   await expect(items).toContainText("Việc một");
   await page.getByTestId("tasks-filter-done-all").click();
   await expect(items).toHaveCount(2);
+});
+
+test("A15: lọc không ra kết quả thì báo khác với danh sách trống", async ({ page }) => {
+  await signUp(page);
+  await page.goto("/tasks/new");
+  await page.getByTestId("tasks-title").fill("Việc một");
+  await page.getByTestId("tasks-save").click();
+  await expect(page.getByTestId(/^tasks-item-/)).toHaveCount(1);
+  await page.getByTestId("tasks-filter-done-true").click();
+  await expect(page.getByTestId("tasks-no-match")).toBeVisible();
+  await expect(page.getByTestId("tasks-empty")).toHaveCount(0);
 });

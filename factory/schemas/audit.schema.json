@@ -50,7 +50,10 @@
         "checks",
         "release",
         "accept",
-        "revise"
+        "revise",
+        "quota",
+        "fix",
+        "review"
       ]
     },
     "feature": {

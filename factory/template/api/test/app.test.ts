@@ -3,6 +3,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import type { Feature } from "../src/feature.ts";
+import { optionalText, requireText } from "../src/validate.ts";
 import { withApp } from "./inprocess.ts";
 
 const WEB = join(import.meta.dirname, "web-mau");
@@ -94,4 +95,19 @@ test("câu SQL không mở được file database khác", () => withApp(async ({
       })),
     },
   },
+}));
+
+test("thông báo lỗi dùng tên hiển thị của trường", () => withApp(async ({ call, signUp }) => {
+  const { token } = await signUp("an");
+  const error = async (body: unknown) => (await call("POST", "/api/nhan", body, token)).data.error;
+  assert.equal(await error({}), "Thiếu Mức ưu tiên");
+  assert.equal(await error({ level: 5 }), "Mức ưu tiên phải là chữ");
+  assert.equal(await error({ level: "a", other: 5 }), "other phải là chữ"); // chưa có nhãn thì dùng tên trường
+}, {
+  features: { nhan: { schema: "", routes: [{ method: "POST", path: "/", handler: ({ body }) => {
+    requireText(body, "level", 10);
+    optionalText(body, "other", 10, "");
+    return { status: 201 };
+  } }] } },
+  labels: { nhan: { level: "Mức ưu tiên" } },
 }));

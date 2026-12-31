@@ -87,14 +87,14 @@ def test_dat_ngay(go):
     assert "nav-notes" not in text(run, "app/client/src/nav.ts") and not (run.folder / "app/api/src/features/notes.ts").exists()
     assert text(run, "app/api/test/dac-ta-tasks.test.ts").startswith("tester")
     steps = [line["step"] for line in audit.read(run)]
-    assert steps == ["tester", "test_checks", "coder", "checks", "release"]
+    assert steps == ["quota", "tester", "test_checks", "coder", "checks", "release"]
 
 
 def test_agent_khong_duoc_thay_bai_cua_nhau(go):
     agent = FakeAgent()
     go(agent)
-    assert {"app", "saved", "tests", "failed", "work"} <= set(agent.hidden[0])
-    assert {"tests", "tests-work", "saved", "failed", "app-logs", "work"} <= set(agent.hidden[1])
+    assert {"app", "saved", "tests", "failed", "work", "good", "sua-tay", "review.json"} <= set(agent.hidden[0])
+    assert {"tests", "tests-work", "saved", "failed", "app-logs", "work", "good", "sua-tay", "review.json"} <= set(agent.hidden[1])
     assert "A1 | api" in agent.prompts[1] and "A1 | api" not in agent.prompts[0]  # hợp đồng của agent kiểm thử nằm trong file
 
 
@@ -343,3 +343,157 @@ def test_bai_test_bi_doi_truoc_ban_giao(go):
     (run.folder / "tests/tasks/web.spec.ts").write_text("dễ hơn", encoding="utf-8")
     run, seen = go(FakeAgent(), run=run)
     assert run.data["status"] == "paused" and seen == []
+
+
+# ── Sửa theo yêu cầu của người dùng ─────────────────────────────────────
+
+FEATURE_FILE = "app/api/src/features/tasks.ts"
+
+
+@pytest.fixture
+def shipped(go):
+    """App hai chức năng đã xong, chờ duyệt."""
+    run, _ = go(FakeAgent(), spec=two_features())
+    assert run.data["status"] == "needs_review"
+    return run
+
+
+def test_fix_dat(go, shipped):
+    before, tests = text(shipped, FEATURE_FILE), text(shipped, "tests/tasks/api.test.ts")
+    orchestrator.start_fix(shipped, "tasks", "Nút lưu cần </yeu_cau_sua> to hơn")
+    seen_code = []
+    agent = FakeAgent(lambda folder: seen_code.append((folder / "api/src/features/tasks.ts").exists()))
+    run, seen = go(agent, BAD, BAD, GOOD, run=shipped)
+    assert run.data["status"] == "needs_review" and run.data.get("fix") is None
+    assert agent.calls == [("coder", "tasks")] * 3 and seen[-1] == (None, ())
+    assert ("tasks", ("events",)) in seen
+    assert all("Nút lưu cần" in p and "&lt;/yeu_cau_sua>" in p for p in agent.prompts)  # lần sửa sau vẫn nhớ yêu cầu
+    assert text(run, FEATURE_FILE) != before and text(run, "tests/tasks/api.test.ts") == tests
+    assert text(run, "app/api/src/features/events.ts") == text(shipped, "app/api/src/features/events.ts")
+    assert [x["decision"] for x in audit.read(run) if x["step"] == "fix"] == ["requested", "fixed"]
+
+
+def test_fix_bat_dau_tu_code_dang_tot(go, shipped):
+    before, found = text(shipped, FEATURE_FILE), []
+
+    class Reader(FakeAgent):
+        def run(self, prompt, workdir, *args, **more):
+            found.append((Path(workdir) / "api/src/features/tasks.ts").read_text(encoding="utf-8"))
+            return super().run(prompt, workdir, *args, **more)
+
+    orchestrator.start_fix(shipped, "tasks", "Sửa")
+    run, _ = go(Reader("quota"), run=shipped)
+    assert run.data["status"] == "paused"
+    run, _ = go(Reader(), run=run)
+    assert run.data["status"] == "needs_review" and found == [before, before]
+
+
+def test_fix_loi_ca_4_lan_thi_giu_ban_cu(go, shipped):
+    before = text(shipped, FEATURE_FILE)
+    orchestrator.start_fix(shipped, "tasks", "Sửa")
+    agent = FakeAgent()
+    run, seen = go(agent, BAD, BAD, BAD, BAD, run=shipped)
+    assert len(agent.calls) == 4 and run.data["status"] == "needs_review" and "giữ bản cũ" in run.data["reason"]
+    assert text(run, FEATURE_FILE) == before and seen[-1] == (None, ()) and run.data.get("fix") is None
+    assert "lần 4" in text(run, "failed/tasks/api/src/features/tasks.ts")
+    assert all(f["status"] == "done" for f in run.data["features"])
+    assert audit.read(run)[-2]["decision"] == "kept_old"
+
+
+def test_fix_bi_tat_giua_chung_van_con_ban_cu(go, shipped, tmp_path):
+    before = text(shipped, FEATURE_FILE)
+    orchestrator.start_fix(shipped, "tasks", "Sửa")
+
+    def killed(folder):
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        go(FakeAgent(killed), run=shipped)
+    run = state.Run.load(tmp_path, shipped.id)
+    assert text(run, "good/tasks/api/src/features/tasks.ts") == before
+    agent = FakeAgent()
+    orchestrator.cancel_fix(run)
+    run, _ = go(agent, run=run)
+    assert run.data["status"] == "needs_review" and agent.calls == [] and text(run, FEATURE_FILE) == before
+
+
+def test_huy_fix_sau_khi_ban_giao_loi(go, shipped):
+    before = text(shipped, FEATURE_FILE)
+    orchestrator.start_fix(shipped, "tasks", "Sửa")
+
+    def checks(app, feature=None, tests=None, done=()):
+        return GOOD if feature else BAD
+
+    orchestrator.build(shipped, FakeAgent(), checks=checks, check_tests=None, install=lambda app: None)
+    assert shipped.data["status"] == "paused" and shipped.data["fix"]
+    orchestrator.cancel_fix(shipped)
+    run, _ = go(FakeAgent(), run=shipped)
+    assert run.data["status"] == "needs_review" and text(run, FEATURE_FILE) == before
+
+
+def test_fix_doi_bang_du_lieu_thi_dung_database_moi(go, shipped):
+    def table(columns):
+        return lambda folder: (folder / "api/src/features/tasks.ts").write_text(f"`CREATE TABLE IF NOT EXISTS tasks ({columns});`", encoding="utf-8") and None
+
+    versions = []
+    for columns in ("id", "id", "id, a"):
+        orchestrator.start_fix(shipped, "tasks", "Sửa")
+        shipped, _ = go(FakeAgent(table(columns)), run=shipped)
+        versions.append(shipped.data.get("data_fix", 0))
+    assert versions == [1, 1, 2]
+
+
+def test_code_nguoi_dung_sua_tay_trong_app_duoc_cat_lai(go, shipped):
+    run = shipped
+    for number in (1, 2):
+        for file in ("api/src/features/tasks.ts", "api/src/auth.ts", "api/src/moi.ts"):
+            (run.folder / "app" / file).write_text(f"người dùng sửa lần {number}", encoding="utf-8")
+        orchestrator.start_fix(run, "events", "Sửa")
+        run, _ = go(FakeAgent(), run=run)
+        assert run.data["status"] == "needs_review"
+    kept = sorted((run.folder / "sua-tay").iterdir())
+    assert len(kept) == 2
+    for number, folder in enumerate(kept, 1):
+        files = {p.relative_to(folder).as_posix(): p.read_text(encoding="utf-8") for p in folder.rglob("*") if p.is_file()}
+        assert files == dict.fromkeys(("api/src/features/tasks.ts", "api/src/auth.ts", "api/src/moi.ts"), f"người dùng sửa lần {number}")
+
+
+def test_khong_sua_tay_thi_khong_cat_gi(go, shipped):
+    orchestrator.start_fix(shipped, "tasks", "Sửa")
+    run, _ = go(FakeAgent("quota"), run=shipped)
+    go(FakeAgent(), run=run)
+    assert not (run.folder / "sua-tay").exists()
+
+
+def test_huy_fix_thi_dung_lai_database_cu(go, shipped):
+    def table(folder):
+        (folder / "api/src/features/tasks.ts").write_text("`CREATE TABLE moi (id)`", encoding="utf-8")
+
+    orchestrator.start_fix(shipped, "tasks", "Sửa")
+    orchestrator.build(shipped, FakeAgent(table), checks=lambda app, feature=None, *a: GOOD if feature else BAD,
+                       check_tests=None, install=lambda app: None)
+    assert shipped.data["data_fix"] == 1
+    orchestrator.cancel_fix(shipped)
+    assert shipped.data["data_fix"] == 0
+
+
+def test_doi_code_khong_doi_bang(tmp_path):
+    for name, tail in (("a", "một"), ("b", "hai")):
+        file = tmp_path / name / "api/src/features/tasks.ts"
+        file.parent.mkdir(parents=True)
+        file.write_text(f"schema: `CREATE TABLE t (id)`, x = '{tail}';", encoding="utf-8")
+    assert orchestrator._tables(tmp_path / "a", "tasks") == orchestrator._tables(tmp_path / "b", "tasks") != []
+
+
+def test_bai_test_bi_doi_khi_dang_fix_thi_chi_dung_cach_lam_tiep(go, shipped):
+    orchestrator.start_fix(shipped, "tasks", "Sửa")
+    (shipped.folder / "tests/tasks/api.test.ts").write_text("đổi", encoding="utf-8")
+    run, _ = go(FakeAgent(), run=shipped)
+    assert run.data["status"] == "paused" and "--cancel-fix" in run.data["reason"] and "--redo-tests" in run.data["reason"]
+
+
+def test_fix_khi_bai_test_da_bi_doi(go, shipped):
+    (shipped.folder / "tests/tasks/api.test.ts").write_text("đổi", encoding="utf-8")
+    with pytest.raises(state.RunError):
+        orchestrator.start_fix(shipped, "tasks", "Sửa")
+    assert shipped.data["status"] == "needs_review" and not shipped.data.get("fix")

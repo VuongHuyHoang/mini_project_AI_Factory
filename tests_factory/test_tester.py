@@ -118,9 +118,9 @@ def test_cat_bai_test_ra_ngoai_app(work, tmp_path):
 def test_bai_test_giao_dien_rong_hoac_nam_trong_chu_thich(app, work):
     (work / tester.outputs("tasks")[1]).write_text(
         'import { test } from "@playwright/test";\n// test("A9, A10, A11, A12: để sau")\n'
-        'test("A13, A14, A15: x", async () => {});\n', encoding="utf-8")
+        'test("A13, A14, A15, A16: x", async () => {});\n', encoding="utf-8")
     name, log = failed(app, work)
-    assert name == "test_red_ui" and all(f"A{i}" in log for i in range(9, 16))
+    assert name == "test_red_ui" and all(f"A{i}" in log for i in range(9, 17))
 
 
 def test_describe_van_duoc_nhan(app, work):

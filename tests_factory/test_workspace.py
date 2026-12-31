@@ -153,6 +153,21 @@ def test_menu_sinh_tu_dac_ta(tmp_path):
     assert json.loads(done.stdout) == [{"href": "/tasks", "title": title, "description": "Mô tả", "testID": "nav-tasks"}]
 
 
+def test_ten_hien_thi_sinh_tu_dac_ta(tmp_path):
+    app = tmp_path / "app"
+    workspace.create_app(app)
+    label = 'Mức "ưu tiên" </script> `${x}`'
+    workspace.write_labels(app, [{"name": "tasks", "fields": [{"name": "level", "label": label}]}])
+    code = "import(process.argv[1]).then((m) => console.log(JSON.stringify(m.LABELS)))"
+    done = subprocess.run(["node", "--input-type=module", "-e", code, (app / "api/src/labels.ts").as_uri()],
+                          capture_output=True, encoding="utf-8")
+    labels = json.loads(done.stdout)
+    assert labels["tasks"] == {"level": label} and set(labels) == {"tasks", "auth", "notes"}
+    assert not workspace.allowed("api/src/labels.ts", "tasks")
+    workspace.write_labels(app, [], sample=False)
+    assert "notes" not in (app / "api/src/labels.ts").read_text(encoding="utf-8")
+
+
 def test_ten_app(tmp_path):
     app = tmp_path / "app"
     workspace.create_app(app)
@@ -166,6 +181,7 @@ def test_bo_chuc_nang_mau(tmp_path):
     workspace.create_app(app)
     workspace.remove_sample(app)
     workspace.write_nav(app, [])
+    workspace.write_labels(app, [], sample=False)
     files = tree(app)
     assert "api/test/auth.test.ts" in files and "HUONG_DAN_AGENT.md" not in files
     assert [name for name, text in files.items() if "notes" in name or "notes" in text] == []

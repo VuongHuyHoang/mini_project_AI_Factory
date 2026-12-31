@@ -100,7 +100,7 @@ def built(factory, monkeypatch):
     calls = []
 
     def build(run, agent):
-        calls.append(agent.tool)
+        calls.append(agent and agent.tool)
         for feature in run.data["features"]:
             feature["status"] = "done"
         run.set("needs_review")
@@ -221,3 +221,115 @@ def test_ban_xem_truoc_cua_mock_ghi_ro_mock(factory, built):
     built.set("paused")
     code, out = factory("resume", built.id)
     assert "MOCK" in out and "chạy thật" not in out
+
+
+@pytest.fixture
+def shipped(built, monkeypatch):
+    """App đã tới bước duyệt. start_fix giả, chỉ ghi lại yêu cầu."""
+    built.approve()
+    for feature in built.data["features"]:
+        feature["status"] = "done"
+    built.set("needs_review")
+    built.fixes = []
+    monkeypatch.setattr(cli, "start_fix", lambda run, name, note: built.fixes.append((name, note)) or [])
+    return built
+
+
+@pytest.mark.parametrize("note", ["mật khẩu của tôi là Abc12345!", "  "])
+def test_fix_blocked_thi_khong_goi_agent(factory, shipped, note):
+    code, out = factory("fix", shipped.id, "--feature", "tasks", "--note", note, "--yes")
+    run = factory.runs()[0]
+    assert code == 1 and "Abc12345" not in out and shipped.fixes == [] and factory.calls == []
+    assert run.data == shipped.data and "Abc12345" not in (run.folder / "audit.jsonl").read_text(encoding="utf-8")
+
+
+def test_fix(factory, shipped):
+    code, out = factory("fix", shipped.id, "--feature", "tasks", "--note", "Nút to hơn")
+    assert code == 0 and "tối đa 4 lần" in out and "--yes" in out and shipped.fixes == []
+    code, out = factory("fix", shipped.id, "--feature", "tasks", "--note", "Nút to hơn", "--yes")
+    assert code == 0 and shipped.fixes == [("tasks", "Nút to hơn")] and factory.calls == ["mock"]
+    assert "phần cũ không hỏng" in out
+    assert factory("fix", shipped.id, "--feature", "khac", "--note", "x")[0] == 2
+
+
+@pytest.mark.parametrize("status", ["needs_approval", "building", "paused", "failed", "stopped"])
+def test_fix_chi_dung_khi_app_da_dat(factory, shipped, status):
+    shipped.set(status)
+    assert factory("fix", shipped.id, "--feature", "tasks", "--note", "x", "--yes")[0] == 2 and shipped.fixes == []
+
+
+def test_dang_fix_thi_phai_lam_xong_hoac_huy_truoc(factory, shipped):
+    shipped.data["fix"] = {"feature": "tasks", "note": "x"}
+    shipped.set("paused")
+    assert "--cancel-fix" in factory("revise", shipped.id, "--note", "x")[1]
+    assert "--cancel-fix" in factory("resume", shipped.id, "--redo-tests")[1]
+    assert factory("resume", shipped.id)[0] == 0
+
+
+def test_cancel_fix(factory, shipped, monkeypatch):
+    monkeypatch.setattr(cli.reviewer, "review_run", lambda *a: pytest.fail("chưa được phép gọi model"))
+    monkeypatch.setattr(cli, "cancel_fix", lambda run: shipped.fixes.append("cancel"))
+    shipped.set("paused")
+    assert factory("resume", shipped.id, "--cancel-fix", "--yes")[0] == 2 and shipped.fixes == []
+    shipped.data["fix"] = {"feature": "tasks", "note": "x"}
+    shipped.save()
+    code, out = factory("resume", shipped.id, "--cancel-fix")
+    assert code == 0 and shipped.fixes == ["cancel"] and factory.calls == [None] and "chưa review" in out
+
+
+def test_du_lieu_dung_thu_moi_khi_bang_doi(built):
+    built.data["data_fix"] = 2
+    assert cli.server(built, 3100)[1]["DATA_DIR"].endswith("v1-sua2")
+
+
+def test_stats(factory, built, tmp_path, monkeypatch):
+    monkeypatch.setattr(cli, "REPORTS", tmp_path / "reports")
+    code, out = factory("stats", built.id, "--name", "tong-hop")
+    assert code == 0 and "chưa có" in (tmp_path / "reports/tong-hop.md").read_text(encoding="utf-8")
+    assert factory("stats", built.id, "--name", "../x")[0] == 2
+
+
+def test_log_ghi_ly_do_runner_dau_loi(factory, monkeypatch):
+    class Broken:
+        tool = model = "gemini"
+
+        def generate(self, prompt):
+            raise RunnerError("HTTP 429")
+
+    monkeypatch.setattr(cli, "analyst_runners", lambda agent: [Broken(), cli.MockAnalyst()])
+    assert factory("new", "--request", "App", "--yes")[0] == 0
+    line = cli.audit.read(factory.runs()[0])[-1]
+    assert line["status"] == "ok" and "HTTP 429" in line["reason"]
+
+
+def test_review_sau_khi_dat_va_sua_theo_phat_hien(factory, shipped, monkeypatch):
+    seen = []
+    monkeypatch.setattr(cli.reviewer, "review_run", lambda run, runners: seen.append(run.id))
+    shipped.set("paused")
+    code, out = factory("resume", shipped.id, "--yes")
+    assert code == 0 and seen == [shipped.id] and "chưa review" in out
+    monkeypatch.setattr(cli.reviewer, "note_from", lambda run, name, numbers: f"{name} {numbers}")
+    assert factory("fix", shipped.id, "--feature", "tasks", "--finding", "1,3", "--yes")[0] == 0
+    assert shipped.fixes == [("tasks", "tasks 1,3")]
+    with pytest.raises(SystemExit):
+        factory("fix", shipped.id, "--feature", "tasks")
+
+
+def test_khong_review_khi_chua_dat(factory, built, monkeypatch):
+    monkeypatch.setattr(cli.reviewer, "review_run", lambda *a: pytest.fail("chưa đạt thì không review"))
+    monkeypatch.setattr(cli, "build", lambda run, agent: run.set("paused", "Hết hạn mức"))
+    assert factory("approve", built.id, "--yes")[0] == 1
+
+
+def test_xem_truoc_bao_ca_so_lan_review(factory, built):
+    out = factory("approve", built.id)[1]
+    assert "Antigravity tối đa 6 lần" in out and "Gemini/Groq tối đa 2 lần để review" in out
+
+
+def test_xem_truoc_tinh_ca_chuc_nang_da_xong_ma_chua_review(factory, built):
+    built.approve()
+    for feature in built.data["features"]:
+        feature["status"] = "done"
+    built.set_spec(built.data["shown_spec"])
+    out = factory("approve", built.id)[1]
+    assert "Antigravity tối đa 0 lần" in out and "Gemini/Groq tối đa 2 lần để review" in out

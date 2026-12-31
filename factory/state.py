@@ -32,7 +32,7 @@ class SpecChanged(RunError):
         super().__init__("spec.json khác bản đã duyệt nên không chạy tiếp. " + HAND_EDITED)
 
 
-def _write(path, data):
+def write_json(path, data):
     draft = path.with_name(path.name + ".partial")
     draft.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     os.replace(draft, path)  # bị ngắt giữa chừng thì file cũ vẫn nguyên
@@ -78,7 +78,7 @@ class Run:
         return cls(folder, data)
 
     def save(self):
-        _write(self.folder / "state.json", self.data)
+        write_json(self.folder / "state.json", self.data)
 
     def set(self, status, reason=""):
         self.data.update(status=status, reason=reason)
@@ -94,7 +94,7 @@ class Run:
     def spec(self):
         path = self.folder / "spec.json"
         if not path.exists() and self.data.get("shown_spec"):
-            _write(path, self.data["shown_spec"])
+            write_json(path, self.data["shown_spec"])
         try:
             return json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -105,7 +105,7 @@ class Run:
         path = self.folder / "spec.json"
         if path.exists() and not self._is_shown(self.spec()):
             os.replace(path, self.folder / "spec.sua-tay.json")
-        _write(path, spec)
+        write_json(path, spec)
         self.data.update(spec_version=self.data["spec_version"] + 1, spec_hash=None, shown_spec=spec)
         self.set("needs_approval")
 

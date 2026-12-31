@@ -16,7 +16,9 @@ export default function Tasks() {
         choices={[{ value: "all", label: "Tất cả" }, { value: "true", label: "Đã xong" }, { value: "false", label: "Chưa xong" }]}
       />
       {(!tasks || error) && <Loading error={error} onRetry={reload} />}
-      {tasks?.length === 0 && <EmptyText testID="tasks-empty" message={done === "all" ? "Chưa có công việc nào. Hãy thêm công việc đầu tiên." : "Không có công việc nào ở trạng thái này."} />}
+      {tasks?.length === 0 && (done === "all"
+        ? <EmptyText testID="tasks-empty" message="Chưa có công việc nào. Hãy thêm công việc đầu tiên." />
+        : <EmptyText testID="tasks-no-match" message="Không có công việc nào ở trạng thái này." />)}
       {!!tasks?.length && (
         <List>
           {tasks.map((task) => (

@@ -8,7 +8,7 @@ from factory.prompt import fill
 from factory.spec import contract, criteria
 from factory.workspace import SAMPLE, TEMPLATE, remove_tree
 
-PROMPT = "tester_v1"
+PROMPT = "tester_v2"
 COPIED = ("api/test/helper.ts", f"api/test/{SAMPLE}.test.ts", "e2e/helper.ts", f"e2e/{SAMPLE}.spec.ts")
 IMPORTS = {"api": ("node:test", "node:assert/strict", "./helper.ts"), "ui": ("@playwright/test", "./helper.ts")}
 SKIPPED = re.compile(r"\.\s*(?:skip|only|todo|fixme|fail)\b|\b(?:skip|only|todo)\s*:")

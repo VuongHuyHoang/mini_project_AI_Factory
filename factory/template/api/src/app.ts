@@ -2,7 +2,8 @@
 import http from "node:http";
 import { findUser, login, logout, register } from "./auth.ts";
 import { openDatabase } from "./db.ts";
-import { HttpError, loadFeatures, type Feature, type Reply, type Route } from "./feature.ts";
+import { FieldError, HttpError, loadFeatures, type Feature, type Reply, type Route } from "./feature.ts";
+import { LABELS } from "./labels.ts";
 import { sendFile } from "./static.ts";
 
 const MAX_BODY = 100 * 1024;
@@ -13,6 +14,8 @@ export type AppOptions = {
   webDir?: string;
   /** Chức năng thêm vào ngoài src/features/, dùng khi test. */
   features?: Record<string, Feature>;
+  /** Tên hiển thị của trường, thêm vào ngoài labels.ts, dùng khi test. */
+  labels?: typeof LABELS;
 };
 
 type FoundRoute = { route: Route; params: Record<string, string> };
@@ -56,9 +59,16 @@ async function readBody(req: http.IncomingMessage): Promise<Record<string, unkno
   return body as Record<string, unknown>;
 }
 
-export async function createApp({ dataDir, webDir, features: extra }: AppOptions): Promise<http.Server> {
+export async function createApp({ dataDir, webDir, features: extra, labels }: AppOptions): Promise<http.Server> {
   const features = { ...(await loadFeatures()), ...extra };
+  const names = { ...LABELS, ...labels };
   const db = openDatabase(dataDir, features);
+
+  function messageOf(error: HttpError, feature: string): string {
+    if (!(error instanceof FieldError)) return error.message;
+    const label = Object.hasOwn(names, feature) ? names[feature]![error.field] : undefined;
+    return error.template.replaceAll("{field}", () => label ?? error.field);
+  }
 
   async function handleApi(req: http.IncomingMessage, parts: string[], query: URLSearchParams): Promise<Reply> {
     const method = req.method ?? "GET";
@@ -85,6 +95,7 @@ export async function createApp({ dataDir, webDir, features: extra }: AppOptions
 
   const server = http.createServer(async (req, res) => {
     res.setHeader("x-content-type-options", "nosniff");
+    let feature = "";
     try {
       const [rawPath = "/", rawQuery = ""] = (req.url ?? "/").split(/\?(.*)/s);
       let path: string;
@@ -95,6 +106,7 @@ export async function createApp({ dataDir, webDir, features: extra }: AppOptions
       }
       const [first, ...parts] = splitPath(path);
       if (first === "api") {
+        feature = parts[0] ?? "";
         const { status, data } = await handleApi(req, parts, new URLSearchParams(rawQuery));
         res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
         res.end(data === undefined ? undefined : JSON.stringify(data));
@@ -108,7 +120,7 @@ export async function createApp({ dataDir, webDir, features: extra }: AppOptions
       if (!known) console.error(error);
       if (res.headersSent) return void res.end();
       res.writeHead(known ? error.status : 500, { "content-type": "application/json; charset=utf-8" });
-      res.end(JSON.stringify({ error: known ? error.message : "Có lỗi trên máy chủ" }));
+      res.end(JSON.stringify({ error: known ? messageOf(error, feature) : "Có lỗi trên máy chủ" }));
     }
   });
   server.on("close", () => db.close());

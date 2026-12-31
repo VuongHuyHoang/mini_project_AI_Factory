@@ -33,7 +33,7 @@ class SpecResult:
 
 # ── Kiểm tra ────────────────────────────────────────────────────────────
 
-def _load(raw):
+def load_json(raw):
     raw = raw.strip()
     block = re.fullmatch(r"```(?:json)?\s*\n(.*)\n```", raw, re.S)
     return json.loads(block[1] if block else raw)
@@ -90,7 +90,7 @@ def _rule_problems(data):
 
 def parse_spec(raw):
     try:
-        data = _load(raw)
+        data = load_json(raw)
         json.dumps(data, ensure_ascii=False).encode()  # ký tự hỏng, ví dụ nửa emoji, không lưu được
     except (ValueError, RecursionError):
         return SpecResult(None, ["syntax"], ["Không parse được JSON"])
@@ -135,8 +135,10 @@ def criteria(feature):
         ("api", "Danh sách xếp mới nhất trước"),
         ("api", "Dữ liệu sai quy định khi thêm hoặc sửa trả 400 và không làm đổi dữ liệu đã có"),
     ]
+    many = len(_filters(feature)) > 1
     if _filters(feature):
-        items.append(("api", "Bộ lọc trên đường dẫn trả đúng các mục, giá trị lọc lạ trả 400"))
+        items.append(("api", "Bộ lọc trên đường dẫn trả đúng các mục, giá trị lọc lạ trả 400"
+                      + (". Dùng nhiều bộ lọc cùng lúc thì chỉ trả mục khớp tất cả" if many else "")))
     if private:
         items.append(("api", "Người dùng khác không thấy mục này trong danh sách, và GET, PUT, DELETE theo id trả 404 như không tồn tại"))
     else:
@@ -149,10 +151,13 @@ def criteria(feature):
         ("ui", "Thêm một mục bằng biểu mẫu rồi thấy nó trong danh sách"),
         ("ui", "Mở một mục, sửa rồi lưu thì danh sách hiện nội dung mới"),
         ("ui", "Xóa phải bấm xác nhận, xong thì mục biến mất khỏi danh sách"),
-        ("ui", "Lưu bị lỗi thì ở lại màn hình, hiện lỗi và giữ nguyên nội dung đang viết"),
+        ("ui", "Lưu bị lỗi thì ở lại màn hình, hiện lỗi và giữ nguyên nội dung đang viết ở mọi ô, kể cả lựa chọn và nút bật tắt"),
     ]
     if _filters(feature):
-        items.append(("ui", "Bấm bộ lọc thì danh sách chỉ còn các mục phù hợp, bấm Tất cả thì hiện lại đủ"))
+        items.append(("ui", "Bấm bộ lọc thì danh sách chỉ còn các mục phù hợp, bấm Tất cả thì hiện lại đủ"
+                      + (". Dùng nhiều bộ lọc cùng lúc thì chỉ còn mục khớp tất cả" if many else "")))
+        if private:  # danh sách shared có mục của test khác
+            items.append(("ui", f"Đã có mục nhưng lọc không ra kết quả thì hiện `{feature['name']}-no-match`, không hiện `{feature['name']}-empty`"))
     items += [(c["kind"], c["text"]) for c in feature["acceptance"]]
     return [{"id": f"A{i}", "kind": kind, "text": text} for i, (kind, text) in enumerate(items, 1)]
 
@@ -240,6 +245,8 @@ def contract(feature):
     for f in _filters(feature):
         ids = ", ".join(f"`{name}-filter-{f['name']}-{c['value']}` ({c['label']})" for c in f["choices"])
         lines.append(f"- Bộ lọc theo {f['label']} ở đầu danh sách: `{name}-filter-{f['name']}-all` (Tất cả, chọn sẵn), {ids}.")
+    if _filters(feature):
+        lines.append(f"- Đang lọc mà không có mục nào phù hợp thì hiện `{name}-no-match`, không hiện `{name}-empty`.")
     lines += [
         f"- `/{name}/new` và `/{name}/<id>`: biểu mẫu thêm và sửa, có mọi trường:",
         *(f"  - {_input_rule(name, f)}" for f in fields),

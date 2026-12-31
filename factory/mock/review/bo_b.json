@@ -1,0 +1,98 @@
+[
+  {
+    "id": "xoa-khong-kiem-tra-quyen",
+    "title": "Xóa không kiểm tra người tạo",
+    "kinds": [
+      "permission",
+      "security"
+    ],
+    "file": "api/src/features/tasks.ts",
+    "edits": [
+      [
+        "      handler: (context) => {\n        context.db.prepare(\"DELETE FROM tasks WHERE id = ?\").run(findTask(context).id);\n",
+        "      handler: ({ db, params }) => {\n        const { changes } = db.prepare(\"DELETE FROM tasks WHERE id = ?\").run(readId(params));\n        if (!changes) throw new HttpError(404, \"Không tìm thấy\");\n"
+      ]
+    ],
+    "at": "\"DELETE FROM tasks WHERE id = ?\""
+  },
+  {
+    "id": "ghep-sql-khi-loc",
+    "title": "Ghép giá trị lọc chưa kiểm tra vào câu SQL",
+    "kinds": [
+      "security",
+      "wrong"
+    ],
+    "file": "api/src/features/tasks.ts",
+    "edits": [
+      [
+        "readFilter(query, \"done\", [\"true\", \"false\"]);",
+        "query.get(\"done\");"
+      ],
+      [
+        "done === undefined\n",
+        "done === null\n"
+      ],
+      [
+        "AND done = ? ORDER BY id DESC`)\n            .all(user.id, Number(done === \"true\"));",
+        "AND done = ${done} ORDER BY id DESC`)\n            .all(user.id);"
+      ],
+      [
+        "optionalBoolean, readFilter, readId",
+        "optionalBoolean, readId"
+      ]
+    ],
+    "at": "AND done = ${done}"
+  },
+  {
+    "id": "lo-loi-database",
+    "title": "Trả thông báo lỗi gốc của database cho người dùng",
+    "kinds": [
+      "security"
+    ],
+    "file": "api/src/features/tasks.ts",
+    "edits": [
+      [
+        "        const { lastInsertRowid } = db\n          .prepare(\"INSERT INTO tasks (title, done, created_at, owner_id) VALUES (?, ?, ?, ?)\")\n          .run(title, Number(done), createdAt, user.id);\n        return { status: 201, data: { id: Number(lastInsertRowid), title, done, createdAt, ownerId: user.id } };",
+        "        try {\n          const { lastInsertRowid } = db\n            .prepare(\"INSERT INTO tasks (title, done, created_at, owner_id) VALUES (?, ?, ?, ?)\")\n            .run(title, Number(done), createdAt, user.id);\n          return { status: 201, data: { id: Number(lastInsertRowid), title, done, createdAt, ownerId: user.id } };\n        } catch (error) {\n          throw new HttpError(500, (error as Error).stack ?? \"Lỗi\");\n        }"
+      ]
+    ],
+    "at": "(error as Error).stack"
+  },
+  {
+    "id": "cat-tieu-de",
+    "title": "Tiêu đề bị cắt còn 100 ký tự mà không báo",
+    "kinds": [
+      "wrong",
+      "ux"
+    ],
+    "file": "api/src/features/tasks.ts",
+    "edits": [
+      [
+        "        const title = requireText(body, \"title\", 200);\n",
+        "        const title = requireText(body, \"title\", 200).slice(0, 100);\n"
+      ]
+    ],
+    "at": ".slice(0, 100)"
+  },
+  {
+    "id": "xoa-khong-xac-nhan",
+    "title": "Bấm xóa là xóa luôn, không cần xác nhận",
+    "kinds": [
+      "ux",
+      "missing",
+      "wrong"
+    ],
+    "file": "client/app/(app)/tasks/[id].tsx",
+    "edits": [
+      [
+        "<DeleteButton title=\"Xóa công việc\" testID=\"tasks-delete\" onConfirm=",
+        "<Button title=\"Xóa công việc\" testID=\"tasks-delete\" onPress="
+      ],
+      [
+        "Button, DeleteButton, ErrorText",
+        "Button, ErrorText"
+      ]
+    ],
+    "at": "testID=\"tasks-delete\""
+  }
+]

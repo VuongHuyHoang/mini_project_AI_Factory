@@ -40,6 +40,17 @@ export class HttpError extends Error {
   }
 }
 
+/** Dữ liệu của một trường không hợp lệ. app.ts thay {field} bằng tên hiển thị của trường. */
+export class FieldError extends HttpError {
+  field: string;
+  template: string;
+  constructor(field: string, template: string) {
+    super(400, template.replaceAll("{field}", field));
+    this.field = field;
+    this.template = template;
+  }
+}
+
 const FOLDER = join(import.meta.dirname, "features");
 
 /** Nạp mọi file trong src/features/. Tên file là tên chức năng. */

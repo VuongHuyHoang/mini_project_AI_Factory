@@ -13,7 +13,7 @@ Với chức năng tên `<ten>` (chữ thường, không dấu):
 | `api/test/<ten>.test.ts` | Test cho API |
 | `client/app/(app)/<ten>/*.tsx` | Các màn hình. Tên file là đường dẫn: `index.tsx` là `/<ten>`, `[id].tsx` là `/<ten>/:id` |
 
-Mục của chức năng ở trang chính (`client/src/nav.ts`) đã được thêm sẵn. Mọi file khác bị khóa: sửa sẽ bị khôi phục, file lạ sẽ bị xóa. Không cài thêm thư viện.
+Mục của chức năng ở trang chính (`client/src/nav.ts`) và tên hiển thị của trường trong thông báo lỗi (`api/src/labels.ts`) đã được thêm sẵn. Mọi file khác bị khóa: sửa sẽ bị khôi phục, file lạ sẽ bị xóa. Không cài thêm thư viện.
 
 ## API
 
@@ -34,6 +34,7 @@ Chỉ được import `../feature.ts` và `../validate.ts`. Trong test: `node:te
 - Tải dữ liệu bằng `useLoad`, gửi dữ liệu bằng `request`, lưu xong thì rời màn hình bằng `useLeave`. Không gọi `fetch`.
 - `Toggle` cho true/false. `ChoiceField` cho danh sách lựa chọn và cho bộ lọc. Ô số gửi `readInteger(text)`, ô ngày gửi `readOptional(text)`.
 - Có đủ các trạng thái: đang tải, danh sách trống, lỗi. Khi lưu lỗi thì giữ nguyên nội dung người dùng đang viết.
+- Lọc không ra kết quả thì hiện `EmptyText` với testID `<ten>-no-match`, khác với `<ten>-empty` khi chưa có mục nào.
 - `testID` theo mẫu `<ten>-<phần tử>`: `<ten>-add`, `<ten>-save`, `<ten>-delete`, `<ten>-empty`, `<ten>-item-<id>`, `<ten>-<tên cột>` cho ô nhập, `<ten>-filter-<tên cột>` cho bộ lọc.
 - Chữ trên giao diện viết tiếng Việt có dấu. Chỉ dùng thành phần chạy được cả trên web và Android.
 

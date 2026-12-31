@@ -1,5 +1,6 @@
 """Tạo app từ bộ khung và giữ nguyên các file agent không được sửa."""
 import filecmp
+import hashlib
 import json
 import os
 import re
@@ -132,6 +133,18 @@ def write_nav(app, items):
     (Path(app) / "client/src/nav.ts").write_text(text, encoding="utf-8", newline="\n")
 
 
+def write_labels(app, features, sample=True):
+    """Sinh tên hiển thị của trường cho thông báo lỗi."""
+    labels = {"auth": {"email": "Email", "name": "Họ tên"}}
+    if sample:
+        labels[SAMPLE] = {"title": "Tiêu đề", "body": "Nội dung"}
+    labels |= {feature["name"]: {f["name"]: f["label"] for f in feature["fields"]} for feature in features}
+    text = ("// Tên hiển thị của từng trường, dùng trong thông báo lỗi. Factory sinh file này từ đặc tả.\n"
+            "export const LABELS: Record<string, Record<string, string>> = {\n"
+            + "".join(f"  {json.dumps(k)}: {json.dumps(v, ensure_ascii=False)},\n" for k, v in labels.items()) + "};\n")
+    (Path(app) / "api/src/labels.ts").write_text(text, encoding="utf-8", newline="\n")
+
+
 def set_app_name(app, name):
     path = Path(app) / "client/app.json"
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -166,6 +179,17 @@ def keep_feature(app, dest, feature):
     for name in feature_files(app, feature):
         if not _is_link(app / name):
             _copy(app, dest, name)
+
+
+def digests(app):
+    """Mã hash của mọi file nguồn trong app, để biết người dùng đã sửa file nào."""
+    app = Path(app)
+    return {name: hashlib.sha256((app / name).read_bytes()).hexdigest() for name in _scan(app) if not _is_link(app / name)}
+
+
+def copy_files(app, dest, names):
+    for name in names:
+        _copy(Path(app), Path(dest), name)
 
 
 def remove_feature(app, feature):

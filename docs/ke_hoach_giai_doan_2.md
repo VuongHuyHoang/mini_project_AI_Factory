@@ -267,8 +267,8 @@ Bài test đạt được cất ở `<run>/tests/<ten>/`, ngoài thư mục app.
 - [x] **Bước 2:** Người dùng đọc đặc tả, yêu cầu sửa hoặc đồng ý.
 - [x] **Bước 3:** Hỏi phép gọi Antigravity. Chạy `approve <run_id> --yes`.
 - [x] **Bước 4:** Đọc code và bài test do agent viết. Ghi tiêu chí nào có test yếu hoặc sai.
-- [ ] **Bước 5:** Chạy `start`. Người dùng dùng thử trên web, rồi `accept` hoặc `revise`.
-- [ ] **Bước 6:** Chạy `report`, cập nhật lộ trình, trình người dùng.
+- [x] **Bước 5:** Chạy `start`. Người dùng dùng thử trên web, rồi `accept` hoặc `revise`.
+- [x] **Bước 6:** Chạy `report`, cập nhật lộ trình, trình người dùng.
 
 **Kết quả ngày 31/12/2026** (số liệu trong [báo cáo](../reports/factory/app-cong-viec.md)): đạt ngay lần đầu, dùng 3 lần gọi Gemini/Groq và 2 lần gọi Antigravity. Câu yêu cầu do AI viết chi tiết hơn câu ở bước 1. Người dùng yêu cầu sửa đặc tả một lần.
 

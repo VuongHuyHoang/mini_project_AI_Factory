@@ -1,11 +1,11 @@
 // Đọc dữ liệu người dùng gửi lên. Sai thì ném HttpError để trả 400 hoặc 404.
-import { HttpError } from "./feature.ts";
+import { FieldError, HttpError } from "./feature.ts";
 
 /** Chuỗi bắt buộc, đã bỏ khoảng trắng hai đầu. */
 export function requireText(body: Record<string, unknown>, field: string, max: number): string {
   const raw = body[field];
   const value = optionalText({ [field]: typeof raw === "string" ? raw.trim() : raw }, field, max, "");
-  if (!value) throw new HttpError(400, `Thiếu ${field}`);
+  if (!value) throw new FieldError(field, "Thiếu {field}");
   return value;
 }
 
@@ -13,8 +13,8 @@ export function requireText(body: Record<string, unknown>, field: string, max: n
 export function optionalText(body: Record<string, unknown>, field: string, max: number, fallback: string): string {
   const value = body[field];
   if (value === undefined) return fallback;
-  if (typeof value !== "string") throw new HttpError(400, `${field} phải là chữ`);
-  if (value.length > max) throw new HttpError(400, `${field} dài tối đa ${max} ký tự`);
+  if (typeof value !== "string") throw new FieldError(field, "{field} phải là chữ");
+  if (value.length > max) throw new FieldError(field, `{field} dài tối đa ${max} ký tự`);
   return value;
 }
 
@@ -22,7 +22,7 @@ export function optionalText(body: Record<string, unknown>, field: string, max: 
 export function optionalBoolean(body: Record<string, unknown>, field: string, fallback: boolean): boolean {
   const value = body[field];
   if (value === undefined) return fallback;
-  if (typeof value !== "boolean") throw new HttpError(400, `${field} phải là true hoặc false`);
+  if (typeof value !== "boolean") throw new FieldError(field, "{field} phải là true hoặc false");
   return value;
 }
 
@@ -38,7 +38,7 @@ export function optionalInteger(body: Record<string, unknown>, field: string, fa
   const value = body[field];
   if (value === undefined) return fallback;
   if (value === null) return null;
-  if (!Number.isSafeInteger(value)) throw new HttpError(400, `${field} phải là số nguyên`);
+  if (!Number.isSafeInteger(value)) throw new FieldError(field, "{field} phải là số nguyên");
   return value as number;
 }
 
@@ -49,7 +49,7 @@ export function optionalDate(body: Record<string, unknown>, field: string, fallb
   if (value === null) return null;
   const date = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00Z`) : null;
   if (!date || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
-    throw new HttpError(400, `${field} phải là ngày có thật, dạng năm-tháng-ngày, ví dụ 2026-12-30`);
+    throw new FieldError(field, "{field} phải là ngày có thật, dạng năm-tháng-ngày, ví dụ 2026-12-30");
   }
   return value as string;
 }
@@ -61,13 +61,13 @@ export function optionalChoice(
   const value = body[field];
   if (value === undefined) return fallback;
   if (value === null) return null;
-  if (typeof value !== "string" || !choices.includes(value)) throw new HttpError(400, `${field} phải là một trong: ${choices.join(", ")}`);
+  if (typeof value !== "string" || !choices.includes(value)) throw new FieldError(field, `{field} phải là một trong: ${choices.join(", ")}`);
   return value;
 }
 
 /** Dùng cho trường bắt buộc không phải chữ: để trống thì trả 400. */
 export function requireValue<T>(value: T | null, field: string): T {
-  if (value === null) throw new HttpError(400, `Thiếu ${field}`);
+  if (value === null) throw new FieldError(field, "Thiếu {field}");
   return value;
 }
 
@@ -75,6 +75,6 @@ export function requireValue<T>(value: T | null, field: string): T {
 export function readFilter(query: URLSearchParams, field: string, choices: readonly string[]): string | undefined {
   const values = query.getAll(field);
   if (!values.length) return undefined;
-  if (values.length > 1 || !choices.includes(values[0]!)) throw new HttpError(400, `${field} phải là một trong: ${choices.join(", ")}`);
+  if (values.length > 1 || !choices.includes(values[0]!)) throw new FieldError(field, `{field} phải là một trong: ${choices.join(", ")}`);
   return values[0];
 }
