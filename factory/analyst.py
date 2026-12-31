@@ -5,12 +5,12 @@ from dataclasses import dataclass, field
 
 from factory import workspace
 from factory.prompt import escape, fill
-from factory.spec import RESERVED_FIELDS, parse_spec
+from factory.spec import RESERVED_FIELDS, parse_spec, without_relations
 from src.guard.input_guard import check_input
 from src.redact.redactor import redact
 from src.runner.base import RunnerError
 
-PROMPT = "analyst_v3"
+PROMPT = "analyst_v4"
 MAX_RETRIES = 2
 MAX_CALLS = MAX_RETRIES + 2  # thêm một lần khi đổi sang runner dự phòng
 
@@ -50,7 +50,7 @@ def build_prompt(request, previous=None, note=None):
     extra = revise = ""
     if previous is not None:
         revise = " Đây là lần sửa: giữ nguyên mọi phần của `previous_spec` mà `note` không yêu cầu đổi, kể cả `name`."
-        extra = (f"\n<previous_spec>\n{escape(json.dumps(previous, ensure_ascii=False))}\n</previous_spec>\n"
+        extra = (f"\n<previous_spec>\n{escape(json.dumps(without_relations(previous), ensure_ascii=False))}\n</previous_spec>\n"
                  f"\n<note>\n{escape(note)}\n</note>")
     return fill(PROMPT, request=escape(request), previous=extra, revise=revise,
                 banned_features=", ".join(sorted(workspace.RESERVED | {workspace.SAMPLE})),
@@ -77,7 +77,7 @@ def analyse(request, runners, *, previous=None, note=None, on_call=lambda runner
         for name in ("input_tokens", "output_tokens"):
             if getattr(reply, name) is not None:
                 result.usage[name] = result.usage.get(name, 0) + getattr(reply, name)
-        checked = parse_spec(reply.text)
+        checked = parse_spec(reply.text, draft=True)
         if checked.data is not None:
             result.spec, result.reason = checked.data, ""
             break

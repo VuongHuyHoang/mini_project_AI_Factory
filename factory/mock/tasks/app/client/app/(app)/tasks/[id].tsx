@@ -2,6 +2,7 @@
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { request } from "../../../src/api";
+import { Parts } from "../../../src/parts";
 import { Button, DeleteButton, ErrorText, Field, Form, Loading, Screen, Toggle } from "../../../src/ui";
 import { useLeave } from "../../../src/useLeave";
 import { useLoad } from "../../../src/useLoad";
@@ -20,7 +21,12 @@ export default function TaskScreen() {
 function ExistingTask({ id }: { id: string }) {
   const { data: task, error, reload } = useLoad<Task>(`/api/tasks/${id}`);
   if (!task) return <Loading error={error} onRetry={reload} />;
-  return <TaskForm task={task} />;
+  return (
+    <>
+      <TaskForm task={task} />
+      <Parts of="tasks" id={task.id} />
+    </>
+  );
 }
 
 function TaskForm({ task }: { task?: Task }) {

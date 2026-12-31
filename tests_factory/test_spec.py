@@ -179,8 +179,8 @@ def test_bat_tat_khong_ghi_bat_buoc(data):
 
 def test_quyen_tren_man_hinh_cua_muc_dung_chung(data):
     feature = data["features"][0]
-    assert "Với mục của người khác" not in spec.contract(feature)
-    assert "Với mục của người khác" in spec.contract(feature | {"visibility": "shared"})
+    assert "Mở mục của người khác" not in spec.contract(feature)
+    assert "Mở mục của người khác" in spec.contract(feature | {"visibility": "shared"})
 
 
 def test_loc_khong_ra_ket_qua(data):

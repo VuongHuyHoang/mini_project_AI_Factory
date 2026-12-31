@@ -1,5 +1,6 @@
 import copy
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -33,11 +34,12 @@ class FakeAgent:
     def run(self, prompt, workdir, timeout=600, hidden=()):
         workdir = Path(workdir)
         role = "tester" if (workdir / "HOP_DONG.md").exists() else "coder"
-        name = next(n for n in ("events", "tasks") if f"`{n}`" in prompt)
+        name = re.search(("quy định của" if role == "tester" else "Thêm") + r" chức năng `(\w+)`", prompt)[1]
         self.calls.append((role, name))
         self.prompts.append(prompt)
         self.hidden.append([Path(p).name for p in hidden])
-        files = tester.outputs(name) if role == "tester" else (f"api/src/features/{name}.ts", f"api/test/{name}.test.ts", f"client/app/(app)/{name}/index.tsx")
+        files = tester.outputs(name) if role == "tester" else (f"api/src/features/{name}.ts", f"api/test/{name}.test.ts",
+                                                                     f"client/src/parts/{name}.tsx" if name in ("comments", "votes") else f"client/app/(app)/{name}/index.tsx")
         for file in files:
             (workdir / file).parent.mkdir(parents=True, exist_ok=True)
             (workdir / file).write_text(f"{role} {name} lần {len(self.calls)}", encoding="utf-8")
@@ -497,3 +499,57 @@ def test_fix_khi_bai_test_da_bi_doi(go, shipped):
     with pytest.raises(state.RunError):
         orchestrator.start_fix(shipped, "tasks", "Sửa")
     assert shipped.data["status"] == "needs_review" and not shipped.data.get("fix")
+
+
+# ── Chức năng gắn vào chức năng khác ────────────────────────────────────
+
+def related_spec():
+    from tests_factory.test_workspace import related
+    spec = copy.deepcopy(SPEC)
+    spec["features"] = [{k: v for k, v in f.items() if k != "parent_feature"} for f in reversed(related())]
+    return spec
+
+
+def test_cha_lam_truoc_va_con_co_file_tam(go):
+    seen_parts = {}
+
+    def look(workdir):
+        index = workdir / "client/src/parts/index.tsx"
+        seen_parts[len(agent.calls)] = index.read_text(encoding="utf-8").count("import part")
+    agent = FakeAgent("ok", look, "ok", look, "ok", look)
+    run, seen = go(agent, spec=related_spec())
+    assert run.data["status"] == "needs_review", run.data["reason"]
+    assert [n for r, n in agent.calls if r == "coder"] == ["posts", "votes", "comments"]
+    assert seen_parts == {2: 0, 4: 1, 6: 2}  # chỉ phần đã đạt và phần đang làm
+    assert seen[-2] == ("comments", ("posts", "votes"))
+    assert text(run, "app/client/src/parts/votes.tsx").startswith("coder") and "nav-votes" not in text(run, "app/client/src/nav.ts")
+    assert not (run.folder / "app/HUONG_DAN_QUAN_HE.md").exists()
+
+
+def test_cha_khong_dat_thi_khong_lam_con(go):
+    agent = FakeAgent()
+    run, _ = go(agent, BAD, BAD, BAD, BAD, spec=related_spec())
+    assert run.data["status"] == "failed" and {n for _, n in agent.calls} == {"posts"}
+
+
+def test_sua_cha_lam_hong_con_thi_giu_ban_cu(go):
+    run, _ = go(FakeAgent(), spec=related_spec())
+    before = text(run, "app/api/src/features/posts.ts")
+    orchestrator.start_fix(run, "posts", "đổi màu")
+    run, seen = go(FakeAgent(), BAD, BAD, BAD, BAD, run=run)
+    assert run.data["status"] == "needs_review" and text(run, "app/api/src/features/posts.ts") == before
+    assert seen[0] == ("posts", ("votes", "comments"))  # chạy lại cả bài test của chức năng con
+
+
+def test_con_chua_dat_thi_khong_con_dau_vet_trong_app(go):
+    run, _ = go(FakeAgent(), GOOD, BAD, BAD, BAD, BAD, spec=related_spec())
+    assert run.data["status"] == "failed" and feature(run, "posts")["status"] == "done"
+    assert "part0" not in text(run, "app/client/src/parts/index.tsx") and not (run.folder / "app/client/src/parts/votes.tsx").exists()
+
+
+def test_doi_quyen_cua_cha_thi_con_phai_lam_lai(go):
+    run, _ = go(FakeAgent(), spec=related_spec())
+    spec = related_spec()
+    next(f for f in spec["features"] if f["name"] == "posts")["admin_manages"] = False
+    run.set_spec(spec)
+    assert run.todo() == ["posts", "votes", "comments"]

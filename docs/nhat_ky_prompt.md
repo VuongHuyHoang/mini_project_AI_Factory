@@ -38,3 +38,14 @@ Gọi 14 lần. Bộ B đã dùng một lần nên kết quả này chỉ để 
 **Quyết định:** agent review chỉ dùng Gemini, lỗi thì thử lại một lần, vẫn lỗi thì ghi "chưa review". Agent phân tích vẫn có Groq dự phòng.
 
 **Chưa kiểm chứng bằng model thật:** Gemini với `reviewer_v3` trên một app thật, và agent lập trình có dùng đúng các hàm đọc số, ngày mới không.
+
+## Phase 3B: dữ liệu có quan hệ, ngày 31/12/2026
+
+| Prompt | Trước | Sau |
+|---|---|---|
+| `architect_v1` | Chưa có | Chọn `standalone`, `child` hoặc `toggle` cho từng chức năng. Không chắc thì để đứng riêng |
+| `analyst_v3` thành `v4` | Bình luận, lượt thích bị ghi vào phần không làm | Tách thành chức năng riêng, lượt thích có `fields` rỗng. Không tự ghi quan hệ |
+| `coder_v3` thành `v4` | | Đọc thêm `HUONG_DAN_QUAN_HE.md` khi là mục con hoặc bật tắt |
+| `tester_v3` thành `v4` | | Mỗi test tự tạo mục cha theo hợp đồng |
+
+**Chưa chạy bằng model thật.**

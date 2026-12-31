@@ -30,6 +30,8 @@ export function connect(port: number): TestApp {
   const call: Call = (method, path, body, token) =>
     new Promise((resolve, reject) => {
       const headers: Record<string, string> = { "content-type": "application/json" };
+      const payload = body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body);
+      if (payload !== undefined) headers["content-length"] = String(Buffer.byteLength(payload)); // Node không tự thêm cho GET và DELETE
       if (token) headers.authorization = `Bearer ${token}`;
       const request = http.request({ host: "127.0.0.1", port, method, path, headers, agent: false }, (response) => {
         let text = "";
@@ -42,7 +44,7 @@ export function connect(port: number): TestApp {
         });
       });
       request.on("error", reject);
-      request.end(body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body));
+      request.end(payload);
     });
 
   const session = async (path: string, body: unknown) => (await call("POST", path, body)).data as Session;

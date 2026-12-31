@@ -192,3 +192,29 @@ def test_khong_lo_bieu_thuc_cua_bai_test_an(tmp_path):
     assert "bi_mat" in out
     log = checks.hide_source(checks.api_log(out, ""))
     assert "bi_mat" not in log and "A1: x" in log and "Các test lỗi" in log and "ERR_ASSERTION" in log
+
+
+def test_file_phai_co_theo_kieu_chuc_nang(tmp_path):
+    from factory import workspace
+    from tests_factory.test_workspace import GOP_Y, related
+    app = tmp_path / "app"
+    workspace.create_app(app)
+    workspace.write_relations(app, related())
+    for name in ("posts", "votes", "comments"):
+        workspace.keep_feature(GOP_Y / "app", app, name)
+        assert checks.check_files(app, name).passed and checks.check_imports(app, name).passed, name
+    part, screen = app / "client/src/parts/votes.tsx", app / "client/app/(app)/votes/index.tsx"
+    good = part.read_text(encoding="utf-8")
+    part.unlink()
+    workspace.write_relations(app, related())
+    assert "file tạm" in checks.check_files(app, "votes").log
+    part.unlink()
+    assert "Thiếu file client/src/parts/votes.tsx" in checks.check_files(app, "votes").log
+    part.write_text(good.replace('"../api"', '"../token"'), encoding="utf-8")
+    assert "../token" in checks.check_imports(app, "votes").log
+    screen.parent.mkdir()
+    screen.write_text("x", encoding="utf-8")
+    assert "không có màn hình riêng" in checks.check_files(app, "votes").log
+    detail = app / "client/app/(app)/posts/[id].tsx"
+    detail.write_text(detail.read_text(encoding="utf-8").replace('of="posts"', 'of="notes"'), encoding="utf-8")
+    assert "<Parts" in checks.check_files(app, "posts").log

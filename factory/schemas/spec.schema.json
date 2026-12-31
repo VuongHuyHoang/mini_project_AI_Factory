@@ -72,7 +72,7 @@
           },
           "fields": {
             "type": "array",
-            "minItems": 1,
+            "minItems": 0,
             "maxItems": 8,
             "items": {
               "type": "object",
@@ -189,6 +189,19 @@
               "maxLength": 200,
               "pattern": "^[^\\u0000-\\u001f\\u2028\\u2029]*$"
             }
+          },
+          "parent": {
+            "description": "Tên chức năng mà chức năng này gắn vào. Do agent kiến trúc ghi.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "kind": {
+            "description": "child: mục con, ví dụ bình luận. toggle: bật tắt, ví dụ lượt thích.",
+            "enum": [
+              "child",
+              "toggle"
+            ]
           }
         }
       }

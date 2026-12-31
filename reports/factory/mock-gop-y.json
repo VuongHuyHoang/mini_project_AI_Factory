@@ -1,0 +1,1430 @@
+{
+  "state": {
+    "run_id": "20261231-104325",
+    "agent": "mock",
+    "status": "accepted",
+    "reason": "",
+    "request": "App góp ý nội bộ cho nhân viên",
+    "spec_version": 1,
+    "spec_hash": "daa37b6e0ffc4721d6c5e74f9a6d175ded5c825d63a3f3475e90afa6b86948fe",
+    "calls": {
+      "analyst": 2,
+      "antigravity": 8,
+      "review": 3
+    },
+    "features": [
+      {
+        "name": "posts",
+        "hash": "50e3badf99d797b125bc694915625db2df5f5c77a3e54cc96a4a5b37ff32fbed",
+        "status": "done",
+        "tests_hash": "0ea88b1fc71fd3747c08414970b518dc356814faaff79a7fceaea18a024b41c2",
+        "tester_calls": 1,
+        "coder_calls": 1,
+        "unchecked": null,
+        "locked": [],
+        "repair": ""
+      },
+      {
+        "name": "comments",
+        "hash": "5153ce03fad498ff2f5adb3400fe56bdb53114b748b646c52864f8477096edb7",
+        "status": "done",
+        "tests_hash": "192e8fce6398f3449279778ba58ee2d6f50d6c020257e2fae096329ecba94a69",
+        "tester_calls": 1,
+        "coder_calls": 1,
+        "unchecked": null,
+        "locked": [],
+        "repair": ""
+      },
+      {
+        "name": "votes",
+        "hash": "7d305d51443016fdd4679a2ac82e68213964c720b82d2a068e5e2bd456bbbddc",
+        "status": "done",
+        "tests_hash": "6d3f3c6c94d67df67b01fcd7b7e84aa71d2eccd5024949775504164e65f51c0d",
+        "tester_calls": 1,
+        "coder_calls": 1,
+        "unchecked": null,
+        "locked": [],
+        "repair": ""
+      }
+    ],
+    "fix": null
+  },
+  "audit": [
+    {
+      "time": "2026-12-31T10:43:25+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "guard",
+      "feature": null,
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": [],
+      "spec_version": 0,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:43:25+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "analyst",
+      "feature": null,
+      "tool": "mock",
+      "model": "mock",
+      "prompt_version": "analyst_v4",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 0,
+      "seconds": 0.0,
+      "usage": {},
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:43:25+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "architect",
+      "feature": null,
+      "tool": "mock",
+      "model": "mock",
+      "prompt_version": "architect_v1",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 0,
+      "seconds": 0.0,
+      "usage": {},
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:43:25+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "approve",
+      "feature": null,
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "approved",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:45:19+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "quota",
+      "feature": null,
+      "tool": "mock",
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:45:19+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "tester",
+      "feature": "posts",
+      "tool": "mock",
+      "model": "mock",
+      "prompt_version": "tester_v4",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 0.0,
+      "usage": {},
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:46:04+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "test_checks",
+      "feature": "posts",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": 1,
+      "status": null,
+      "checks": [
+        {
+          "name": "test_files",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "test_imports",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "test_coverage",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "test_types_api",
+          "passed": true,
+          "seconds": 1.6
+        },
+        {
+          "name": "test_types_web",
+          "passed": true,
+          "seconds": 1.2
+        },
+        {
+          "name": "test_red",
+          "passed": true,
+          "seconds": 1.4
+        },
+        {
+          "name": "test_red_ui",
+          "passed": true,
+          "seconds": 40.7
+        }
+      ],
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:46:04+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "coder",
+      "feature": "posts",
+      "tool": "mock",
+      "model": "mock",
+      "prompt_version": "coder_v4",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 0.0,
+      "usage": {},
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:47:33+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "checks",
+      "feature": "posts",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": 1,
+      "status": null,
+      "checks": [
+        {
+          "name": "files",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "imports",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "own_tests",
+          "passed": true,
+          "seconds": 0.4
+        },
+        {
+          "name": "install",
+          "passed": true,
+          "seconds": 24.0
+        },
+        {
+          "name": "install_e2e",
+          "passed": true,
+          "seconds": 1.6
+        },
+        {
+          "name": "types_api",
+          "passed": true,
+          "seconds": 1.4
+        },
+        {
+          "name": "types_client",
+          "passed": true,
+          "seconds": 4.8
+        },
+        {
+          "name": "api_tests",
+          "passed": true,
+          "seconds": 7.3
+        },
+        {
+          "name": "acceptance_posts",
+          "passed": true,
+          "seconds": 1.4
+        },
+        {
+          "name": "build_web",
+          "passed": true,
+          "seconds": 12.6
+        },
+        {
+          "name": "e2e",
+          "passed": true,
+          "seconds": 35.0
+        }
+      ],
+      "files_changed": 4,
+      "locked": [],
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:47:34+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "tester",
+      "feature": "comments",
+      "tool": "mock",
+      "model": "mock",
+      "prompt_version": "tester_v4",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 0.0,
+      "usage": {},
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:48:12+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "test_checks",
+      "feature": "comments",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": 1,
+      "status": null,
+      "checks": [
+        {
+          "name": "test_files",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "test_imports",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "test_coverage",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "test_types_api",
+          "passed": true,
+          "seconds": 1.0
+        },
+        {
+          "name": "test_types_web",
+          "passed": true,
+          "seconds": 1.0
+        },
+        {
+          "name": "test_red",
+          "passed": true,
+          "seconds": 1.6
+        },
+        {
+          "name": "test_red_ui",
+          "passed": true,
+          "seconds": 34.8
+        }
+      ],
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:48:12+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "coder",
+      "feature": "comments",
+      "tool": "mock",
+      "model": "mock",
+      "prompt_version": "coder_v4",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 0.0,
+      "usage": {},
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:49:51+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "checks",
+      "feature": "comments",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": 1,
+      "status": null,
+      "checks": [
+        {
+          "name": "files",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "imports",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "own_tests",
+          "passed": true,
+          "seconds": 0.4
+        },
+        {
+          "name": "install",
+          "passed": true,
+          "seconds": 20.9
+        },
+        {
+          "name": "install_e2e",
+          "passed": true,
+          "seconds": 1.5
+        },
+        {
+          "name": "types_api",
+          "passed": true,
+          "seconds": 1.1
+        },
+        {
+          "name": "types_client",
+          "passed": true,
+          "seconds": 4.6
+        },
+        {
+          "name": "api_tests",
+          "passed": true,
+          "seconds": 9.6
+        },
+        {
+          "name": "acceptance_posts",
+          "passed": true,
+          "seconds": 1.5
+        },
+        {
+          "name": "acceptance_comments",
+          "passed": true,
+          "seconds": 1.9
+        },
+        {
+          "name": "build_web",
+          "passed": true,
+          "seconds": 12.5
+        },
+        {
+          "name": "e2e",
+          "passed": true,
+          "seconds": 44.1
+        }
+      ],
+      "files_changed": 3,
+      "locked": [],
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:49:52+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "tester",
+      "feature": "votes",
+      "tool": "mock",
+      "model": "mock",
+      "prompt_version": "tester_v4",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 0.0,
+      "usage": {},
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:50:19+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "test_checks",
+      "feature": "votes",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": 1,
+      "status": null,
+      "checks": [
+        {
+          "name": "test_files",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "test_imports",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "test_coverage",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "test_types_api",
+          "passed": true,
+          "seconds": 1.0
+        },
+        {
+          "name": "test_types_web",
+          "passed": true,
+          "seconds": 1.1
+        },
+        {
+          "name": "test_red",
+          "passed": true,
+          "seconds": 1.0
+        },
+        {
+          "name": "test_red_ui",
+          "passed": true,
+          "seconds": 23.6
+        }
+      ],
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:50:19+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "coder",
+      "feature": "votes",
+      "tool": "mock",
+      "model": "mock",
+      "prompt_version": "coder_v4",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 0.0,
+      "usage": {},
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:52:03+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "checks",
+      "feature": "votes",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": 1,
+      "status": null,
+      "checks": [
+        {
+          "name": "files",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "imports",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "own_tests",
+          "passed": true,
+          "seconds": 0.4
+        },
+        {
+          "name": "install",
+          "passed": true,
+          "seconds": 21.0
+        },
+        {
+          "name": "install_e2e",
+          "passed": true,
+          "seconds": 1.4
+        },
+        {
+          "name": "types_api",
+          "passed": true,
+          "seconds": 1.2
+        },
+        {
+          "name": "types_client",
+          "passed": true,
+          "seconds": 4.7
+        },
+        {
+          "name": "api_tests",
+          "passed": true,
+          "seconds": 11.2
+        },
+        {
+          "name": "acceptance_posts",
+          "passed": true,
+          "seconds": 1.6
+        },
+        {
+          "name": "acceptance_comments",
+          "passed": true,
+          "seconds": 1.9
+        },
+        {
+          "name": "acceptance_votes",
+          "passed": true,
+          "seconds": 1.2
+        },
+        {
+          "name": "build_web",
+          "passed": true,
+          "seconds": 12.9
+        },
+        {
+          "name": "e2e",
+          "passed": true,
+          "seconds": 46.6
+        }
+      ],
+      "files_changed": 3,
+      "locked": [],
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:53:23+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "release",
+      "feature": null,
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": [
+        {
+          "name": "install",
+          "passed": true,
+          "seconds": 20.7
+        },
+        {
+          "name": "install_e2e",
+          "passed": true,
+          "seconds": 1.3
+        },
+        {
+          "name": "types_api",
+          "passed": true,
+          "seconds": 1.0
+        },
+        {
+          "name": "types_client",
+          "passed": true,
+          "seconds": 4.1
+        },
+        {
+          "name": "api_tests",
+          "passed": true,
+          "seconds": 8.1
+        },
+        {
+          "name": "build_web",
+          "passed": true,
+          "seconds": 12.7
+        },
+        {
+          "name": "e2e",
+          "passed": true,
+          "seconds": 30.7
+        }
+      ],
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:53:23+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "review",
+      "feature": "posts",
+      "tool": "mock",
+      "model": "mock",
+      "prompt_version": "reviewer_v3",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 0.0,
+      "usage": {},
+      "quota": null,
+      "decision": null,
+      "reason": "1 phát hiện, loại 0"
+    },
+    {
+      "time": "2026-12-31T10:53:23+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "review",
+      "feature": "comments",
+      "tool": "mock",
+      "model": "mock",
+      "prompt_version": "reviewer_v3",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 0.0,
+      "usage": {},
+      "quota": null,
+      "decision": null,
+      "reason": "1 phát hiện, loại 0"
+    },
+    {
+      "time": "2026-12-31T10:53:23+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "review",
+      "feature": "votes",
+      "tool": "mock",
+      "model": "mock",
+      "prompt_version": "reviewer_v3",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 0.0,
+      "usage": {},
+      "quota": null,
+      "decision": null,
+      "reason": "1 phát hiện, loại 0"
+    },
+    {
+      "time": "2026-12-31T10:53:33+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "guard",
+      "feature": null,
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": [],
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:53:33+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "fix",
+      "feature": "posts",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "requested",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:53:35+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "quota",
+      "feature": null,
+      "tool": "mock",
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:53:35+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "coder",
+      "feature": "posts",
+      "tool": "mock",
+      "model": "mock",
+      "prompt_version": "coder_v4",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 0.0,
+      "usage": {},
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:55:20+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "checks",
+      "feature": "posts",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": 1,
+      "status": null,
+      "checks": [
+        {
+          "name": "files",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "imports",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "own_tests",
+          "passed": true,
+          "seconds": 0.5
+        },
+        {
+          "name": "install",
+          "passed": true,
+          "seconds": 22.5
+        },
+        {
+          "name": "install_e2e",
+          "passed": true,
+          "seconds": 1.2
+        },
+        {
+          "name": "types_api",
+          "passed": true,
+          "seconds": 1.0
+        },
+        {
+          "name": "types_client",
+          "passed": true,
+          "seconds": 6.5
+        },
+        {
+          "name": "api_tests",
+          "passed": true,
+          "seconds": 10.9
+        },
+        {
+          "name": "acceptance_comments",
+          "passed": true,
+          "seconds": 1.7
+        },
+        {
+          "name": "acceptance_votes",
+          "passed": true,
+          "seconds": 1.1
+        },
+        {
+          "name": "acceptance_posts",
+          "passed": true,
+          "seconds": 1.4
+        },
+        {
+          "name": "build_web",
+          "passed": true,
+          "seconds": 11.6
+        },
+        {
+          "name": "e2e",
+          "passed": true,
+          "seconds": 45.9
+        }
+      ],
+      "files_changed": 4,
+      "locked": [],
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:55:20+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "fix",
+      "feature": "posts",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "fixed",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T10:56:39+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "release",
+      "feature": null,
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": [
+        {
+          "name": "install",
+          "passed": true,
+          "seconds": 21.9
+        },
+        {
+          "name": "install_e2e",
+          "passed": true,
+          "seconds": 1.6
+        },
+        {
+          "name": "types_api",
+          "passed": true,
+          "seconds": 1.4
+        },
+        {
+          "name": "types_client",
+          "passed": true,
+          "seconds": 5.0
+        },
+        {
+          "name": "api_tests",
+          "passed": true,
+          "seconds": 8.2
+        },
+        {
+          "name": "build_web",
+          "passed": true,
+          "seconds": 11.4
+        },
+        {
+          "name": "e2e",
+          "passed": true,
+          "seconds": 28.6
+        }
+      ],
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:05:12+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "guard",
+      "feature": null,
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": [],
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:05:13+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "fix",
+      "feature": "posts",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "requested",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:05:19+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "quota",
+      "feature": null,
+      "tool": "mock",
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:05:19+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "coder",
+      "feature": "posts",
+      "tool": "mock",
+      "model": "mock",
+      "prompt_version": "coder_v4",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 0.0,
+      "usage": {},
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:07:31+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "checks",
+      "feature": "posts",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": 1,
+      "status": null,
+      "checks": [
+        {
+          "name": "files",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "imports",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "own_tests",
+          "passed": true,
+          "seconds": 1.1
+        },
+        {
+          "name": "install",
+          "passed": true,
+          "seconds": 35.8
+        },
+        {
+          "name": "install_e2e",
+          "passed": true,
+          "seconds": 3.5
+        },
+        {
+          "name": "types_api",
+          "passed": true,
+          "seconds": 1.6
+        },
+        {
+          "name": "types_client",
+          "passed": true,
+          "seconds": 4.6
+        },
+        {
+          "name": "api_tests",
+          "passed": true,
+          "seconds": 12.3
+        },
+        {
+          "name": "acceptance_comments",
+          "passed": true,
+          "seconds": 2.0
+        },
+        {
+          "name": "acceptance_votes",
+          "passed": true,
+          "seconds": 1.3
+        },
+        {
+          "name": "acceptance_posts",
+          "passed": true,
+          "seconds": 1.8
+        },
+        {
+          "name": "build_web",
+          "passed": true,
+          "seconds": 15.0
+        },
+        {
+          "name": "e2e",
+          "passed": true,
+          "seconds": 51.8
+        }
+      ],
+      "files_changed": 4,
+      "locked": [],
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:07:31+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "fix",
+      "feature": "posts",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "fixed",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:09:02+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "release",
+      "feature": null,
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": [
+        {
+          "name": "install",
+          "passed": true,
+          "seconds": 29.2
+        },
+        {
+          "name": "install_e2e",
+          "passed": true,
+          "seconds": 1.5
+        },
+        {
+          "name": "types_api",
+          "passed": true,
+          "seconds": 1.3
+        },
+        {
+          "name": "types_client",
+          "passed": true,
+          "seconds": 5.0
+        },
+        {
+          "name": "api_tests",
+          "passed": true,
+          "seconds": 8.9
+        },
+        {
+          "name": "build_web",
+          "passed": true,
+          "seconds": 13.6
+        },
+        {
+          "name": "e2e",
+          "passed": true,
+          "seconds": 30.4
+        }
+      ],
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:09:03+07:00",
+      "run_id": "20261231-104325",
+      "agent": "mock",
+      "step": "accept",
+      "feature": null,
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "accepted",
+      "reason": null
+    }
+  ],
+  "review": {
+    "posts": {
+      "digest": "71a64ba30b9363af9e4dfda5362f7d33896772dd6131487cf4fb1b6b7141b3f3",
+      "tool": "mock",
+      "model": "mock",
+      "findings": [
+        {
+          "severity": "low",
+          "kind": "ux",
+          "file": "api/src/features/posts.ts",
+          "line": 85,
+          "quote": "satisfies Feature",
+          "problem": "Phát hiện soạn sẵn của agent giả: danh sách dài chưa chia trang",
+          "suggestion": "Không cần sửa, chỉ để thử luồng"
+        }
+      ],
+      "dropped": 0
+    },
+    "comments": {
+      "digest": "a5e8bf9aa6f134999721b94c0d7322869fa97965b2069f12e0fcc21a987e1336",
+      "tool": "mock",
+      "model": "mock",
+      "findings": [
+        {
+          "severity": "low",
+          "kind": "ux",
+          "file": "api/src/features/comments.ts",
+          "line": 80,
+          "quote": "satisfies Feature",
+          "problem": "Phát hiện soạn sẵn của agent giả: danh sách dài chưa chia trang",
+          "suggestion": "Không cần sửa, chỉ để thử luồng"
+        }
+      ],
+      "dropped": 0
+    },
+    "votes": {
+      "digest": "3f1230136fd1c1ed60b4991644da005a503322dc059910a347227ee15711bd71",
+      "tool": "mock",
+      "model": "mock",
+      "findings": [
+        {
+          "severity": "low",
+          "kind": "ux",
+          "file": "api/src/features/votes.ts",
+          "line": 39,
+          "quote": "satisfies Feature",
+          "problem": "Phát hiện soạn sẵn của agent giả: danh sách dài chưa chia trang",
+          "suggestion": "Không cần sửa, chỉ để thử luồng"
+        }
+      ],
+      "dropped": 0
+    }
+  }
+}

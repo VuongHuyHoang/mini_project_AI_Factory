@@ -1,0 +1,22 @@
+{
+  "relations": [
+    {
+      "feature": "posts",
+      "kind": "standalone",
+      "parent": null,
+      "reason": "Nội dung chính của app"
+    },
+    {
+      "feature": "comments",
+      "kind": "child",
+      "parent": "posts",
+      "reason": "Mỗi bình luận nằm dưới một góp ý"
+    },
+    {
+      "feature": "votes",
+      "kind": "toggle",
+      "parent": "posts",
+      "reason": "Mỗi người ủng hộ một góp ý một lần"
+    }
+  ]
+}

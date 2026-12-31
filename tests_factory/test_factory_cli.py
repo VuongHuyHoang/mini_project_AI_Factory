@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from factory import cli, state
+from factory import audit, cli, state
 from src.runner.base import RunnerError
 
 
@@ -44,7 +44,7 @@ def test_blocked_thi_khong_goi_model(factory, monkeypatch, request_text):
 def test_goi_that_can_yes(factory, monkeypatch):
     monkeypatch.setattr(cli, "analyst_runners", lambda agent: pytest.fail("không được gọi model"))
     code, out = factory("new", "--request", "App quản lý công việc")
-    assert code == 0 and "4" in out and "--yes" in out and factory.runs() == []
+    assert code == 0 and "6" in out and "--yes" in out and factory.runs() == []
 
 
 def test_agent_phan_tich_loi(factory, monkeypatch):
@@ -368,3 +368,23 @@ def test_chi_dung_mot_tool(monkeypatch):
 def test_review_chi_dung_gemini_va_thu_lai_mot_lan(monkeypatch):
     monkeypatch.setattr(cli, "get_runner", lambda tool: tool)
     assert cli.review_runners("real") == ["gemini", "gemini"] and len(cli.review_runners("mock")) == 1
+
+
+def test_new_goi_agent_kien_truc_khi_co_nhieu_chuc_nang(factory):
+    code, out = factory("new", "--request", "App góp ý nội bộ", "--agent", "mock")
+    run = factory.runs()[0]
+    assert code == 0 and "Thuộc về Góp ý" in out and run.data["calls"]["analyst"] == 2
+    assert [x["step"] for x in audit.read(run)][-2:] == ["analyst", "architect"]
+
+
+def test_app_tao_bang_bo_khung_cu(factory, shipped):
+    (shipped.folder / "saved").mkdir(exist_ok=True)
+    shipped.data["prepared"] = True
+    shipped.save()
+    for args in (["fix", shipped.id, "--feature", "tasks", "--note", "đổi màu", "--yes"], ["revise", shipped.id, "--note", "thêm bộ lọc", "--yes"]):
+        code, out = factory(*args)
+        assert code == 2 and "bộ khung cũ" in out
+    shipped.data["fix"] = {"feature": "tasks", "note": "x"}
+    shipped.set("paused")
+    assert factory("resume", shipped.id, "--cancel-fix")[0] == 2
+    assert state.Run.load(shipped.folder.parent, shipped.id).data["status"] == "paused"  # không đổi gì

@@ -11,7 +11,7 @@ from jsonschema import Draft202012Validator
 from factory import audit, workspace
 from factory.prompt import escape, fill
 from factory.report import cell, scrub
-from factory.spec import contract, load_json
+from factory.spec import contract, linked, load_json
 from factory.state import RunError, write_json
 from src.runner.base import RunnerError
 
@@ -68,7 +68,7 @@ def _numbered(files):
 def _framework():
     """Lời mô tả và kiểu dữ liệu vào ra của các hàm trong bộ khung, không gồm phần code bên trong."""
     parts = []
-    for name in ("api/src/feature.ts", "api/src/validate.ts", "client/src/ui/index.tsx", "client/src/ui/format.ts", "client/src/useLoad.ts", "client/src/useLeave.ts"):
+    for name in ("api/src/feature.ts", "api/src/validate.ts", "api/src/parent.ts", "client/src/parts/index.tsx", "client/src/ui/index.tsx", "client/src/ui/format.ts", "client/src/useLoad.ts", "client/src/useLeave.ts"):
         text = (workspace.TEMPLATE / name).read_text(encoding="utf-8")
         found = re.findall(r"((?:/\*\*(?:(?!\*/).)*\*/\n)?export (?:async )?(?:function|class) .*?)\s*\{\n", text, re.S)
         parts.append(f"### {name}\n" + "\n".join(found))
@@ -130,7 +130,8 @@ def _saved(run):
 
 def _features(run):
     names = [f["name"] for f in run.data["features"]]
-    return [f for f in (run.data.get("shown_spec") or {}).get("features", []) if f["name"] in names]
+    spec = run.data.get("shown_spec")
+    return [f for f in linked(spec) if f["name"] in names] if spec else []
 
 
 def current(run):

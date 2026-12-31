@@ -17,7 +17,7 @@ Tên bắt đầu bằng mã tiêu chí rồi dấu hai chấm: `test("A3: xóa 
 
 ## Test phải bắt được lỗi
 
-- Factory chạy test API khi **chưa có chức năng**. Mỗi tiêu chí `api` phải có ít nhất một test không đạt lúc đó. Vì vậy test nào cũng phải thêm một mục thành công (201) trước, kể cả test về 400, 403 và 404.
+- Factory chạy test API khi **chưa có chức năng**. Mỗi tiêu chí `api` phải có ít nhất một test không đạt lúc đó. Vì vậy test nào cũng phải làm một việc thành công với chức năng trước (thêm mục trả 201, hoặc bật trả 200), kể cả test về 400, 403 và 404. Việc tạo mục cha không tính, vì chức năng cha đã có sẵn.
 - So sánh giá trị cụ thể, không chỉ xem có dữ liệu hay không.
 - Dữ liệu sai: thử thiếu trường, sai kiểu, quá giới hạn một đơn vị. Cũng thử giá trị đúng ngay tại giới hạn. Sau khi bị từ chối, đọc lại để chắc dữ liệu không đổi.
 - Không đòi hỏi điều hợp đồng không nói: nội dung thông báo lỗi, màu sắc, thứ tự trường, chữ trên nút.
@@ -36,6 +36,8 @@ Tên bắt đầu bằng mã tiêu chí rồi dấu hai chấm: `test("A3: xóa 
 - Dùng `expect(...).toBeVisible()`, `toContainText`, `toHaveCount`, `toHaveValue` vì chúng tự chờ. Không dùng `waitForTimeout`.
 - Sau khi bấm lưu hoặc xóa, chờ kết quả hiện ra rồi mới `page.goto` sang trang khác.
 - Ngày: API nhận và trả `YYYY-MM-DD`, còn trên giao diện gõ và so sánh theo dạng `DD/MM/YYYY`.
+- Cần người dùng thứ hai trên giao diện: mở `await browser.newContext()` rồi `signUp` ở trang mới, để hai người đăng nhập cùng lúc. Đăng nhập admin bằng `signInAdmin(page)`.
+- Giả lỗi mạng của địa chỉ có `?parentId=`: dùng biểu thức chính quy, ví dụ `page.route(/\/api\/<ten>/, (route) => route.abort())`.
 - Test lưu lỗi: điền mọi ô trước khi lưu, rồi so lại từng ô. Lựa chọn và nút bật tắt không có giá trị để đọc trực tiếp: gỡ lỗi mạng bằng `page.unroute`, lưu lại rồi xem danh sách hiện đúng lựa chọn đó.
 - Có từ hai bộ lọc: tạo các mục sao cho mỗi bộ lọc riêng ra nhiều mục, dùng cùng lúc chỉ còn một.
 - Giả lỗi mạng khi lưu bằng `page.route("**/api/<ten>", (route) => route.abort())`.

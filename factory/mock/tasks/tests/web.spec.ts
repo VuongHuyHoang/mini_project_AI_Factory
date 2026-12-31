@@ -16,6 +16,7 @@ test("A9, A10, A11, A12: thêm, đánh dấu xong, sửa, xóa công việc", as
   await expect(item).toContainText("Chưa xong");
 
   await item.click();
+  await expect(page.getByTestId("tasks-parts")).toBeAttached();
   await page.getByTestId("tasks-done").click();
   await page.getByTestId("tasks-title").fill("Nộp báo cáo");
   await page.getByTestId("tasks-save").click();

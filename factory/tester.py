@@ -8,7 +8,7 @@ from factory.prompt import fill
 from factory.spec import contract, criteria
 from factory.workspace import SAMPLE, TEMPLATE, remove_tree
 
-PROMPT = "tester_v3"
+PROMPT = "tester_v4"
 COPIED = ("api/test/helper.ts", f"api/test/{SAMPLE}.test.ts", "e2e/helper.ts", f"e2e/{SAMPLE}.spec.ts")
 IMPORTS = {"api": ("node:test", "node:assert/strict", "./helper.ts"), "ui": ("@playwright/test", "./helper.ts")}
 SKIPPED = re.compile(r"\.\s*(?:skip|only|todo|fixme|fail)\b|\b(?:skip|only|todo)\s*:")
@@ -78,7 +78,7 @@ def _red(name, kind, titles, seconds, feature, hint):
 def _red_api(app, name, feature):
     check = checks.acceptance_api(app, name)
     titles = re.findall(r"^ *not ok \d+ - (.*)$", check.log, re.M)
-    return _red("test_red", "api", titles, check.seconds, feature, "Test phải thêm một mục thành công (201) trước.")
+    return _red("test_red", "api", titles, check.seconds, feature, "Test phải làm một việc thành công với chức năng này trước (thêm mục trả 201, hoặc bật trả 200).")
 
 
 def _red_ui(app, name, feature):

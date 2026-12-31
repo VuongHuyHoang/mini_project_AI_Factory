@@ -1,0 +1,86 @@
+{
+  "app_name": "Góp ý nội bộ",
+  "summary": "App để nhân viên góp ý, bình luận và ủng hộ góp ý của nhau.",
+  "features": [
+    {
+      "name": "posts",
+      "title": "Góp ý",
+      "description": "Các góp ý của nhân viên",
+      "visibility": "shared",
+      "admin_manages": true,
+      "fields": [
+        {
+          "name": "title",
+          "label": "Tiêu đề",
+          "type": "text",
+          "required": true,
+          "max_length": 200
+        },
+        {
+          "name": "content",
+          "label": "Nội dung",
+          "type": "text",
+          "required": true,
+          "max_length": 5000
+        },
+        {
+          "name": "category",
+          "label": "Nhóm",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            {
+              "value": "moi-truong",
+              "label": "Môi trường làm việc"
+            },
+            {
+              "value": "quy-trinh",
+              "label": "Quy trình"
+            },
+            {
+              "value": "phuc-loi",
+              "label": "Phúc lợi"
+            }
+          ],
+          "filter": true
+        }
+      ],
+      "acceptance": [],
+      "ui_notes": []
+    },
+    {
+      "name": "comments",
+      "title": "Bình luận",
+      "description": "Bình luận dưới mỗi góp ý",
+      "visibility": "shared",
+      "admin_manages": true,
+      "fields": [
+        {
+          "name": "content",
+          "label": "Nội dung",
+          "type": "text",
+          "required": true,
+          "max_length": 1000
+        }
+      ],
+      "acceptance": [],
+      "ui_notes": []
+    },
+    {
+      "name": "votes",
+      "title": "Ủng hộ",
+      "description": "Mỗi người ủng hộ một góp ý một lần",
+      "visibility": "shared",
+      "admin_manages": true,
+      "fields": [],
+      "acceptance": [],
+      "ui_notes": []
+    }
+  ],
+  "assumptions": [
+    "Góp ý và bình luận có hiện tên người viết"
+  ],
+  "out_of_scope": [
+    "Góp ý ẩn danh"
+  ]
+}

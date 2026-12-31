@@ -204,3 +204,54 @@ def test_doc_va_hien_so_ngay(call, expected):
     code = f"import(process.argv[1]).then((m) => console.log(JSON.stringify(m.{call})))"
     done = subprocess.run(["node", "--input-type=module", "-e", code, FORMAT], capture_output=True, encoding="utf-8")
     assert json.loads(done.stdout) == expected, done.stderr
+
+
+GOP_Y = workspace.TEMPLATE.parent / "mock/gop_y"
+
+
+def related():
+    from factory import architect, spec
+    from factory.agents.mock import MockAnalyst
+    draft = spec.parse_spec((GOP_Y / "spec.json").read_text(encoding="utf-8"), draft=True).data
+    return spec.linked(architect.design("góp ý", draft, [MockAnalyst()]).spec)
+
+
+def test_sinh_quan_he(tmp_path):
+    app = tmp_path / "app"
+    workspace.create_app(app)
+    before = {name: (app / name).read_text(encoding="utf-8") for name in ("api/src/relations.ts", "client/src/parts/index.tsx")}
+    posts, comments, votes = related()
+    workspace.write_relations(app, [posts, comments])
+    index = (app / "client/src/parts/index.tsx").read_text(encoding="utf-8")
+    assert 'import part0 from "./comments";' in index and '"posts": [part0],' in index and "votes" not in index
+    assert '"comments": {"parent": "posts", "kind": "child", "visibility": "shared", "adminManages": true}' in (app / "api/src/relations.ts").read_text(encoding="utf-8")
+    assert workspace.is_part(app, "comments") and not workspace.is_part(app, "votes") and not workspace.is_part(app, "posts")
+    part = app / "client/src/parts/comments.tsx"
+    assert part.read_text(encoding="utf-8").startswith(workspace.STUB)
+    part.write_text("bài thật", encoding="utf-8")
+    workspace.write_relations(app, [posts, comments, votes])
+    assert part.read_text(encoding="utf-8") == "bài thật" 
+    index = (app / "client/src/parts/index.tsx").read_text(encoding="utf-8")
+    assert "[part0, part1]" in index and 'part0 from "./votes"' in index  # bật tắt đứng trước
+    workspace.write_relations(app, [])
+    assert before == {name: (app / name).read_text(encoding="utf-8") for name in before}
+
+
+def test_menu_khong_co_chuc_nang_con_va_nhan_cua_muc_cha(tmp_path):
+    workspace.create_app(tmp_path / "app")
+    workspace.write_nav(tmp_path / "app", related())
+    workspace.write_labels(tmp_path / "app", related())
+    nav = (tmp_path / "app/client/src/nav.ts").read_text(encoding="utf-8")
+    assert "nav-posts" in nav and "nav-comments" not in nav and "nav-votes" not in nav
+    assert '"comments": {"parentId": "Góp ý", "content": "Nội dung"}' in (tmp_path / "app/api/src/labels.ts").read_text(encoding="utf-8")
+
+
+def test_phan_giao_dien_cua_chuc_nang_khac_bi_khoa():
+    assert workspace.allowed("client/src/parts/comments.tsx", "comments")
+    assert not workspace.allowed("client/src/parts/comments.tsx", "votes") and not workspace.allowed("client/src/parts/index.tsx", "comments")
+
+
+def test_chuc_nang_khong_de_len_test_cua_bo_khung():
+    for file in (workspace.TEMPLATE / "api/test").glob("*.test.ts"):
+        name = file.name.removesuffix(".test.ts")
+        assert name == workspace.SAMPLE or name in workspace.RESERVED, name

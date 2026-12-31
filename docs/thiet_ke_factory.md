@@ -80,8 +80,9 @@ Mỗi chức năng đi hết bước 4 đến 6 rồi mới tới chức năng t
 | Phân tích | Gemini API miễn phí, dự phòng Groq | Yêu cầu đã che | Đặc tả JSON theo schema | Không dùng tool |
 | Lập trình | Antigravity CLI | Đặc tả của một chức năng, quy ước của bộ khung, log lỗi nếu có | Code trong app | Đọc và sửa file trong app, không sửa test và file bị khóa |
 | Kiểm thử | Antigravity CLI | Đặc tả, quy ước API, test mẫu | File test | Chạy ở thư mục riêng không chứa code của app |
+| Kiến trúc | Gemini API miễn phí, dự phòng Groq | Yêu cầu đã che, danh sách chức năng | Chức năng nào gắn vào đâu, theo hai kiểu có sẵn | Không dùng tool. Chỉ chạy khi có từ 2 chức năng |
 
-Agent review được thêm ở phase 3A, agent kiến trúc ở phase 3B. Agent review chỉ dùng Gemini, chạy sau khi app đã đạt. Nó chỉ góp ý, không quyết định đạt hay không. Ở app CRUD, thiết kế API theo quy ước cố định của bộ khung nên chưa cần agent kiến trúc.
+Agent review được thêm ở phase 3A, agent kiến trúc ở phase 3B. Agent review chỉ dùng Gemini, chạy sau khi app đã đạt. Nó chỉ góp ý, không quyết định đạt hay không. API luôn do code sinh theo quy ước cố định của bộ khung, agent kiến trúc không tự thiết kế API.
 
 **Quy tắc chung [Đề xuất]:**
 
@@ -110,6 +111,7 @@ Agent phân tích trả về JSON gồm:
 |---|---|
 | `app_name`, `summary` | Tên và mô tả ngắn |
 | `features` | Danh sách chức năng theo thứ tự làm. Mỗi chức năng là một loại dữ liệu, có các trường, kiểu và quyền xem |
+| `features[].parent`, `features[].kind` | Chức năng gắn vào chức năng khác: `child` là mục con như bình luận, `toggle` là bật tắt như lượt thích. Do agent kiến trúc ghi, chỉ một tầng |
 | `features[].acceptance` | Tiêu chí riêng, viết theo hành vi kiểm tra được. Tiêu chí chung do code sinh |
 | `features[].ui_notes` | Yêu cầu về hình thức, không kiểm tra tự động |
 | `assumptions` | Điều AI tự giả định, để người dùng kiểm tra |
@@ -120,6 +122,14 @@ JSON sai schema thì retry tối đa 2 lần như pipeline cũ. Factory in đặ
 Vai trò (admin, nhân viên) và các màn hình do code sinh theo mẫu cố định.
 
 Sau khi duyệt, đặc tả bị khóa bằng mã hash. Muốn đổi thì dùng `revise` rồi duyệt lại.
+
+### Quan hệ giữa các chức năng
+
+- Mục con hiện ngay trong màn hình của mục cha. Factory sinh `client/src/parts/index.tsx`, nên thêm bình luận không phải sửa code bài viết.
+- Quyền xem mục con theo mục cha. Hàm `requireParent` trong bộ khung kiểm tra, agent chỉ gọi.
+- Xóa mục cha thì mục con mất theo. Test `tables.test.ts` của bộ khung kiểm tra bảng và khóa ngoại của mọi chức năng.
+- Mục cha được làm trước. Đặc tả của cha đổi thì chức năng con phải làm lại.
+- App tạo trước phase 3B vẫn mở và dùng được, nhưng không dùng được `fix`, `revise`, `resume` và `approve` vì bộ khung cũ không khớp hợp đồng mới.
 
 ## 6. App sinh ra
 

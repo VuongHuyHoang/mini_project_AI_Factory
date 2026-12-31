@@ -6,7 +6,7 @@ import argparse
 import re
 import sys
 
-from factory import analyst, audit, process, reviewer, run_report, stats
+from factory import analyst, architect, audit, process, reviewer, run_report, stats
 from factory.agents.antigravity import AntigravityAgent
 from factory.agents.mock import MockAgent, MockAnalyst, MockReviewer
 from factory.orchestrator import CALLS_PER_FEATURE, MAX_CODER, MAX_TESTER, build, cancel_fix, start_fix
@@ -65,17 +65,18 @@ def preview(text, agent="real"):
 
 # ── Đặc tả ──────────────────────────────────────────────────────────────
 
+DESIGN_CALLS = analyst.MAX_CALLS + architect.MAX_CALLS
+
+
 def _analyse(run, request, runners, step, **more):
-    """Gọi agent phân tích. Lỗi thì giữ nguyên đặc tả và trạng thái cũ."""
-    result = analyst.analyse(request, runners, on_call=lambda runner: run.count_call("analyst"), **more)
-    audit.write(run, step, tool=result.tool, model=result.model, prompt_version=analyst.PROMPT, attempt=result.retries + 1,
-                status="ok" if result.spec else "error", seconds=result.seconds, usage=result.usage,
-                reason="; ".join(result.failures + [result.reason] * (result.reason not in result.failures)).strip("; ") or None)
-    for text, problems in result.rejected:  # giữ lại để tìm nguyên nhân, chỉ nằm trong thư mục của lần chạy
-        folder = run.folder / "dac-ta-loi"
-        folder.mkdir(exist_ok=True)
-        (folder / f"{len(list(folder.iterdir())) + 1:02}.txt").write_text(
-            scrub("\n".join([*problems, "", text])), encoding="utf-8", newline="\n")
+    """Gọi agent phân tích, rồi agent kiến trúc nếu có từ hai chức năng. Lỗi thì giữ nguyên đặc tả và trạng thái cũ."""
+    count = lambda runner: run.count_call("analyst")
+    result = analyst.analyse(request, runners, on_call=count, **more)
+    _record_design(run, step, result, analyst.PROMPT)
+    if result.spec and len(result.spec["features"]) > 1:
+        print("Agent kiến trúc...", flush=True)
+        result = architect.design(request, result.spec, runners, on_call=count, **more)
+        _record_design(run, "architect", result, architect.PROMPT)
     if result.spec is None:
         print(f"Không tạo được đặc tả. {result.reason}")
         return False
@@ -84,6 +85,17 @@ def _analyse(run, request, runners, step, **more):
     print(f"Lần chạy: {run.id}\nDuyệt:    python -m factory.cli approve {run.id}\n"
           f"Sửa:      python -m factory.cli revise {run.id} --note \"...\"")
     return True
+
+
+def _record_design(run, step, result, prompt):
+    audit.write(run, step, tool=result.tool, model=result.model, prompt_version=prompt, attempt=result.retries + 1,
+                status="ok" if result.spec else "error", seconds=result.seconds, usage=result.usage,
+                reason="; ".join(result.failures + [result.reason] * (result.reason not in result.failures)).strip("; ") or None)
+    for text, problems in result.rejected:  # giữ lại để tìm nguyên nhân, chỉ nằm trong thư mục của lần chạy
+        folder = run.folder / "dac-ta-loi"
+        folder.mkdir(exist_ok=True)
+        (folder / f"{len(list(folder.iterdir())) + 1:02}.txt").write_text(
+            scrub("\n".join([*problems, "", text])), encoding="utf-8", newline="\n")
 
 
 def _guard(run, prepared):
@@ -100,7 +112,7 @@ def cmd_new(args):
         print(f"Dừng: {prepared.reason}")
         return 1
     if args.agent == "real" and not args.yes:
-        return preview(f"Yêu cầu hợp lệ. Sẽ gọi Gemini, dự phòng Groq, tối đa {analyst.MAX_CALLS} lần.")
+        return preview(f"Yêu cầu hợp lệ. Sẽ gọi Gemini, dự phòng Groq, tối đa {DESIGN_CALLS} lần.")
     note_mock(args.agent)
     with only_one(RUNS):
         runners = analyst_runners(args.agent)
@@ -116,19 +128,26 @@ def cmd_revise(args):
     run = Run.load(RUNS, args.run_id)
     need(run, "revise", "needs_approval", "building", "paused", "failed", "needs_review", "accepted")
     _no_fix(run)
+    _current_template(run)
     prepared = analyst.prepare(args.note)
     if prepared.text is None:
         _guard(run, prepared)
         print(f"Dừng: {prepared.reason}")
         return 1
     if run.data["agent"] == "real" and not args.yes:
-        return preview(f"Sẽ gọi Gemini, dự phòng Groq, tối đa {analyst.MAX_CALLS} lần để sửa đặc tả.")
+        return preview(f"Sẽ gọi Gemini, dự phòng Groq, tối đa {DESIGN_CALLS} lần để sửa đặc tả.")
     note_mock(run.data["agent"])
     with only_one(RUNS):
         run = Run.load(RUNS, args.run_id)
         _guard(run, prepared)
         done = _analyse(run, run.data["request"], analyst_runners(run.data["agent"]), "revise", previous=run.data["shown_spec"], note=prepared.text)
         return 0 if done else 1
+
+
+def _current_template(run):
+    """App tạo trước phase 3B dùng bộ khung không có phần quan hệ, hợp đồng hiện tại không khớp với nó."""
+    if run.data.get("prepared") and not (run.folder / "saved/api/src/parent.ts").is_file():
+        raise RunError("App này tạo bằng bộ khung cũ nên không làm tiếp được. App vẫn mở và dùng bình thường. Muốn đổi thì tạo app mới")
 
 
 def _no_fix(run):
@@ -158,6 +177,7 @@ def cmd_approve(args):
     run = Run.load(RUNS, args.run_id)
     need(run, "approve", "needs_approval")
     run.check_shown()
+    _current_template(run)
     if not args.yes:
         print(describe(run.spec()))
         todo = run.todo()
@@ -190,10 +210,12 @@ def cmd_resume(args):
     if args.cancel_fix:
         with only_one(RUNS):
             run = Run.load(RUNS, args.run_id)
+            _current_template(run)
             if not run.data.get("fix"):
                 raise RunError("Không có việc sửa nào đang làm dở")
             cancel_fix(run)
             return _build(run, call_agent=False)
+    _current_template(run)
     if args.redo_tests:
         _no_fix(run)
     if not args.yes:
@@ -212,6 +234,7 @@ def cmd_fix(args):
     run = Run.load(RUNS, args.run_id)
     need(run, "fix", "needs_review", "accepted")
     run.approved_spec()
+    _current_template(run)
     if args.feature not in [f["name"] for f in run.data["features"]]:
         raise RunError(f"App không có chức năng {args.feature!r}")
     if args.finding is not None:  # chữ của agent review viết về code của app, không phải người dùng nhập

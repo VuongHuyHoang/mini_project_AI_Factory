@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 from factory.checks import TEST_FILES
-from factory.spec import spec_hash
+from factory.spec import linked, spec_hash
 
 RUNS = Path.home() / "ai-factory-runs"
 STATUS = {
@@ -112,7 +112,7 @@ class Run:
     def _plan(self, spec):
         """Chức năng đã xong và không đổi đặc tả thì giữ, còn lại làm từ đầu."""
         old = {f["name"]: f for f in self.data["features"]}
-        for feature in spec["features"]:
+        for feature in linked(spec):
             digest = spec_hash(feature)
             kept = old.get(feature["name"], {})
             if kept.get("status") == "done" and kept["hash"] == digest:

@@ -6,7 +6,7 @@ from factory import audit, tester, workspace
 from factory.checks import Check, install, place_tests, run_checks
 from factory.prompt import escape, fill
 from factory.report import scrub
-from factory.spec import contract
+from factory.spec import contract, linked
 from factory.state import RunError, write_json
 
 MAX_TESTER = 2  # 1 lần viết, 1 lần sửa bài test
@@ -14,7 +14,7 @@ MAX_CODER = 4   # 1 lần viết, 3 lần sửa
 CALLS_PER_FEATURE = MAX_TESTER + MAX_CODER
 TIMEOUT = 900
 LOG_FOR_AGENT = 6000
-PROMPT = "coder_v3"
+PROMPT = "coder_v4"
 SAMPLE_NAV = {"name": workspace.SAMPLE, "title": "Ghi chú", "description": "Chức năng mẫu"}
 ENVIRONMENT = ("install", "install_e2e", "test_env")  # bước lỗi vì mạng hoặc máy, không phải vì bài của agent
 PAUSED = {"quota": "Hết hạn mức", "error": "Agent báo lỗi", "unsafe": "Không an toàn"}
@@ -84,7 +84,7 @@ class _Build:
         self.run, self.agent, self.spec = run, agent, spec
         self.checks, self.check_tests, self.install = checks, check_tests, install
         self.app, self.saved, self.tests = run.folder / "app", run.folder / "saved", run.folder / "tests"
-        self.features = {f["name"]: f for f in spec["features"]}
+        self.features = {f["name"]: f for f in linked(spec)}
         self.quota_read = False
 
     def done(self):
@@ -138,9 +138,9 @@ class _Build:
             self.run.save()
         self.verify_tests()
         # Bỏ chức năng làm dở, đã đổi đặc tả hoặc không còn trong đặc tả.
-        for path in sorted((self.saved / "api/src/features").glob("*.ts")):
-            if path.stem not in (workspace.SAMPLE, *self.done()):
-                workspace.remove_feature(self.saved, path.stem)
+        found = {path.stem for path in [*(self.saved / "api/src/features").glob("*.ts"), *(self.saved / "client/src/parts").glob("*.tsx")]}
+        for name in sorted(found - {workspace.SAMPLE, "index", *self.done()}):
+            workspace.remove_feature(self.saved, name)
         self.show(self.done())
 
     def show(self, names):
@@ -148,6 +148,7 @@ class _Build:
         workspace.set_app_name(self.saved, self.spec["app_name"])
         workspace.write_nav(self.saved, [SAMPLE_NAV, *(self.features[name] for name in names)])
         workspace.write_labels(self.saved, [self.features[name] for name in names])
+        workspace.write_relations(self.saved, [self.features[name] for name in names])
         workspace.restore_locked(self.app, self.saved)
 
     # ── Gọi agent ───────────────────────────────────────────────────────
@@ -287,7 +288,7 @@ class _Build:
     def fail(self, state, reason):
         """Giữ bản hỏng để xem, đưa app về bản tốt gần nhất."""
         name = state["name"]
-        if workspace.feature_files(self.app, name):  # agent kiểm thử lỗi thì chưa có code mới, giữ bản cũ
+        if any(not data.startswith(workspace.STUB.encode()) for data in _code(self.app, name).values()):  # agent kiểm thử lỗi thì chưa có code mới, giữ bản cũ
             workspace.remove_tree(self.run.folder / "failed" / name)
             workspace.keep_feature(self.app, self.run.folder / "failed" / name, name)
         if self.fixing(name):

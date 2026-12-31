@@ -16,7 +16,7 @@ File này cho biết **đang ở đâu, việc tiếp theo là gì**. Đọc fil
 | 4. Mạng xã hội | App mạng xã hội doanh nghiệp | Chưa làm, quyết định sau phase 3 |
 | 5. Vận hành | Người khác cài và dùng được theo tài liệu | Chưa làm |
 
-**Việc tiếp theo:** phase 3A đã xong. Viết kế hoạch chi tiết cho phase 3B, trình người dùng duyệt.
+**Việc tiếp theo:** việc 6 của [phase 3B](ke_hoach_giai_doan_3b.md), chạy app góp ý bằng model thật. Cần người dùng cho phép.
 
 **Đang hoãn:** việc 5, chạy trên Android. **Không mở máy ảo Android trên máy này:** ngày 30/12/2026 máy tính tự khởi động lại 2 lần khi mở máy ảo lần thứ hai trong cùng phiên Windows, cả khi Riot Vanguard đã tắt. Chưa rõ nguyên nhân, nghi driver ảo hóa AEHD. Muốn làm tiếp thì dùng điện thoại Android thật.
 
@@ -135,9 +135,10 @@ Chưa có AI factory ở phase này. Mục tiêu là có một nền tốt để
 - [x] Cải thiện prompt theo log lỗi, ghi trong [nhật ký prompt](nhat_ky_prompt.md)
 - [x] Chấm lại agent review với `reviewer_v3`: Gemini 4/5, bỏ Groq khỏi phần review
 
-**3B, có kế hoạch riêng sau khi xem kết quả 3A:**
+**3B, theo [kế hoạch riêng](ke_hoach_giai_doan_3b.md), đã duyệt:**
 
-- [ ] Dữ liệu liên quan nhau và agent kiến trúc: thiết kế API cho chức năng không theo mẫu CRUD
+- [x] Dữ liệu liên quan nhau và agent kiến trúc, chạy trọn luồng bằng mock
+- [ ] App góp ý bằng model thật
 - [ ] Ước tính hạn mức cho mạng xã hội dựa trên số liệu thật
 
 **3A xong khi:**
@@ -207,6 +208,7 @@ Phase này chưa có trong bản thiết kế đã duyệt, được thêm vì n
 | 31/12/2026 | Duyệt app quản lý công việc | Người dùng |
 | 31/12/2026 | Duyệt kế hoạch phase 3: tách agent kiến trúc sang 3B, agent review dùng Gemini và chỉ góp ý, thêm lệnh `fix` | Người dùng |
 | 31/12/2026 | Bỏ app 2 và 3 của phase 3, vì đã có 2 app thật đạt ngay (công việc, chi tiêu) | Người dùng |
+| 31/12/2026 | Duyệt kế hoạch phase 3B, làm việc 1 đến 5 bằng mock | Người dùng |
 
 ## Câu hỏi còn mở
 

@@ -17,7 +17,7 @@ GENERATED = {
     "e2e/node_modules", "e2e/.data", "e2e/test-results",
 }
 # Tên đã dùng trong bộ khung (đường dẫn, màn hình, bảng dữ liệu, file test), từ bị cấm trong code và tên riêng của Windows.
-RESERVED = {"auth", "app", "login", "register", "hidden", "users", "sessions", "validate", "index", "api", "assets",
+RESERVED = {"auth", "app", "login", "register", "hidden", "users", "sessions", "validate", "index", "api", "assets", "tables", "parent",
             "console", "constructor", "eval", "con", "prn", "aux", "nul"}
 
 
@@ -60,7 +60,7 @@ def create_app(dest):
 
 
 def check_feature_name(feature):
-    if not re.fullmatch(r"[a-z][a-z0-9-]{0,39}", feature) or feature in RESERVED:
+    if not re.fullmatch(r"[a-z][a-z0-9-]{0,39}", feature) or feature in RESERVED or feature.startswith("sqlite-"):
         raise ValueError(f"Tên chức năng không hợp lệ: {feature!r}")
 
 
@@ -74,7 +74,7 @@ def check_new_feature(app, feature):
 def allowed(path, feature):
     """Agent làm chức năng này có được tạo hoặc sửa file đó không."""
     check_feature_name(feature)
-    if path in (f"api/src/features/{feature}.ts", f"api/test/{feature}.test.ts"):
+    if path in (f"api/src/features/{feature}.ts", f"api/test/{feature}.test.ts", f"client/src/parts/{feature}.tsx"):
         return True
     prefix = f"client/app/(app)/{feature}/"
     return path.startswith(prefix) and ".." not in path.split("/") and path.endswith((".ts", ".tsx"))
@@ -124,9 +124,9 @@ def feature_files(app, feature):
 
 
 def write_nav(app, items):
-    """Sinh menu ở trang chính. Mỗi mục có name, title, description."""
+    """Sinh menu ở trang chính. Mỗi mục có name, title, description. Chức năng con hiện trong mục cha nên không có ở đây."""
     lines = [json.dumps({"href": f"/{item['name']}", "title": item["title"], "description": item["description"],
-                         "testID": f"nav-{item['name']}"}, ensure_ascii=False) for item in items]
+                         "testID": f"nav-{item['name']}"}, ensure_ascii=False) for item in items if not item.get("parent_feature")]
     text = ("// Các chức năng hiện ở trang chính. Factory sinh file này từ đặc tả.\n"
             "export const NAV: { href: string; title: string; description: string; testID: string }[] = [\n"
             + "".join(f"  {line},\n" for line in lines) + "];\n")
@@ -138,11 +138,59 @@ def write_labels(app, features, sample=True):
     labels = {"auth": {"email": "Email", "name": "Họ tên"}}
     if sample:
         labels[SAMPLE] = {"title": "Tiêu đề", "body": "Nội dung"}
-    labels |= {feature["name"]: {f["name"]: f["label"] for f in feature["fields"]} for feature in features}
+    for feature in features:
+        parent = feature.get("parent_feature")
+        labels[feature["name"]] = ({"parentId": parent["title"]} if parent else {}) | {f["name"]: f["label"] for f in feature["fields"]}
     text = ("// Tên hiển thị của từng trường, dùng trong thông báo lỗi. Factory sinh file này từ đặc tả.\n"
             "export const LABELS: Record<string, Record<string, string>> = {\n"
             + "".join(f"  {json.dumps(k)}: {json.dumps(v, ensure_ascii=False)},\n" for k, v in labels.items()) + "};\n")
     (Path(app) / "api/src/labels.ts").write_text(text, encoding="utf-8", newline="\n")
+
+
+STUB = "// Factory tạo tạm file này. Thay toàn bộ nội dung khi viết chức năng.\n"
+PART = re.compile(r'^import part\d+ from "\./([a-z0-9-]+)";$', re.M)
+
+
+def write_relations(app, features):
+    """Sinh quan hệ cho API và danh sách phần giao diện gắn vào mục cha. Phần chưa viết có một file tạm để app vẫn build được."""
+    app, children = Path(app), sorted((f for f in features if f.get("parent_feature")), key=lambda f: f["kind"] != "toggle")
+    # Bật tắt đứng trước, để nút thích không nằm dưới một danh sách bình luận dài.
+    rows = "".join(f"  {json.dumps(f['name'])}: " + json.dumps({
+        "parent": f["parent"], "kind": f["kind"], "visibility": f["parent_feature"]["visibility"],
+        "adminManages": f["parent_feature"]["admin_manages"]}) + ",\n" for f in children)
+    _fill(app, "api/src/relations.ts", r"(> = \{\n)(?:  .*\n)*(\};)", rows)
+
+    for file in (app / "client/src/parts").glob("*.tsx"):
+        if file.stem not in [f["name"] for f in children] and file.read_text(encoding="utf-8", errors="replace").startswith(STUB):
+            file.unlink()
+    parts = {}
+    for i, f in enumerate(children):
+        parts.setdefault(f["parent"], []).append(f"part{i}")
+        file = app / f"client/src/parts/{f['name']}.tsx"
+        if not file.exists():
+            file.write_text(STUB + "export default function Part(_: { parentId: number }) {\n  return null;\n}\n", encoding="utf-8", newline="\n")
+    index = app / "client/src/parts/index.tsx"
+    text = PART.sub("", index.read_text(encoding="utf-8"))
+    head, body = re.sub(r"\n{3,}", "\n\n", text).split("\n\n", 1)
+    imports = "".join(f'\nimport part{i} from "./{f["name"]}";' for i, f in enumerate(children))
+    index.write_text(f"{head}{imports}\n\n{body}", encoding="utf-8", newline="\n")
+    _fill(app, "client/src/parts/index.tsx", r"(> = \{\n)(?:  .*\n)*(\};)",
+          "".join(f"  {json.dumps(parent)}: [{', '.join(names)}],\n" for parent, names in parts.items()))
+
+
+def _fill(app, name, pattern, rows):
+    """Thay các dòng trong bảng của file do factory sinh, giữ phần còn lại như bộ khung."""
+    path = Path(app) / name
+    text, count = re.subn(pattern, lambda m: m[1] + rows + m[2], path.read_text(encoding="utf-8"), count=1)
+    if not count:
+        raise ValueError(f"{name} khác với bộ khung")
+    path.write_text(text, encoding="utf-8", newline="\n")
+
+
+def is_part(app, feature):
+    """Chức năng này có phải là phần gắn vào mục cha không, theo file do factory sinh."""
+    path = Path(app) / "client/src/parts/index.tsx"
+    return path.is_file() and feature in PART.findall(path.read_text(encoding="utf-8"))
 
 
 def set_app_name(app, name):
@@ -155,7 +203,7 @@ def set_app_name(app, name):
 def remove_sample(app):
     """Bỏ chức năng mẫu và hướng dẫn cho agent, để app giao cho người dùng chỉ có phần họ cần."""
     app = Path(app)
-    for name in [*feature_files(app, SAMPLE), f"e2e/{SAMPLE}.spec.ts", "HUONG_DAN_AGENT.md"]:
+    for name in [*feature_files(app, SAMPLE), f"e2e/{SAMPLE}.spec.ts", "HUONG_DAN_AGENT.md", "HUONG_DAN_QUAN_HE.md"]:
         (app / name).unlink(missing_ok=True)
     folder = app / "client/app/(app)" / SAMPLE
     if folder.is_dir():

@@ -44,12 +44,12 @@ BANNED = re.compile(r"""\bimport\s*\(|\bimport\.meta\b|\brequire\s*\(|\beval\b|\
                     r"""|\bconsole\b|\bglobalThis\b|\bconstructor\b|\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b"""
                     r"""|\b(?:local|session)Storage\b""")
 PACKAGES = {"react", "react-native", "expo-router"}
-SHARED = {"client/src/api", "client/src/session", "client/src/useLoad", "client/src/useLeave", "client/src/ui", "client/src/ui/theme"}
+SHARED = {"client/src/api", "client/src/session", "client/src/useLoad", "client/src/useLeave", "client/src/ui", "client/src/ui/theme", "client/src/parts"}
 
 
 def _import_allowed(path, target, feature):
     if path.startswith("api/src/"):
-        return target in ("../feature.ts", "../validate.ts")
+        return target in ("../feature.ts", "../validate.ts", "../parent.ts")
     if path.startswith("api/test/"):
         return target in ("node:test", "node:assert/strict", "./helper.ts")
     if not target.startswith("."):
@@ -69,7 +69,7 @@ def check_imports(app, feature):
     started = time.perf_counter()
     app, problems = Path(app), []
     folder = app / "client/app/(app)" / feature
-    files = [app / f"api/src/features/{feature}.ts", app / f"api/test/{feature}.test.ts",
+    files = [app / f"api/src/features/{feature}.ts", app / f"api/test/{feature}.test.ts", app / f"client/src/parts/{feature}.tsx",
              *(sorted(folder.rglob("*.ts*")) if folder.is_dir() else [])]
     for file in filter(Path.is_file, files):
         path, text = file.relative_to(app).as_posix(), file.read_text(encoding="utf-8", errors="replace")
@@ -251,9 +251,23 @@ test_types.__test__ = False  # không phải test của pytest
 
 
 def check_files(app, feature):
-    required = (f"api/src/features/{feature}.ts", f"api/test/{feature}.test.ts", f"client/app/(app)/{feature}/index.tsx")
-    missing = [name for name in required if not (Path(app) / name).is_file()]
-    return Check("files", not missing, 0.0, "".join(f"Thiếu file {name}\n" for name in missing))
+    app, folder = Path(app), Path(app) / f"client/app/(app)/{feature}"
+    part, screen = f"client/src/parts/{feature}.tsx", f"client/app/(app)/{feature}/index.tsx"
+    child = workspace.is_part(app, feature)
+    required = (f"api/src/features/{feature}.ts", f"api/test/{feature}.test.ts", part if child else screen)
+    problems = [f"Thiếu file {name}" for name in required if not (app / name).is_file()]
+    if child:
+        if (app / part).is_file() and (app / part).read_text(encoding="utf-8", errors="replace").startswith(workspace.STUB):
+            problems.append(f"{part} vẫn là file tạm của factory, chưa có nội dung")
+        if folder.is_dir():
+            problems.append(f"Chức năng này không có màn hình riêng, hãy xóa client/app/(app)/{feature}/")
+    else:
+        if (app / part).is_file():
+            problems.append(f"Chức năng này không gắn vào chức năng nào, hãy xóa {part}")
+        code = "".join(f.read_text(encoding="utf-8", errors="replace") for f in sorted(folder.rglob("*.tsx"))) if folder.is_dir() else ""
+        if not problems and not re.search(rf"""<Parts\s[^>]*\bof=\{{?["']{re.escape(feature)}["']""", code):
+            problems.append(f'Màn hình của một mục đã có phải đặt <Parts of="{feature}" id={{...}} />, import từ client/src/parts')
+    return Check("files", not problems, 0.0, "\n".join(problems))
 
 
 def run_checks(app, feature=None, tests=None, done=()):

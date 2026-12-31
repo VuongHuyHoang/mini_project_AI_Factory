@@ -179,10 +179,10 @@ export function ListItem({ title, detail, testID, href }: {
   );
 }
 
-/** Thông báo lỗi có testID "error". Không có lỗi thì không hiện gì. */
-export function ErrorText({ message }: { message: string | null }) {
+/** Thông báo lỗi có testID "error", hoặc "<name>-error" khi có name. Không có lỗi thì không hiện gì. */
+export function ErrorText({ message, name }: { message: string | null; name?: string }) {
   if (!message) return null;
-  return <Text testID="error" accessibilityRole="alert" style={styles.error}>{message}</Text>;
+  return <Text testID={name ? `${name}-error` : "error"} accessibilityRole="alert" style={styles.error}>{message}</Text>;
 }
 
 /** Dòng chữ khi danh sách trống hoặc lọc không ra kết quả. */
@@ -190,13 +190,13 @@ export function EmptyText({ message, testID }: { message: string; testID: string
   return <Text testID={testID} style={styles.empty}>{message}</Text>;
 }
 
-/** Hiện khi dữ liệu đang tải, hoặc lỗi kèm nút thử lại. */
-export function Loading({ error, onRetry }: { error: string | null; onRetry: () => Promise<void> }) {
-  if (!error) return <ActivityIndicator testID="loading" color={color.accent} style={styles.loading} />;
+/** Hiện khi dữ liệu đang tải, hoặc lỗi kèm nút thử lại. Có name thì testID là "<name>-error" và "<name>-retry". */
+export function Loading({ error, onRetry, name }: { error: string | null; onRetry: () => Promise<void>; name?: string }) {
+  if (!error) return <ActivityIndicator testID={name ? `${name}-loading` : "loading"} color={color.accent} style={styles.loading} />;
   return (
     <View style={styles.form}>
-      <ErrorText message={error} />
-      <Button title="Thử lại" testID="retry" kind="secondary" onPress={onRetry} />
+      <ErrorText message={error} name={name} />
+      <Button title="Thử lại" testID={name ? `${name}-retry` : "retry"} kind="secondary" onPress={onRetry} />
     </View>
   );
 }
@@ -206,7 +206,76 @@ export function Form({ children }: { children: ReactNode }) {
   return <View style={styles.form}>{children}</View>;
 }
 
+/** Các trường của một mục, chỉ để đọc. Trường trống hiện "Chưa có". */
+export function ReadOnly({ rows }: { rows: { label: string; value: string | null; testID: string }[] }) {
+  return (
+    <View style={styles.form}>
+      {rows.map((row) => (
+        <View key={row.testID} style={styles.field}>
+          <Text style={styles.label}>{row.label}</Text>
+          <Text testID={row.testID} style={styles.value}>{row.value || "Chưa có"}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Phần của chức năng con trong màn hình mục cha, ví dụ "Bình luận". */
+export function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text accessibilityRole="header" aria-level={2} style={styles.sectionTitle}>{title}</Text>
+      {children}
+    </View>
+  );
+}
+
+/** Một mục con trong Section: tên người tạo, các dòng chữ, rồi tới các nút trong children. */
+export function Entry({ testID, owner, lines, children }: { testID: string; owner: string; lines: string[]; children?: ReactNode }) {
+  return (
+    <View testID={testID} style={styles.entry}>
+      <Text style={styles.itemTitle}>{owner}</Text>
+      {lines.filter(Boolean).map((line, i) => <Text key={i} style={styles.value}>{line}</Text>)}
+      {children}
+    </View>
+  );
+}
+
+/** Nút bật tắt có số đếm, ví dụ lượt thích. testID của nút là "<name>-toggle", của số là "<name>-count". Tự khóa đến khi onChange xong. */
+export function ToggleCount({ name, label, count, mine, onChange }: {
+  name: string;
+  label: string;
+  count: number;
+  /** Người đang dùng đã bật chưa. */
+  mine: boolean;
+  onChange: (mine: boolean) => Promise<void>;
+}) {
+  const running = useRef(false);
+  async function press() {
+    if (running.current) return;
+    running.current = true;
+    try {
+      await onChange(!mine);
+    } finally {
+      running.current = false;
+    }
+  }
+  return (
+    <View style={[styles.row, styles.middle]}>
+      <Pressable testID={`${name}-toggle`} role="switch" aria-checked={mine} aria-label={label} onPress={press} style={[styles.choice, mine && styles.chosen]}>
+        <Text style={[styles.toggleText, mine && styles.chosenText]}>{label}</Text>
+      </Pressable>
+      <Text testID={`${name}-count`} style={styles.value}>{count}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  value: { fontSize: 16, lineHeight: 23, color: color.text },
+  section: { gap: space.md, marginTop: space.md, paddingTop: space.md, borderTopWidth: 1, borderTopColor: color.line },
+  sectionTitle: { fontSize: 20, lineHeight: 28, fontWeight: "700", color: color.text },
+  entry: { gap: space.sm, padding: space.md, borderWidth: 1, borderColor: color.line, borderRadius: radius, backgroundColor: color.surface },
+  middle: { alignItems: "center" },
   page: { flex: 1, backgroundColor: color.page },
   content: { width: "100%", maxWidth, alignSelf: "center", padding: space.md, paddingBottom: space.xl, gap: space.md },
   back: { alignSelf: "flex-start", paddingVertical: space.sm },

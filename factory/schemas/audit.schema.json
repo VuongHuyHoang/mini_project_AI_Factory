@@ -42,7 +42,7 @@
     "step": {
       "enum": [
         "guard",
-        "analyst",
+        "analyst", "architect",
         "approve",
         "tester",
         "test_checks",
