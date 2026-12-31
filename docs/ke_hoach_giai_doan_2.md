@@ -263,12 +263,20 @@ Bài test đạt được cất ở `<run>/tests/<ten>/`, ngoài thư mục app.
 
 Ở phase 1, một lần gọi Antigravity tốn khoảng 1% hạn mức tuần, nên 6 lần ước khoảng 6%. Đây là ước tính từ một lần đo.
 
-- [ ] **Bước 1:** Hỏi phép tạo đặc tả. Chạy `new --request "Hãy làm cho tôi app quản lý công việc" --yes`.
-- [ ] **Bước 2:** Người dùng đọc đặc tả, yêu cầu sửa hoặc đồng ý.
-- [ ] **Bước 3:** Hỏi phép gọi Antigravity. Chạy `approve <run_id> --yes`.
-- [ ] **Bước 4:** Đọc code và bài test do agent viết. Ghi tiêu chí nào có test yếu hoặc sai.
+- [x] **Bước 1:** Hỏi phép tạo đặc tả. Chạy `new --request "Hãy làm cho tôi app quản lý công việc" --yes`.
+- [x] **Bước 2:** Người dùng đọc đặc tả, yêu cầu sửa hoặc đồng ý.
+- [x] **Bước 3:** Hỏi phép gọi Antigravity. Chạy `approve <run_id> --yes`.
+- [x] **Bước 4:** Đọc code và bài test do agent viết. Ghi tiêu chí nào có test yếu hoặc sai.
 - [ ] **Bước 5:** Chạy `start`. Người dùng dùng thử trên web, rồi `accept` hoặc `revise`.
 - [ ] **Bước 6:** Chạy `report`, cập nhật lộ trình, trình người dùng.
+
+**Kết quả ngày 31/12/2026** (số liệu trong [báo cáo](../reports/factory/app-cong-viec.md)): đạt ngay lần đầu, dùng 3 lần gọi Gemini/Groq và 2 lần gọi Antigravity. Câu yêu cầu do AI viết chi tiết hơn câu ở bước 1. Người dùng yêu cầu sửa đặc tả một lần.
+
+AI đọc bài test và mở app, thấy các điểm yếu:
+
+- Test A13 không kiểm tra mức ưu tiên đang chọn còn giữ sau khi lưu lỗi. Test A14 không thử hai bộ lọc cùng lúc trên giao diện.
+- Thông báo lỗi dùng tên trường trong code, ví dụ "Thiếu priority" thay vì "Thiếu mức ưu tiên".
+- Lọc không ra kết quả thì vẫn hiện "Chưa có công việc nào".
 
 **Xong khi:** đăng nhập, thêm, xem, sửa, xóa công việc được trên web; chức năng báo đạt có log build và test đạt; dừng giữa chừng rồi `resume` không làm lại phần đã xong.
 

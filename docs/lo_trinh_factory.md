@@ -11,12 +11,12 @@ File này cho biết **đang ở đâu, việc tiếp theo là gì**. Đọc fil
 |---|---|---|
 | 0. Thử nghiệm | Biết Antigravity dùng được, an toàn và tốn bao nhiêu hạn mức | Xong |
 | 1. Bộ khung app | Một app mẫu có API, web, mobile, đăng nhập | Xong phần web; phần Android hoãn |
-| 2. Factory làm app CRUD | Gõ yêu cầu, nhận app quản lý công việc | Chạy được bằng agent giả, chưa chạy với model thật |
+| 2. Factory làm app CRUD | Gõ yêu cầu, nhận app quản lý công việc | Model thật làm đạt, chờ người dùng dùng thử và `accept` |
 | 3. Ổn định | Làm được nhiều app khác nhau, có số liệu | Chưa làm |
 | 4. Mạng xã hội | App mạng xã hội doanh nghiệp | Chưa làm, quyết định sau phase 3 |
 | 5. Vận hành | Người khác cài và dùng được theo tài liệu | Chưa làm |
 
-**Việc tiếp theo:** việc 8 trong [kế hoạch phase 2](ke_hoach_giai_doan_2.md), chạy với model thật. Cần người dùng cho phép: tối đa 4 lần gọi Gemini/Groq và 6 lần gọi Antigravity.
+**Việc tiếp theo:** người dùng dùng thử app `20261231-083829` (lệnh `start`), rồi `accept` hoặc `revise`. Xong thì viết kế hoạch phase 3.
 
 **Đang hoãn:** việc 5, chạy trên Android. **Không mở máy ảo Android trên máy này:** ngày 30/12/2026 máy tính tự khởi động lại 2 lần khi mở máy ảo lần thứ hai trong cùng phiên Windows, cả khi Riot Vanguard đã tắt. Chưa rõ nguyên nhân, nghi driver ảo hóa AEHD. Muốn làm tiếp thì dùng điện thoại Android thật.
 
@@ -107,8 +107,8 @@ Chưa có AI factory ở phase này. Mục tiêu là có một nền tốt để
 ### 2C. Chạy thật
 
 - [x] Lệnh `start`, `accept` và `report`
-- [ ] Báo số lần gọi dự kiến, chờ người dùng cho phép
-- [ ] Tạo app quản lý công việc từ một câu yêu cầu
+- [x] Báo số lần gọi dự kiến, chờ người dùng cho phép
+- [x] Tạo app quản lý công việc từ một câu yêu cầu
 - [ ] Người dùng dùng thử trên web và Android
 
 **Xong khi:**
@@ -189,6 +189,7 @@ Phase này chưa có trong bản thiết kế đã duyệt, được thêm vì n
 | 30/12/2026 | Hoãn phần Android sau khi máy tính sập 2 lần, làm việc 6 trước | Người dùng |
 | 30/12/2026 | Cho phép gọi Antigravity tối đa 3 lần cho việc 6 (đã dùng 1) | Người dùng |
 | 30/12/2026 | Duyệt kế hoạch phase 2, làm việc 1 đến 7 | Người dùng |
+| 31/12/2026 | Cho phép chạy thật tối đa 4 lần Gemini/Groq và 6 lần Antigravity (đã dùng 3 và 2), duyệt đặc tả sau một lần sửa | Người dùng |
 
 ## Câu hỏi còn mở
 
