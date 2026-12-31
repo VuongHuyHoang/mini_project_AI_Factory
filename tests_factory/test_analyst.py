@@ -102,3 +102,9 @@ def test_ghi_lai_ly_do_runner_dau_loi_du_runner_sau_thanh_cong():
     result, _ = analyse(Runner(RunnerError("HTTP 429")), Runner(GOOD, tool="groq"))
     assert result.spec and result.tool == "groq" and result.reason == ""
     assert len(result.failures) == 1 and "gemini" in result.failures[0] and "HTTP 429" in result.failures[0]
+
+
+def test_giu_lai_cau_tra_loi_bi_tu_choi():
+    result, _ = analyse(Runner("hỏng", "{}", GOOD))
+    assert result.spec and [text for text, _ in result.rejected] == ["hỏng", "{}"]
+    assert "JSON" in result.rejected[0][1][0] and "required" in " ".join(result.rejected[1][1])

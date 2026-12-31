@@ -160,11 +160,22 @@ Sau khi sửa, factory in ra: test chỉ xác nhận phần cũ không hỏng, n
 
 **Hỏi phép trước. Tối đa 24 lần gọi Gemini/Groq,** thường khoảng 12: mỗi bộ có 5 bản lỗi và 1 bản sạch, mỗi bản tối đa 2 lần gọi.
 
-- [ ] **Bước 1:** Chạy bộ A. Được sửa prompt một lần dựa trên kết quả. Nếu muốn chạy lại bộ A thì hỏi phép thêm.
-- [ ] **Bước 2:** Chốt prompt, chạy bộ B **một lần**. Đây là kết quả chính thức.
-- [ ] **Bước 3:** Báo cáo `reports/factory/phase3-review.md`: số lỗi tìm thấy của từng bộ, số báo sai trên bản sạch.
+- [x] **Bước 1:** Chạy bộ A. Được sửa prompt một lần dựa trên kết quả. Nếu muốn chạy lại bộ A thì hỏi phép thêm.
+- [x] **Bước 2:** Chốt prompt, chạy bộ B **một lần**. Đây là kết quả chính thức.
+- [x] **Bước 3:** Báo cáo `reports/factory/review-bo-a.md` và `review-bo-b.md`: số lỗi tìm thấy của từng bộ, số báo sai trên bản sạch.
 
 **Đạt khi:** bộ B tìm thấy ít nhất 3 trên 5 lỗi.
+
+> **Kết quả ngày 31/12/2026:** đạt. Gọi 13 lần, model `gemini-3.5-flash-lite`, không cần tới Groq.
+>
+> | Bộ | Prompt | Tìm thấy | Báo sai trên bản sạch |
+> |---|---|---|---|
+> | A | `reviewer_v1` | 3/5 | 0 |
+> | B, chính thức | `reviewer_v2` | 4/5 | 0 |
+>
+> - Sửa prompt sau bộ A: thêm yêu cầu so các trường và số mục mà API trả về với hợp đồng, vì hai lỗi bỏ sót đều thuộc kiểu này. Chưa chạy lại bộ A bằng `reviewer_v2`, nên chưa biết hai lỗi đó đã tìm được chưa.
+> - AI đọc lại các phát hiện được tính. Ở bản "ghép giá trị lọc vào câu SQL", agent nêu đúng dòng và đúng việc thiếu kiểm tra giá trị lọc, nhưng không nói tới nguy cơ chèn câu SQL. Tính chặt thì bộ B là 3/5, vẫn đạt.
+> - Lỗi bỏ sót ở bộ B là trả thông báo lỗi gốc của database. Hợp đồng không nhắc tới việc này.
 
 ### Task 6: Chạy 3 app
 
@@ -193,6 +204,12 @@ Ba yêu cầu đã chốt, chọn để thử những phần chưa từng chạy
 - [ ] **Bước 4:** Chạy `stats` cho cả 3 app.
 
 **Cách tính đạt:** app đạt khi tới `needs_review` ở lần `approve` đầu tiên. Được phép `resume` khi hết hạn mức, máy lỗi hoặc bị tắt. App cần thêm lượt gọi sau khi `failed` thì tính là không đạt, dù cuối cùng chạy được.
+
+> **App 1, lần đầu, 31/12/2026:** không tạo được đặc tả sau 3 lần gọi Gemini, xem [nhật ký](nhat_ky_prompt.md). Kế hoạch không nói trường hợp này tính thế nào. Báo cáo cuối phải nêu cả lần này, kể cả khi lần chạy lại đạt.
+
+> **App 1, chạy lại, 31/12/2026:** `20261231-095536` đạt ngay ở lần `approve` đầu, 2 lần gọi Antigravity, chờ người dùng duyệt. AI đã mở app thử thêm mục và các lỗi nhập. Điểm yếu: gõ số tiền `1.250.000` hoặc ngày `31/12/2026` thì bị báo lỗi, ngày trên danh sách hiện dạng `2026-12-31`, số tiền âm được chấp nhận. Agent review báo 5 lỗi và cả 5 đều sai, xem [nhật ký](nhat_ky_prompt.md).
+
+> **Người dùng quyết định bỏ app 2 và 3, ngày 31/12/2026.** Tiêu chí "ít nhất 2 trên 3 app đạt" vì vậy không được đo, không ghi là đạt.
 
 ### Task 7: Cải thiện prompt theo log lỗi
 

@@ -107,7 +107,7 @@ def test_hop_dong_co_du_quy_dinh(data):
     for part in ("GET /api/tasks", "POST /api/tasks", "PUT /api/tasks/:id", "DELETE /api/tasks/:id", "nav-tasks", "tasks-add",
                  "tasks-empty", "tasks-item-<id>", "tasks-save", "tasks-delete", "tasks-delete-confirm", "tasks-title",
                  "tasks-done", "tasks-level-cao", "tasks-dueDate", "tasks-hours", "tasks-filter-done-true",
-                 "tasks-filter-level-all", "YYYY-MM-DD", "từ 1 đến 200 ký tự", "5000 ký tự", "Đã xong", "createdAt", "ownerId"):
+                 "tasks-filter-level-all", "YYYY-MM-DD", "DD/MM/YYYY", "1.250.000", "từ 1 đến 200 ký tự", "5000 ký tự", "Đã xong", "createdAt", "ownerId"):
         assert part in text, part
 
 
@@ -201,3 +201,31 @@ def test_hai_bo_loc_phai_thu_cung_luc(data):
 
 def test_luu_loi_giu_moi_o(data):
     assert any("mọi ô, kể cả lựa chọn và nút bật tắt" in c["text"] for c in spec.criteria(data["features"][0]))
+
+
+@pytest.mark.parametrize("value,expected", [("an_uong", "an-uong"), ("Ăn uống", "an-uong"), ("Đi lại", "di-lai"), ("an-uong", "an-uong")])
+def test_ma_lua_chon_duoc_dua_ve_dung_dang(data, value, expected):
+    data["features"][0]["fields"].append(field(name="group", type="choice", choices=[
+        {"value": value, "label": "Ăn uống"}, {"value": "khac", "label": "Khác"}]))
+    result = parse(data)
+    assert result.data, result.messages
+    assert result.data["features"][0]["fields"][-1]["choices"][0] == {"value": expected, "label": "Ăn uống"}
+
+
+@pytest.mark.parametrize("values", [("an_uong", "an uong"), ("Tất cả", "all"), ("!!!", "khac"), (5, "khac")])
+def test_ma_lua_chon_khong_sua_duoc_thi_van_loi(data, values):
+    data["features"][0]["fields"].append(field(name="group", type="choice", choices=[{"value": v, "label": "x"} for v in values]))
+    assert parse(data).data is None
+
+
+def test_gioi_han_nho_nhat_cua_so(data):
+    data["features"][0]["fields"].append(field(name="amount", label="Số tiền", type="integer", choices=None, min=0))
+    result = parse(data)
+    assert result.data, result.messages
+    assert "Từ 0 trở lên" in spec.contract(result.data["features"][0]) and "từ 0 trở lên" in spec.describe(result.data)
+
+
+@pytest.mark.parametrize("change", [{"type": "date", "min": 0}, {"type": "integer", "min": "0"}, {"type": "integer", "min": 0.5}, {"type": "integer", "min": 2 ** 60}])
+def test_gioi_han_so_sai(data, change):
+    data["features"][0]["fields"].append(field(name="amount", choices=None) | change)
+    assert parse(data).data is None

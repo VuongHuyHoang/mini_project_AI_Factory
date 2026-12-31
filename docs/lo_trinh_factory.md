@@ -16,7 +16,7 @@ File này cho biết **đang ở đâu, việc tiếp theo là gì**. Đọc fil
 | 4. Mạng xã hội | App mạng xã hội doanh nghiệp | Chưa làm, quyết định sau phase 3 |
 | 5. Vận hành | Người khác cài và dùng được theo tài liệu | Chưa làm |
 
-**Việc tiếp theo:** việc 5 của [kế hoạch phase 3](ke_hoach_giai_doan_3.md), chấm agent review, tối đa 24 lần gọi Gemini/Groq. Cần người dùng cho phép.
+**Việc tiếp theo:** phase 3A đã xong. Viết kế hoạch chi tiết cho phase 3B, trình người dùng duyệt.
 
 **Đang hoãn:** việc 5, chạy trên Android. **Không mở máy ảo Android trên máy này:** ngày 30/12/2026 máy tính tự khởi động lại 2 lần khi mở máy ảo lần thứ hai trong cùng phiên Windows, cả khi Riot Vanguard đã tắt. Chưa rõ nguyên nhân, nghi driver ảo hóa AEHD. Muốn làm tiếp thì dùng điện thoại Android thật.
 
@@ -130,9 +130,10 @@ Chưa có AI factory ở phase này. Mục tiêu là có một nền tốt để
 
 **3A, chạy thật, hỏi phép riêng từng việc:**
 
-- [ ] Chấm agent review
-- [ ] Chạy 3 yêu cầu CRUD khác nhau
-- [ ] Cải thiện prompt theo log lỗi, ghi lại trước và sau
+- [x] Chấm agent review: bộ chính thức tìm thấy 4/5 lỗi, tính chặt là 3/5
+- [x] Chạy yêu cầu CRUD khác nhau: app 1 (chi tiêu) đạt ngay. **Bỏ app 2 và 3** theo quyết định của người dùng
+- [x] Cải thiện prompt theo log lỗi, ghi trong [nhật ký prompt](nhat_ky_prompt.md)
+- [x] Chấm lại agent review với `reviewer_v3`: Gemini 4/5, bỏ Groq khỏi phần review
 
 **3B, có kế hoạch riêng sau khi xem kết quả 3A:**
 
@@ -141,7 +142,7 @@ Chưa có AI factory ở phase này. Mục tiêu là có một nền tốt để
 
 **3A xong khi:**
 
-- Ít nhất 2 trên 3 yêu cầu ra app đạt toàn bộ test trong lượt gọi đầu.
+- ~~Ít nhất 2 trên 3 yêu cầu ra app đạt toàn bộ test trong lượt gọi đầu.~~ Không đo, vì chỉ chạy 1 yêu cầu. Chưa thử với model thật: dữ liệu dùng chung, quyền admin, app nhiều chức năng. Ba phần này phải được thử ở app thí điểm của 3B.
 - Agent review tìm được ít nhất 3 trên 5 lỗi của bộ chấm.
 - Có số lần sửa, thời gian và hạn mức cho mỗi chức năng.
 
@@ -205,6 +206,7 @@ Phase này chưa có trong bản thiết kế đã duyệt, được thêm vì n
 | 31/12/2026 | Cho phép chạy thật tối đa 4 lần Gemini/Groq và 6 lần Antigravity (đã dùng 3 và 2), duyệt đặc tả sau một lần sửa | Người dùng |
 | 31/12/2026 | Duyệt app quản lý công việc | Người dùng |
 | 31/12/2026 | Duyệt kế hoạch phase 3: tách agent kiến trúc sang 3B, agent review dùng Gemini và chỉ góp ý, thêm lệnh `fix` | Người dùng |
+| 31/12/2026 | Bỏ app 2 và 3 của phase 3, vì đã có 2 app thật đạt ngay (công việc, chi tiêu) | Người dùng |
 
 ## Câu hỏi còn mở
 

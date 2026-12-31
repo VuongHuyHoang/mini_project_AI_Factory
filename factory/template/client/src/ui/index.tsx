@@ -6,6 +6,8 @@ import {
 } from "react-native";
 import { color, maxWidth, radius, space } from "./theme";
 
+export { readDate, readInteger, readOptional, showDate, showInteger } from "./format";
+
 /** Khung của một màn hình. back là nơi nút quay lại dẫn tới. */
 export function Screen({ title, back, children }: {
   title: string;
@@ -152,16 +154,6 @@ export function ChoiceField({ label, testID, value, choices, onChange, clearable
   );
 }
 
-/** Chữ trong ô nhập thành giá trị gửi lên API: ô trống là null. */
-export function readOptional(text: string): string | null {
-  return text.trim() || null;
-}
-
-/** Như trên cho ô số nguyên. Không phải số thì gửi nguyên chữ để API báo lỗi, không tự bỏ đi. */
-export function readInteger(text: string): number | string | null {
-  return /^\s*-?\d+\s*$/.test(text) ? Number(text) : readOptional(text);
-}
-
 export function List({ children }: { children: ReactNode }) {
   return <View style={styles.list}>{children}</View>;
 }
@@ -187,11 +179,13 @@ export function ListItem({ title, detail, testID, href }: {
   );
 }
 
+/** Thông báo lỗi có testID "error". Không có lỗi thì không hiện gì. */
 export function ErrorText({ message }: { message: string | null }) {
   if (!message) return null;
   return <Text testID="error" accessibilityRole="alert" style={styles.error}>{message}</Text>;
 }
 
+/** Dòng chữ khi danh sách trống hoặc lọc không ra kết quả. */
 export function EmptyText({ message, testID }: { message: string; testID: string }) {
   return <Text testID={testID} style={styles.empty}>{message}</Text>;
 }

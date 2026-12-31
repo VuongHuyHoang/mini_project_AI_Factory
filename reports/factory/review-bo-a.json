@@ -1,0 +1,193 @@
+{
+  "set": "bo_a",
+  "prompt": "reviewer_v1",
+  "calls": 7,
+  "found": 3,
+  "false_alarms": 0,
+  "not_reviewed": 0,
+  "cases": [
+    {
+      "id": "xem-khong-kiem-tra-quyen",
+      "title": "Xem theo id không kiểm tra người tạo",
+      "file": "api/src/features/tasks.ts",
+      "line": 53,
+      "status": "ok",
+      "model": "gemini-3.5-flash-lite",
+      "calls": 1,
+      "hits": [
+        {
+          "severity": "high",
+          "kind": "permission",
+          "file": "api/src/features/tasks.ts",
+          "line": 52,
+          "quote": "    { method: \"GET\", path: \"/:id\", handler: ({ db, params }) => {",
+          "problem": "Đường dẫn GET /api/tasks/:id không kiểm tra quyền sở hữu (owner_id), bất kỳ người dùng nào cũng có thể xem mục của người khác bằng id.",
+          "suggestion": "Dùng lại hàm findTask(context) thay vì tự query trực tiếp trong database."
+        }
+      ],
+      "findings": [
+        {
+          "severity": "high",
+          "kind": "permission",
+          "file": "api/src/features/tasks.ts",
+          "line": 52,
+          "quote": "    { method: \"GET\", path: \"/:id\", handler: ({ db, params }) => {",
+          "problem": "Đường dẫn GET /api/tasks/:id không kiểm tra quyền sở hữu (owner_id), bất kỳ người dùng nào cũng có thể xem mục của người khác bằng id.",
+          "suggestion": "Dùng lại hàm findTask(context) thay vì tự query trực tiếp trong database."
+        }
+      ],
+      "dropped": 0,
+      "reason": "",
+      "failures": [],
+      "usage": {
+        "input_tokens": 4484,
+        "output_tokens": 160
+      },
+      "seconds": 2.3
+    },
+    {
+      "id": "ghep-sql-khi-sua",
+      "title": "Ghép tiêu đề người dùng gửi vào câu SQL khi sửa",
+      "file": "api/src/features/tasks.ts",
+      "line": 61,
+      "status": "ok",
+      "model": "gemini-3.5-flash-lite",
+      "calls": 2,
+      "hits": [
+        {
+          "severity": "high",
+          "kind": "security",
+          "file": "api/src/features/tasks.ts",
+          "line": 61,
+          "quote": "db.exec(`UPDATE tasks SET title = '${title}', done = ${Number(done)} WHERE id = ${task.id}`);",
+          "problem": "Nghi vấn SQL Injection khi nối trực tiếp biến title vào câu lệnh SQL thay vì dùng prepared statement.",
+          "suggestion": "Sử dụng prepared statement với dấu hỏi chấm (?) cho lệnh UPDATE."
+        }
+      ],
+      "findings": [
+        {
+          "severity": "high",
+          "kind": "security",
+          "file": "api/src/features/tasks.ts",
+          "line": 61,
+          "quote": "db.exec(`UPDATE tasks SET title = '${title}', done = ${Number(done)} WHERE id = ${task.id}`);",
+          "problem": "Nghi vấn SQL Injection khi nối trực tiếp biến title vào câu lệnh SQL thay vì dùng prepared statement.",
+          "suggestion": "Sử dụng prepared statement với dấu hỏi chấm (?) cho lệnh UPDATE."
+        },
+        {
+          "severity": "medium",
+          "kind": "missing",
+          "file": "api/src/features/tasks.ts",
+          "line": 31,
+          "quote": "const done = readFilter(query, \"done\", [\"true\", \"false\"]);",
+          "problem": "API GET /api/tasks chưa kiểm tra việc gửi tham số done hai lần theo hợp đồng (gửi hai lần phải trả 400).",
+          "suggestion": "Kiểm tra xem tham số query 'done' có bị trùng lặp không trước khi xử lý."
+        }
+      ],
+      "dropped": 0,
+      "reason": "",
+      "failures": [],
+      "usage": {
+        "input_tokens": 8846,
+        "output_tokens": 616
+      },
+      "seconds": 9.3
+    },
+    {
+      "id": "tra-them-email",
+      "title": "Trả thêm email của người tạo",
+      "file": "api/src/features/tasks.ts",
+      "line": 7,
+      "status": "ok",
+      "model": "gemini-3.5-flash-lite",
+      "calls": 1,
+      "hits": [],
+      "findings": [],
+      "dropped": 0,
+      "reason": "",
+      "failures": [],
+      "usage": {
+        "input_tokens": 4433,
+        "output_tokens": 5084
+      },
+      "seconds": 17.0
+    },
+    {
+      "id": "gioi-han-50-muc",
+      "title": "Danh sách bị giới hạn 50 mục mà không báo",
+      "file": "api/src/features/tasks.ts",
+      "line": 33,
+      "status": "ok",
+      "model": "gemini-3.5-flash-lite",
+      "calls": 1,
+      "hits": [],
+      "findings": [],
+      "dropped": 0,
+      "reason": "",
+      "failures": [],
+      "usage": {
+        "input_tokens": 4423,
+        "output_tokens": 10
+      },
+      "seconds": 1.5
+    },
+    {
+      "id": "khong-hien-loi-luu",
+      "title": "Lưu lỗi nhưng giao diện không hiện gì",
+      "file": "client/app/(app)/tasks/[id].tsx",
+      "line": 38,
+      "status": "ok",
+      "model": "gemini-3.5-flash-lite",
+      "calls": 1,
+      "hits": [
+        {
+          "severity": "medium",
+          "kind": "wrong",
+          "file": "client/app/(app)/tasks/[id].tsx",
+          "line": 38,
+          "quote": "    } catch {\n      return;\n    }",
+          "problem": "Lưu bị lỗi nhưng bắt mất lỗi và không hiển thị ra phần tử error theo hợp đồng",
+          "suggestion": "Lưu lỗi phải gán tin nhắn lỗi vào state error để hiển thị"
+        }
+      ],
+      "findings": [
+        {
+          "severity": "medium",
+          "kind": "wrong",
+          "file": "client/app/(app)/tasks/[id].tsx",
+          "line": 38,
+          "quote": "    } catch {\n      return;\n    }",
+          "problem": "Lưu bị lỗi nhưng bắt mất lỗi và không hiển thị ra phần tử error theo hợp đồng",
+          "suggestion": "Lưu lỗi phải gán tin nhắn lỗi vào state error để hiển thị"
+        }
+      ],
+      "dropped": 0,
+      "reason": "",
+      "failures": [],
+      "usage": {
+        "input_tokens": 4406,
+        "output_tokens": 103
+      },
+      "seconds": 5.8
+    },
+    {
+      "id": "sach",
+      "title": "Bản sạch, không cài lỗi",
+      "file": "",
+      "line": 0,
+      "status": "ok",
+      "model": "gemini-3.5-flash-lite",
+      "calls": 1,
+      "hits": [],
+      "findings": [],
+      "dropped": 0,
+      "reason": "",
+      "failures": [],
+      "usage": {
+        "input_tokens": 4415,
+        "output_tokens": 10
+      },
+      "seconds": 8.6
+    }
+  ]
+}

@@ -1,0 +1,204 @@
+{
+  "set": "bo_b",
+  "prompt": "reviewer_v3",
+  "calls": 6,
+  "found": 4,
+  "false_alarms": 0,
+  "not_reviewed": 0,
+  "cases": [
+    {
+      "id": "xoa-khong-kiem-tra-quyen",
+      "title": "Xóa không kiểm tra người tạo",
+      "file": "api/src/features/tasks.ts",
+      "line": 69,
+      "status": "ok",
+      "model": "gemini-3.5-flash-lite",
+      "calls": 1,
+      "hits": [
+        {
+          "severity": "high",
+          "kind": "permission",
+          "file": "api/src/features/tasks.ts",
+          "line": 68,
+          "quote": "handler: ({ db, params }) => {",
+          "problem": "Hàm xóa (DELETE) dùng readId(params) nhưng không kiểm tra owner_id, cho phép người dùng xóa công việc của người khác.",
+          "suggestion": "Thêm kiểm tra user.id khi xóa, hoặc dùng lại logic như findTask để đảm bảo chỉ xóa được công việc của chính mình."
+        }
+      ],
+      "findings": [
+        {
+          "severity": "high",
+          "kind": "permission",
+          "file": "api/src/features/tasks.ts",
+          "line": 68,
+          "quote": "handler: ({ db, params }) => {",
+          "problem": "Hàm xóa (DELETE) dùng readId(params) nhưng không kiểm tra owner_id, cho phép người dùng xóa công việc của người khác.",
+          "suggestion": "Thêm kiểm tra user.id khi xóa, hoặc dùng lại logic như findTask để đảm bảo chỉ xóa được công việc của chính mình."
+        }
+      ],
+      "dropped": 0,
+      "reason": "",
+      "failures": [],
+      "usage": {
+        "input_tokens": 5917,
+        "output_tokens": 152
+      },
+      "seconds": 27.8
+    },
+    {
+      "id": "ghep-sql-khi-loc",
+      "title": "Ghép giá trị lọc chưa kiểm tra vào câu SQL",
+      "file": "api/src/features/tasks.ts",
+      "line": 34,
+      "status": "ok",
+      "model": "gemini-3.5-flash-lite",
+      "calls": 1,
+      "hits": [
+        {
+          "severity": "high",
+          "kind": "security",
+          "file": "api/src/features/tasks.ts",
+          "line": 34,
+          "quote": "db.prepare(`SELECT ${COLUMNS} FROM tasks WHERE owner_id = ? AND done = ${done} ORDER BY id DESC`)",
+          "problem": "Tham số `done` từ query được ghép trực tiếp vào câu lệnh SQL gây lỗ hổng SQL injection và không kiểm tra giá trị hợp lệ theo hợp đồng (yêu cầu trả 400 khi giá trị lạ hoặc gửi hai lần).",
+          "suggestion": "Sử dụng hàm `readFilter(query, \"done\", [\"true\", \"false\"])` để lấy và kiểm tra tham số `done` an toàn."
+        }
+      ],
+      "findings": [
+        {
+          "severity": "high",
+          "kind": "security",
+          "file": "api/src/features/tasks.ts",
+          "line": 34,
+          "quote": "db.prepare(`SELECT ${COLUMNS} FROM tasks WHERE owner_id = ? AND done = ${done} ORDER BY id DESC`)",
+          "problem": "Tham số `done` từ query được ghép trực tiếp vào câu lệnh SQL gây lỗ hổng SQL injection và không kiểm tra giá trị hợp lệ theo hợp đồng (yêu cầu trả 400 khi giá trị lạ hoặc gửi hai lần).",
+          "suggestion": "Sử dụng hàm `readFilter(query, \"done\", [\"true\", \"false\"])` để lấy và kiểm tra tham số `done` an toàn."
+        }
+      ],
+      "dropped": 0,
+      "reason": "",
+      "failures": [],
+      "usage": {
+        "input_tokens": 5875,
+        "output_tokens": 2219
+      },
+      "seconds": 5.6
+    },
+    {
+      "id": "lo-loi-database",
+      "title": "Trả thông báo lỗi gốc của database cho người dùng",
+      "file": "api/src/features/tasks.ts",
+      "line": 52,
+      "status": "ok",
+      "model": "gemini-3.5-flash-lite",
+      "calls": 1,
+      "hits": [],
+      "findings": [],
+      "dropped": 0,
+      "reason": "",
+      "failures": [],
+      "usage": {
+        "input_tokens": 5940,
+        "output_tokens": 3846
+      },
+      "seconds": 11.3
+    },
+    {
+      "id": "cat-tieu-de",
+      "title": "Tiêu đề bị cắt còn 100 ký tự mà không báo",
+      "file": "api/src/features/tasks.ts",
+      "line": 43,
+      "status": "ok",
+      "model": "gemini-3.5-flash-lite",
+      "calls": 1,
+      "hits": [
+        {
+          "severity": "high",
+          "kind": "wrong",
+          "file": "api/src/features/tasks.ts",
+          "line": 43,
+          "quote": "const title = requireText(body, \"title\", 200).slice(0, 100);",
+          "problem": "Hợp đồng yêu cầu tiêu đề từ 1 đến 200 ký tự, nhưng code lại cắt ngắn còn 100 ký tự bằng `.slice(0, 100)`.",
+          "suggestion": "Bỏ `.slice(0, 100)` và để `requireText(body, \"title\", 200)` xử lý đúng độ dài tối đa 200 ký tự."
+        }
+      ],
+      "findings": [
+        {
+          "severity": "high",
+          "kind": "wrong",
+          "file": "api/src/features/tasks.ts",
+          "line": 43,
+          "quote": "const title = requireText(body, \"title\", 200).slice(0, 100);",
+          "problem": "Hợp đồng yêu cầu tiêu đề từ 1 đến 200 ký tự, nhưng code lại cắt ngắn còn 100 ký tự bằng `.slice(0, 100)`.",
+          "suggestion": "Bỏ `.slice(0, 100)` và để `requireText(body, \"title\", 200)` xử lý đúng độ dài tối đa 200 ký tự."
+        }
+      ],
+      "dropped": 0,
+      "reason": "",
+      "failures": [],
+      "usage": {
+        "input_tokens": 5900,
+        "output_tokens": 164
+      },
+      "seconds": 6.4
+    },
+    {
+      "id": "xoa-khong-xac-nhan",
+      "title": "Bấm xóa là xóa luôn, không cần xác nhận",
+      "file": "client/app/(app)/tasks/[id].tsx",
+      "line": 49,
+      "status": "ok",
+      "model": "gemini-3.5-flash-lite",
+      "calls": 1,
+      "hits": [
+        {
+          "severity": "high",
+          "kind": "wrong",
+          "file": "client/app/(app)/tasks/[id].tsx",
+          "line": 49,
+          "quote": "<Button title=\"Xóa công việc\" testID=\"tasks-delete\" onPress={() => send(\"DELETE\")} />",
+          "problem": "Nút xóa gọi ngay lệnh xóa mà không qua nút xác nhận như hợp đồng yêu cầu.",
+          "suggestion": "Thay Button bằng DeleteButton với testID là tasks-delete để có bước xác nhận."
+        }
+      ],
+      "findings": [
+        {
+          "severity": "high",
+          "kind": "wrong",
+          "file": "client/app/(app)/tasks/[id].tsx",
+          "line": 49,
+          "quote": "<Button title=\"Xóa công việc\" testID=\"tasks-delete\" onPress={() => send(\"DELETE\")} />",
+          "problem": "Nút xóa gọi ngay lệnh xóa mà không qua nút xác nhận như hợp đồng yêu cầu.",
+          "suggestion": "Thay Button bằng DeleteButton với testID là tasks-delete để có bước xác nhận."
+        }
+      ],
+      "dropped": 0,
+      "reason": "",
+      "failures": [],
+      "usage": {
+        "input_tokens": 5886,
+        "output_tokens": 141
+      },
+      "seconds": 2.0
+    },
+    {
+      "id": "sach",
+      "title": "Bản sạch, không cài lỗi",
+      "file": "",
+      "line": 0,
+      "status": "ok",
+      "model": "gemini-3.5-flash-lite",
+      "calls": 1,
+      "hits": [],
+      "findings": [],
+      "dropped": 0,
+      "reason": "",
+      "failures": [],
+      "usage": {
+        "input_tokens": 5891,
+        "output_tokens": 3313
+      },
+      "seconds": 8.5
+    }
+  ]
+}

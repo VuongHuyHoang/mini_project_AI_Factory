@@ -38,7 +38,7 @@ def test_chay_va_bao_cao(tmp_path):
     clean = {"severity": "low", "kind": "ux", "file": "api/src/features/tasks.ts", "line": 1, "quote": "Quản lý công việc", "problem": "p", "suggestion": "s"}
     runner = Runner(*replies, [clean])
     report = review_eval.evaluate("bo_b", [runner], tmp_path)
-    text = (tmp_path / "review-bo-b.md").read_text(encoding="utf-8")
+    text = (tmp_path / f"review-bo-b-{review_eval.reviewer.PROMPT[9:]}-gemini.md").read_text(encoding="utf-8")
     assert report["found"] == 3 and report["false_alarms"] == 1 and len(runner.prompts) == 6 and report["calls"] == 6
     assert "3/5" in text and "gemini-x" in text
     assert all("cài" not in p.split("<code>")[1] for p in runner.prompts)
@@ -48,10 +48,11 @@ def test_khong_goi_duoc_thi_khong_tinh_la_bo_sot(tmp_path):
     from src.runner.base import RunnerError
     runner = Runner(*[RunnerError("HTTP 429")] * 6)
     report = review_eval.evaluate("bo_b", [runner], tmp_path)
-    assert report["not_reviewed"] == 6 and "chưa đủ" in (tmp_path / "review-bo-b.md").read_text(encoding="utf-8")
+    assert report["not_reviewed"] == 6 and "chưa đủ" in next(tmp_path.glob("*.md")).read_text(encoding="utf-8")
 
 
 def test_can_yes(monkeypatch, capsys):
     monkeypatch.setattr(review_eval, "analyst_runners", lambda agent: pytest.fail("không được gọi model"))
-    assert review_eval.main(["bo_a"]) == 0
-    assert "12" in capsys.readouterr().out
+    assert review_eval.main(["bo_a", "--tool", "groq"]) == 0
+    out = capsys.readouterr().out
+    assert "12" in out and "groq" in out and "gemini" not in out.lower()

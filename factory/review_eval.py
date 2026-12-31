@@ -1,6 +1,6 @@
 """Chấm agent review trên code có lỗi cài sẵn. Bộ bo_a dùng để chỉnh prompt, bo_b chỉ dùng để chấm.
 
-Chạy: python -m factory.review_eval bo_a [--yes]
+Chạy: python -m factory.review_eval bo_a [--tool groq] [--yes]
 """
 import argparse
 import json
@@ -55,6 +55,11 @@ def hits(case, findings):
     return [f for f in findings if f["file"] == case.file and abs(f["line"] - case.line) <= reviewer.NEAR and f["kind"] in case.kinds]
 
 
+def report_name(name, tool):
+    """Mỗi prompt và model một file, để không ghi đè kết quả trước."""
+    return f"review-{name}-{reviewer.PROMPT.removeprefix('reviewer_')}-{tool}".replace("_", "-")
+
+
 def evaluate(name, runners, folder=REPORTS):
     [feature] = json.loads((FOLDER / "spec.json").read_text(encoding="utf-8"))["features"]
     report = {"set": name, "prompt": reviewer.PROMPT, "calls": 0, "found": 0, "false_alarms": 0, "not_reviewed": 0, "cases": []}
@@ -69,7 +74,7 @@ def evaluate(name, runners, folder=REPORTS):
         report["found"] = sum(bool(c["hits"]) for c in report["cases"])
         report["not_reviewed"] = sum(c["status"] != "ok" for c in report["cases"])
         report["false_alarms"] = len(report["cases"][-1]["findings"]) if case.id == "sach" else 0
-        write_report(report, folder, f"review-{name.replace('_', '-')}", render)  # ghi sau mỗi bản, bị ngắt vẫn còn số lần gọi
+        write_report(report, folder, report_name(name, runners[0].tool), render)  # ghi sau mỗi bản, bị ngắt vẫn còn số lần gọi
     return report
 
 
@@ -103,14 +108,15 @@ def render(report):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m factory.review_eval", description="Chấm agent review")
     parser.add_argument("set", choices=SETS)
+    parser.add_argument("--tool", choices=("gemini", "groq"), default="gemini", help="agent review thật chỉ dùng gemini")
     parser.add_argument("--yes", action="store_true", help="đồng ý gọi model thật")
     args = parser.parse_args(argv)
     if not args.yes:
-        print(f"Sẽ gọi Gemini, dự phòng Groq, tối đa {len(load(args.set)) * reviewer.MAX_CALLS} lần. Đây là bản xem trước, thêm --yes để chạy thật.")
+        print(f"Sẽ gọi {args.tool}, tối đa {len(load(args.set)) * reviewer.MAX_CALLS} lần. Đây là bản xem trước, thêm --yes để chạy thật.")
         return 0
     try:
         with only_one(RUNS):
-            report = evaluate(args.set, analyst_runners("real"))
+            report = evaluate(args.set, analyst_runners("real", args.tool))
     except RunError as error:
         print(error)
         return 2

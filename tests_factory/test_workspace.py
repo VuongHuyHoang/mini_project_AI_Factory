@@ -185,3 +185,22 @@ def test_bo_chuc_nang_mau(tmp_path):
     files = tree(app)
     assert "api/test/auth.test.ts" in files and "HUONG_DAN_AGENT.md" not in files
     assert [name for name, text in files.items() if "notes" in name or "notes" in text] == []
+
+
+FORMAT = (workspace.TEMPLATE / "client/src/ui/format.ts").as_uri()
+
+
+@pytest.mark.parametrize("call,expected", [
+    ('readInteger("1250000")', 1250000), ('readInteger(" 1.250.000 ")', 1250000), ('readInteger("1 250 000")', 1250000),
+    ('readInteger("1,250,000")', 1250000), ('readInteger("-5.000")', -5000), ('readInteger("0")', 0), ('readInteger("")', None),
+    # Không chắc người dùng muốn gì thì gửi nguyên chữ, để API báo lỗi.
+    ('readInteger("1.5")', "1.5"), ('readInteger("1.25")', "1.25"), ('readInteger("1.250,000")', "1.250,000"), ('readInteger("0.500")', "0.500"), ('readInteger("abc")', "abc"),
+    ('readDate("31/12/2026")', "2026-12-31"), ('readDate(" 1/2/2026 ")', "2026-02-01"), ('readDate("31-12-2026")', "2026-12-31"),
+    ('readDate("2026-12-31")', "2026-12-31"), ('readDate("")', None), ('readDate("31/02/2026")', "2026-02-31"), ('readDate("mai")', "mai"),
+    ('showDate("2026-12-31")', "31/12/2026"), ('showDate(null)', ""), ('showInteger(1250000)', "1.250.000"), ('showInteger(-5000)', "-5.000"),
+    ('showInteger(999)', "999"), ('showInteger(null)', ""),
+])
+def test_doc_va_hien_so_ngay(call, expected):
+    code = f"import(process.argv[1]).then((m) => console.log(JSON.stringify(m.{call})))"
+    done = subprocess.run(["node", "--input-type=module", "-e", code, FORMAT], capture_output=True, encoding="utf-8")
+    assert json.loads(done.stdout) == expected, done.stderr

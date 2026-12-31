@@ -1,0 +1,40 @@
+{
+  "agent": "real",
+  "runs": [
+    {
+      "run_id": "20261231-095536",
+      "request": "Làm app ghi chép chi tiêu cá nhân. Mỗi khoản có nội dung, số tiền, ngày chi, nhóm chi tiêu và ghi chú. Lọc được theo nhóm chi tiêu.",
+      "status": "needs_review",
+      "calls": {
+        "analyst": 1,
+        "antigravity": 2,
+        "review": 2
+      }
+    }
+  ],
+  "rows": [
+    {
+      "run_id": "20261231-095536",
+      "spec_version": 1,
+      "feature": "expenses",
+      "kind": "tạo mới",
+      "tester_calls": 1,
+      "coder_calls": 1,
+      "result": "đạt ngay",
+      "failed_steps": [],
+      "agent_seconds": 268.3,
+      "check_seconds": 137.1,
+      "tokens": 136166,
+      "quota": {
+        "gemini-weekly": {
+          "used": 0.009721,
+          "unknown": 0
+        },
+        "gemini-5h": {
+          "used": 0.02941,
+          "unknown": 0
+        }
+      }
+    }
+  ]
+}

@@ -33,12 +33,13 @@ export function readId(params: Record<string, string>): number {
   return id;
 }
 
-/** Số nguyên. Không gửi thì trả fallback, gửi null thì là để trống. */
-export function optionalInteger(body: Record<string, unknown>, field: string, fallback: number | null): number | null {
+/** Số nguyên, không nhỏ hơn min nếu có. Không gửi thì trả fallback, gửi null thì là để trống. */
+export function optionalInteger(body: Record<string, unknown>, field: string, fallback: number | null, min?: number): number | null {
   const value = body[field];
   if (value === undefined) return fallback;
   if (value === null) return null;
   if (!Number.isSafeInteger(value)) throw new FieldError(field, "{field} phải là số nguyên");
+  if (min !== undefined && (value as number) < min) throw new FieldError(field, `{field} phải từ ${min} trở lên`);
   return value as number;
 }
 
@@ -49,7 +50,7 @@ export function optionalDate(body: Record<string, unknown>, field: string, fallb
   if (value === null) return null;
   const date = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00Z`) : null;
   if (!date || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
-    throw new FieldError(field, "{field} phải là ngày có thật, dạng năm-tháng-ngày, ví dụ 2026-12-30");
+    throw new FieldError(field, "{field} phải là ngày có thật, ví dụ 30/12/2026");
   }
   return value as string;
 }

@@ -9,6 +9,9 @@ test("số nguyên", () => {
   assert.equal(optionalInteger({ a: -5 }, "a", null), -5);
   assert.equal(optionalInteger({ a: null }, "a", 3), null);
   assert.equal(optionalInteger({}, "a", 3), 3);
+  assert.equal(optionalInteger({ a: 0 }, "a", null, 0), 0);
+  assert.equal(optionalInteger({ a: null }, "a", 1, 0), null);
+  bad(() => optionalInteger({ a: -1 }, "a", null, 0));
   for (const a of ["5", 1.5, true, 2 ** 53, []]) bad(() => optionalInteger({ a }, "a", null));
 });
 

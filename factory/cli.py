@@ -11,18 +11,18 @@ from factory.agents.antigravity import AntigravityAgent
 from factory.agents.mock import MockAgent, MockAnalyst, MockReviewer
 from factory.orchestrator import CALLS_PER_FEATURE, MAX_CODER, MAX_TESTER, build, cancel_fix, start_fix
 from factory.probe.run import REPORTS, ready
-from factory.report import write_report
+from factory.report import scrub, write_report
 from factory.spec import describe
 from factory.state import RUNS, STATUS, Run, RunError, only_one
 from src.runner.base import RunnerError
 from src.runner.model_runner import get_runner
 
 
-def analyst_runners(agent):
+def analyst_runners(agent, only=None):
     if agent == "mock":
         return [MockAnalyst()]
     runners = []
-    for tool in ("gemini", "groq"):
+    for tool in ([only] if only else ("gemini", "groq")):
         try:
             runners.append(get_runner(tool))
         except RunnerError as error:
@@ -33,7 +33,8 @@ def analyst_runners(agent):
 
 
 def review_runners(agent):
-    return [MockReviewer()] if agent == "mock" else analyst_runners(agent)
+    """Chỉ dùng Gemini, lỗi thì thử lại một lần. Prompt review vượt giới hạn gói miễn phí của Groq, và Groq báo sai nhiều."""
+    return [MockReviewer()] if agent == "mock" else analyst_runners(agent, "gemini") * 2
 
 
 def coding_agent(run):
@@ -70,6 +71,11 @@ def _analyse(run, request, runners, step, **more):
     audit.write(run, step, tool=result.tool, model=result.model, prompt_version=analyst.PROMPT, attempt=result.retries + 1,
                 status="ok" if result.spec else "error", seconds=result.seconds, usage=result.usage,
                 reason="; ".join(result.failures + [result.reason] * (result.reason not in result.failures)).strip("; ") or None)
+    for text, problems in result.rejected:  # giữ lại để tìm nguyên nhân, chỉ nằm trong thư mục của lần chạy
+        folder = run.folder / "dac-ta-loi"
+        folder.mkdir(exist_ok=True)
+        (folder / f"{len(list(folder.iterdir())) + 1:02}.txt").write_text(
+            scrub("\n".join([*problems, "", text])), encoding="utf-8", newline="\n")
     if result.spec is None:
         print(f"Không tạo được đặc tả. {result.reason}")
         return False
@@ -156,7 +162,7 @@ def cmd_approve(args):
         print(describe(run.spec()))
         todo = run.todo()
         return preview(f"Phải làm {len(todo)} chức năng: {', '.join(todo) or 'không có'}. "
-                       f"Sẽ gọi Antigravity tối đa {len(todo) * CALLS_PER_FEATURE} lần, sau đó gọi Gemini/Groq tối đa {len(run.spec()['features']) * reviewer.MAX_CALLS} lần để review.", run.data["agent"])
+                       f"Sẽ gọi Antigravity tối đa {len(todo) * CALLS_PER_FEATURE} lần, sau đó gọi Gemini tối đa {len(run.spec()['features']) * reviewer.MAX_CALLS} lần để review.", run.data["agent"])
     with only_one(RUNS):
         run = Run.load(RUNS, args.run_id)
         need(run, "approve", "needs_approval")
@@ -192,7 +198,7 @@ def cmd_resume(args):
         _no_fix(run)
     if not args.yes:
         return preview(f"{run.data['reason']}\nSẽ gọi Antigravity thêm tối đa {_calls_left(run, args.redo_tests)} lần, "
-                       f"sau đó gọi Gemini/Groq tối đa {len(run.data['features']) * reviewer.MAX_CALLS} lần để review.", run.data["agent"])
+                       f"sau đó gọi Gemini tối đa {len(run.data['features']) * reviewer.MAX_CALLS} lần để review.", run.data["agent"])
     with only_one(RUNS):
         run = Run.load(RUNS, args.run_id)
         need(run, "resume", "paused", "building", "failed")
@@ -218,7 +224,7 @@ def cmd_fix(args):
         return 1
     if not args.yes:
         return preview(f"Sửa chức năng {args.feature}. Sẽ gọi Antigravity tối đa {MAX_CODER} lần. Nếu không đạt thì giữ bản cũ. "
-                       f"Xong thì gọi Gemini/Groq tối đa {len(run.data['features']) * reviewer.MAX_CALLS} lần để review phần chưa review.", run.data["agent"])
+                       f"Xong thì gọi Gemini tối đa {len(run.data['features']) * reviewer.MAX_CALLS} lần để review phần chưa review.", run.data["agent"])
     with only_one(RUNS):
         run = Run.load(RUNS, args.run_id)
         need(run, "fix", "needs_review", "accepted")
@@ -284,6 +290,22 @@ def cmd_status(args):
     return 0
 
 
+def cmd_review(args):
+    run = Run.load(RUNS, args.run_id)
+    need(run, "review", "needs_review", "accepted")
+    if not args.yes:
+        most = len(run.data["features"]) * reviewer.MAX_CALLS
+        return preview(f"Review các chức năng chưa có kết quả đúng với code và prompt hiện tại. "
+                       f"Sẽ gọi Gemini tối đa {most} lần.", run.data["agent"])
+    with only_one(RUNS):
+        run = Run.load(RUNS, args.run_id)
+        need(run, "review", "needs_review", "accepted")
+        note_mock(run.data["agent"])
+        reviewer.review_run(run, lambda: review_runners(run.data["agent"]))
+        print(reviewer.describe(run))
+    return 0
+
+
 def cmd_report(args):
     run = Run.load(RUNS, args.run_id)
     return _write_report(run_report.collect(run), args.name or f"run-{run.id}", run_report.render)
@@ -327,6 +349,7 @@ def main(argv=None):
     what = fix.add_mutually_exclusive_group(required=True)
     what.add_argument("--note", help="điều cần sửa")
     what.add_argument("--finding", help="số thứ tự phát hiện của agent review, ví dụ 1,3")
+    add("review", cmd_review, "cho agent review đọc lại app đã đạt", yes=True)
     add("status", cmd_status, "xem tiến độ")
     add("start", cmd_start, "mở app để dùng thử").add_argument("--port", type=int, default=3100)
     add("accept", cmd_accept, "duyệt app lần cuối")

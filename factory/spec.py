@@ -5,6 +5,7 @@ Hai agent không thấy bài của nhau. Chúng khớp nhau vì cùng nhận m�
 import hashlib
 import json
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -48,6 +49,21 @@ def _drop_nulls(data):
         pass  # sai dạng thì schema sẽ báo
 
 
+def _slug(value):
+    """Đưa mã lựa chọn về dạng an-uong. Model hay viết an_uong hoặc Ăn uống, ý nghĩa vẫn nằm ở label."""
+    plain = unicodedata.normalize("NFD", value.lower().replace("đ", "d"))
+    return re.sub(r"[^a-z0-9]+", "-", "".join(c for c in plain if not unicodedata.combining(c))).strip("-")
+
+
+def _fix_choices(data):
+    try:
+        for f in (f for feature in data["features"] for f in feature["fields"] if f["type"] == "choice"):
+            for choice in f["choices"]:
+                choice["value"] = _slug(choice["value"])
+    except (TypeError, KeyError, AttributeError):
+        pass  # sai dạng thì schema sẽ báo
+
+
 def _field_problems(f, first):
     kind, choices = f["type"], [c["value"] for c in f.get("choices", [])]
     if not re.fullmatch(r"[a-z][a-zA-Z0-9]{0,29}", f["name"]) or f["name"] in RESERVED_FIELDS:
@@ -58,11 +74,13 @@ def _field_problems(f, first):
         yield 'boolean phải có đúng 2 choices với value là "true" và "false"'
     if kind == "choice" and (len(choices) < 2 or len(set(choices)) < len(choices) or "all" in choices
                              or not all(re.fullmatch(r"[a-z0-9][a-z0-9-]{0,29}", c) for c in choices)):
-        yield 'choice phải có 2 đến 8 choices, value khác nhau, chữ thường không dấu, khác "all"'
+        yield 'choice phải có 2 đến 8 choices, value khác nhau, chỉ gồm chữ thường không dấu, số và dấu gạch nối, dài tối đa 30, khác "all"'
     if kind not in ("boolean", "choice") and (choices or f.get("filter")):
         yield "chỉ boolean và choice được có choices và filter"
     if kind != "text" and "max_length" in f:
         yield "chỉ text được có max_length"
+    if kind != "integer" and "min" in f:
+        yield "chỉ integer được có min"
 
 
 def _rule_problems(data):
@@ -95,6 +113,7 @@ def parse_spec(raw):
     except (ValueError, RecursionError):
         return SpecResult(None, ["syntax"], ["Không parse được JSON"])
     _drop_nulls(data)
+    _fix_choices(data)
     errors, messages = [], []
     for error in _VALIDATOR.iter_errors(data):
         kind = CATEGORIES.get(error.validator, "other")
@@ -177,7 +196,7 @@ def _data_rule(f, first):
         return f"Chữ, tối đa {limit} ký tự, lưu nguyên văn. Không gửi khi thêm thì là chuỗi rỗng. `null` là sai"
     if kind == "boolean":
         return "`true` hoặc `false` kiểu JSON. Không gửi khi thêm thì là `false`. `null` là sai"
-    text = {"integer": "Số nguyên kiểu JSON. Chuỗi như `\"5\"` hay số lẻ là sai",
+    text = {"integer": "Số nguyên kiểu JSON. Chuỗi như `\"5\"` hay số lẻ là sai" + (f". Từ {f['min']} trở lên" if "min" in f else ""),
             "date": "Ngày có thật, dạng `YYYY-MM-DD`",
             "choice": f"Một trong: {_choices(f) if kind == 'choice' else ''}"}[kind]
     return text + (". Bắt buộc, `null` là sai" if need else ". Không gửi khi thêm, hoặc gửi `null`, thì là `null`")
@@ -188,9 +207,9 @@ def _input_rule(name, f):
     if f["type"] == "text":
         return f"{test_id}: ô nhập chữ" + (", nhiều dòng" if f.get("max_length", DEFAULT_LENGTH) > 200 else "")
     if f["type"] == "integer":
-        return f"{test_id}: ô nhập số"
+        return f"{test_id}: ô nhập số, gõ `1250000` hay `1.250.000` đều được. Mở mục đã có thì hiện số không có dấu chấm"
     if f["type"] == "date":
-        return f"{test_id}: ô nhập ngày, gõ dạng `YYYY-MM-DD`"
+        return f"{test_id}: ô nhập ngày, gõ dạng `DD/MM/YYYY`. Mở mục đã có thì cũng hiện dạng này"
     if f["type"] == "boolean":
         on, off = _labels(f)
         return f"{test_id}: nút bật tắt, hiện chữ \"{on}\" hoặc \"{off}\", bấm một lần là đổi. Mặc định \"{off}\""
@@ -279,6 +298,8 @@ def describe(spec):
             detail = [KINDS[f["type"]]]
             if f.get("choices"):
                 detail.append(" / ".join(c["label"] for c in f["choices"]))
+            if "min" in f:
+                detail.append(f"từ {f['min']} trở lên")
             if f["required"] and f["type"] != "boolean":
                 detail.append("bắt buộc")
             if f.get("filter"):

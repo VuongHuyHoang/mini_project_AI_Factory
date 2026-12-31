@@ -10,7 +10,7 @@ from src.guard.input_guard import check_input
 from src.redact.redactor import redact
 from src.runner.base import RunnerError
 
-PROMPT = "analyst_v1"
+PROMPT = "analyst_v3"
 MAX_RETRIES = 2
 MAX_CALLS = MAX_RETRIES + 2  # thêm một lần khi đổi sang runner dự phòng
 
@@ -31,6 +31,7 @@ class Analysis:
     retries: int = 0
     errors: list = field(default_factory=list)
     failures: list = field(default_factory=list)  # runner không gọi được, kể cả khi runner sau thành công
+    rejected: list = field(default_factory=list)  # (câu trả lời sai, các lỗi của nó)
     usage: dict = field(default_factory=dict)
     seconds: float = 0.0
 
@@ -80,8 +81,9 @@ def analyse(request, runners, *, previous=None, note=None, on_call=lambda runner
         if checked.data is not None:
             result.spec, result.reason = checked.data, ""
             break
+        result.rejected.append((reply.text, checked.messages))
         result.errors += [e for e in checked.errors if e not in result.errors]
-        result.reason = "JSON của agent phân tích vẫn sai sau các lần thử lại"
+        result.reason = f"JSON của agent phân tích vẫn sai sau các lần thử lại: {', '.join(result.errors)}"
         result.retries += 1
         problems = "\n".join(f"- {m}" for m in checked.messages[:10])
         message = f"{prompt}\nLần trả lời trước không hợp lệ:\n{problems}\nHãy trả về lại toàn bộ JSON đúng quy định.\n"

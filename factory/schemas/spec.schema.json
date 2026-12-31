@@ -113,6 +113,12 @@
                   "minimum": 1,
                   "maximum": 5000
                 },
+                "min": {
+                  "description": "Chỉ cho integer: giá trị nhỏ nhất được nhận.",
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
                 "choices": {
                   "description": "choice: 2 đến 8 lựa chọn. boolean: đúng 2, value là true và false.",
                   "type": "array",

@@ -81,7 +81,7 @@ Mỗi chức năng đi hết bước 4 đến 6 rồi mới tới chức năng t
 | Lập trình | Antigravity CLI | Đặc tả của một chức năng, quy ước của bộ khung, log lỗi nếu có | Code trong app | Đọc và sửa file trong app, không sửa test và file bị khóa |
 | Kiểm thử | Antigravity CLI | Đặc tả, quy ước API, test mẫu | File test | Chạy ở thư mục riêng không chứa code của app |
 
-Agent review được thêm ở phase 3A, agent kiến trúc ở phase 3B. Agent review dùng Gemini, dự phòng Groq, chạy sau khi app đã đạt. Nó chỉ góp ý, không quyết định đạt hay không. Ở app CRUD, thiết kế API theo quy ước cố định của bộ khung nên chưa cần agent kiến trúc.
+Agent review được thêm ở phase 3A, agent kiến trúc ở phase 3B. Agent review chỉ dùng Gemini, chạy sau khi app đã đạt. Nó chỉ góp ý, không quyết định đạt hay không. Ở app CRUD, thiết kế API theo quy ước cố định của bộ khung nên chưa cần agent kiến trúc.
 
 **Quy tắc chung [Đề xuất]:**
 
@@ -213,6 +213,7 @@ tests_factory/        test của factory, chạy bằng mock
 | `python -m factory.cli accept <run_id>` | Duyệt lần cuối |
 | `python -m factory.cli report <run_id>` | Ghi báo cáo vào `reports/factory/` |
 | `python -m factory.cli stats <run_id>... --name <tên>` | Cộng số liệu nhiều lần chạy |
+| `python -m factory.cli review <run_id>` | Cho agent review đọc lại app đã đạt |
 | `python -m factory.review_eval bo_a` | Chấm agent review trên code có lỗi cài sẵn |
 
 Lệnh có gọi model thật (`new`, `approve`, `revise`, `resume`) cần thêm `--yes`. Không có thì chỉ báo số lần gọi tối đa.

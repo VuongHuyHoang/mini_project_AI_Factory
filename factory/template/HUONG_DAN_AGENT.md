@@ -32,7 +32,8 @@ Chỉ được import `../feature.ts` và `../validate.ts`. Trong test: `node:te
 
 - Ghép màn hình từ các thành phần trong `client/src/ui/index.tsx`: `Screen`, `Form`, `Field`, `Toggle`, `ChoiceField`, `Button`, `DeleteButton`, `List`, `ListItem`, `Loading`, `EmptyText`, `ErrorText`.
 - Tải dữ liệu bằng `useLoad`, gửi dữ liệu bằng `request`, lưu xong thì rời màn hình bằng `useLeave`. Không gọi `fetch`.
-- `Toggle` cho true/false. `ChoiceField` cho danh sách lựa chọn và cho bộ lọc. Ô số gửi `readInteger(text)`, ô ngày gửi `readOptional(text)`.
+- `Toggle` cho true/false. `ChoiceField` cho danh sách lựa chọn và cho bộ lọc. Ô số gửi `readInteger(text)`, giá trị có sẵn đưa vào ô bằng `String(value)`. Ô ngày gửi `readDate(text)`, đưa vào ô bằng `showDate(value)`, có `placeholder="31/12/2026"`.
+- Hiện số và ngày trong danh sách bằng `showInteger(value)` và `showDate(value)`.
 - Có đủ các trạng thái: đang tải, danh sách trống, lỗi. Khi lưu lỗi thì giữ nguyên nội dung người dùng đang viết.
 - Lọc không ra kết quả thì hiện `EmptyText` với testID `<ten>-no-match`, khác với `<ten>-empty` khi chưa có mục nào.
 - `testID` theo mẫu `<ten>-<phần tử>`: `<ten>-add`, `<ten>-save`, `<ten>-delete`, `<ten>-empty`, `<ten>-item-<id>`, `<ten>-<tên cột>` cho ô nhập, `<ten>-filter-<tên cột>` cho bộ lọc.

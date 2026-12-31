@@ -15,7 +15,7 @@ from factory.spec import contract, load_json
 from factory.state import RunError, write_json
 from src.runner.base import RunnerError
 
-PROMPT = "reviewer_v1"
+PROMPT = "reviewer_v3"
 MAX_CALLS = 2  # cho mỗi chức năng, gồm cả lần thử lại và lần đổi sang runner dự phòng
 NEAR = 5       # số dòng được lệch, vì model hay đếm sai một chút
 NOTE = "Agent review có thể sai. Phát hiện chỉ để tham khảo, không ảnh hưởng kết quả đạt hay không."
@@ -65,6 +65,16 @@ def _numbered(files):
                        for name, text in sorted(files.items()))
 
 
+def _framework():
+    """Lời mô tả và kiểu dữ liệu vào ra của các hàm trong bộ khung, không gồm phần code bên trong."""
+    parts = []
+    for name in ("api/src/feature.ts", "api/src/validate.ts", "client/src/ui/index.tsx", "client/src/ui/format.ts", "client/src/useLoad.ts", "client/src/useLeave.ts"):
+        text = (workspace.TEMPLATE / name).read_text(encoding="utf-8")
+        found = re.findall(r"((?:/\*\*(?:(?!\*/).)*\*/\n)?export (?:async )?(?:function|class) .*?)\s*\{\n", text, re.S)
+        parts.append(f"### {name}\n" + "\n".join(found))
+    return "\n\n".join(parts)
+
+
 def review_code(feature, files, runners, on_call=lambda runner: None):
     """files: {đường dẫn: nội dung}. Mọi lỗi gọi model đều thành not_reviewed."""
     result, queue, retry = Review(), list(runners), ""
@@ -75,7 +85,7 @@ def review_code(feature, files, runners, on_call=lambda runner: None):
         on_call(runner)
         result.calls += 1
         try:
-            reply = runner.generate(fill(PROMPT, contract=escape(contract(feature)), code=escape(_numbered(files)), retry=retry))
+            reply = runner.generate(fill(PROMPT, contract=escape(contract(feature)), framework=escape(_framework()), code=escape(_numbered(files)), retry=retry))
         except RunnerError as error:
             result.reason = f"Không gọi được {runner.tool}: {error}"[:300]
             result.failures.append(result.reason)
