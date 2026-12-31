@@ -185,11 +185,12 @@ App này thử luôn những phần chưa từng chạy với model thật: dữ
 
 Ước tính hạn mức Antigravity: app chi tiêu dùng 1% hạn mức tuần cho 2 lần gọi. Nếu mỗi lần gọi tương đương thì app này dùng khoảng 3%, tối đa khoảng 9%. Đây là ước tính từ **một** app, chức năng có quan hệ có thể tốn hơn.
 
-- [ ] Báo số lần gọi, chờ người dùng cho phép
-- [ ] Tạo đặc tả, người dùng duyệt
-- [ ] Chạy, không sửa code của app bằng tay
-- [ ] Mở app, thử bằng 3 tài khoản: người viết, người khác, admin
-- [ ] Sinh báo cáo app và số liệu, người dùng dùng thử
+- [x] Báo số lần gọi, chờ người dùng cho phép
+- [x] Tạo đặc tả. Người dùng giao toàn bộ việc, nên Claude Code đọc và duyệt đặc tả thay
+- [x] Chạy, không sửa code của app bằng tay
+- [x] Mở app, thử bằng 3 tài khoản: người viết, người khác, admin
+- [x] Sinh báo cáo app và số liệu
+- [ ] Người dùng dùng thử và duyệt app
 
 **Đạt khi:**
 
@@ -197,11 +198,31 @@ App này thử luôn những phần chưa từng chạy với model thật: dữ
 - Cả 3 chức năng đạt toàn bộ test, không cần sửa tay.
 - Thử tay không thấy ai làm được việc vượt quyền.
 
+### Kết quả việc 6, ngày 31/12/2026
+
+Lần chạy `20261231-111214`, model thật. Số liệu ở [báo cáo app](../reports/factory/app-gop-y.md) và [số liệu 3B](../reports/factory/phase3b-so-lieu.md).
+
+- Đạt cả 3 tiêu chí. Agent kiến trúc chọn đúng cả 3 quan hệ. Cả 3 chức năng đạt ngay lần đầu, không sửa tay.
+- Dùng 6 lần gọi Antigravity, 3 lần Gemini/Groq cho đặc tả và 3 lần Gemini để review. Agent review không nêu phát hiện nào.
+- Thử trên trình duyệt và gọi thẳng API bằng 3 tài khoản: không ai làm được việc vượt quyền.
+- Khác yêu cầu một điểm: admin sửa được cả nội dung góp ý và bình luận của người khác, trong khi yêu cầu chỉ nói xóa. Đặc tả chỉ có một quyền chung `admin_manages`.
+
 ### Task 7: Số liệu để quyết định phase 4
 
-- [ ] Từ log, tính số lần gọi, thời gian và hạn mức của mỗi chức năng, tách riêng kiểu thường, mục con và bật tắt
-- [ ] Ước tính hạn mức cho 5 chức năng của mạng xã hội, ghi rõ khoảng thấp và cao, và dựa trên bao nhiêu mẫu
-- [ ] Cập nhật lộ trình, thiết kế, nhật ký prompt
+- [x] Từ log, tính số lần gọi, thời gian và hạn mức của mỗi chức năng, tách riêng kiểu thường, mục con và bật tắt
+- [x] Ước tính hạn mức cho 5 chức năng của mạng xã hội, ghi rõ khoảng thấp và cao, và dựa trên bao nhiêu mẫu
+- [x] Cập nhật lộ trình, thiết kế, nhật ký prompt
+
+### Kết quả việc 7: ước tính cho mạng xã hội
+
+Dựa trên **4 chức năng** đã làm bằng model thật, mỗi chức năng 2 lần gọi và tốn 1% đến 2% hạn mức tuần:
+
+| 5 chức năng của phase 4 | Lần gọi Antigravity | Hạn mức tuần |
+|---|---|---|
+| Đạt ngay lần đầu | 10 | khoảng 5% đến 10% |
+| Mọi chức năng đều dùng hết số lần sửa | 30 | khoảng 15% đến 30% |
+
+Dòng thứ hai giả định mỗi lần sửa tốn như một lần viết mới. Chưa có số liệu thật về lần sửa, vì cả 4 chức năng đều đạt ngay. Phần nhóm và quyền xem trong nhóm khó hơn các chức năng đã thử, nên có thể tốn hơn.
 
 ## Không làm ở 3B
 

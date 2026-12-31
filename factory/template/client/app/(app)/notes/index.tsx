@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { Button, EmptyText, List, ListItem, Loading, Screen } from "../../../src/ui";
+import { Button, EmptyText, List, ListItem, Loading, Screen, showTime } from "../../../src/ui";
 import { useLoad } from "../../../src/useLoad";
 
 export type Note = { id: number; title: string; body: string; createdAt: string; ownerId: number };
@@ -16,7 +16,7 @@ export default function Notes() {
           {notes.map((note) => (
             <ListItem
               key={note.id} href={`/notes/${note.id}`} testID={`notes-item-${note.id}`}
-              title={note.title} detail={note.body}
+              title={note.title} detail={note.body} meta={showTime(note.createdAt)}
             />
           ))}
         </List>

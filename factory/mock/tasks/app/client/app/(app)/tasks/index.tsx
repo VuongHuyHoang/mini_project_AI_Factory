@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { Button, ChoiceField, EmptyText, List, ListItem, Loading, Screen } from "../../../src/ui";
+import { Button, ChoiceField, EmptyText, List, ListItem, Loading, Screen, showTime } from "../../../src/ui";
 import { useLoad } from "../../../src/useLoad";
 
 export type Task = { id: number; title: string; done: boolean; createdAt: string; ownerId: number };
@@ -24,7 +24,7 @@ export default function Tasks() {
           {tasks.map((task) => (
             <ListItem
               key={task.id} href={`/tasks/${task.id}`} testID={`tasks-item-${task.id}`}
-              title={task.title} detail={task.done ? "Đã xong" : "Chưa xong"}
+              title={task.title} detail={task.done ? "Đã xong" : "Chưa xong"} meta={showTime(task.createdAt)}
             />
           ))}
         </List>

@@ -38,7 +38,9 @@ Chỉ được import `../feature.ts`, `../validate.ts` và `../parent.ts`. Tron
 - Hợp đồng có dạng đọc cho mục của người khác thì dùng `ReadOnly`, và biết người đang dùng bằng `useSession().user`.
 - Tải dữ liệu bằng `useLoad`, gửi dữ liệu bằng `request`, lưu xong thì rời màn hình bằng `useLeave`. Không gọi `fetch`.
 - `Toggle` cho true/false. `ChoiceField` cho danh sách lựa chọn và cho bộ lọc. Ô số gửi `readInteger(text)`, giá trị có sẵn đưa vào ô bằng `String(value)`. Ô ngày gửi `readDate(text)`, đưa vào ô bằng `showDate(value)`, có `placeholder="31/12/2026"`.
-- Hiện số và ngày trong danh sách bằng `showInteger(value)` và `showDate(value)`.
+- `List` tự có ô tìm kiếm và nút xem thêm khi danh sách dài. Không tự viết hai phần này. Đặt `ListItem` ngay trong `List`, không bọc trong thành phần khác.
+- Hiện số và ngày trong danh sách bằng `showInteger(value)` và `showDate(value)`. Mỗi `ListItem` có `meta={showTime(item.createdAt)}`.
+- Không tự đặt màu, cỡ chữ hay kích thước nút. Các thành phần đã tự chỉnh theo nơi đặt và bề ngang màn hình.
 - Có đủ các trạng thái: đang tải, danh sách trống, lỗi. Khi lưu lỗi thì giữ nguyên nội dung người dùng đang viết.
 - Lọc không ra kết quả thì hiện `EmptyText` với testID `<ten>-no-match`, khác với `<ten>-empty` khi chưa có mục nào.
 - `testID` theo mẫu `<ten>-<phần tử>`: `<ten>-add`, `<ten>-save`, `<ten>-delete`, `<ten>-empty`, `<ten>-item-<id>`, `<ten>-<tên cột>` cho ô nhập, `<ten>-filter-<tên cột>` cho bộ lọc.

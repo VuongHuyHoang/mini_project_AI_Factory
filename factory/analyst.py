@@ -4,13 +4,14 @@ import time
 from dataclasses import dataclass, field
 
 from factory import workspace
+from factory.palettes import PALETTES
 from factory.prompt import escape, fill
 from factory.spec import RESERVED_FIELDS, parse_spec, without_relations
 from src.guard.input_guard import check_input
 from src.redact.redactor import redact
 from src.runner.base import RunnerError
 
-PROMPT = "analyst_v4"
+PROMPT = "analyst_v5"
 MAX_RETRIES = 2
 MAX_CALLS = MAX_RETRIES + 2  # thêm một lần khi đổi sang runner dự phòng
 
@@ -53,6 +54,7 @@ def build_prompt(request, previous=None, note=None):
         extra = (f"\n<previous_spec>\n{escape(json.dumps(without_relations(previous), ensure_ascii=False))}\n</previous_spec>\n"
                  f"\n<note>\n{escape(note)}\n</note>")
     return fill(PROMPT, request=escape(request), previous=extra, revise=revise,
+                colors=", ".join(f"`{name}` ({p['label'].lower()})" for name, p in PALETTES.items()),
                 banned_features=", ".join(sorted(workspace.RESERVED | {workspace.SAMPLE})),
                 banned_fields=", ".join(sorted(RESERVED_FIELDS)))
 

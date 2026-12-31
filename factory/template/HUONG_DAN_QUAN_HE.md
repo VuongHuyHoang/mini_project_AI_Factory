@@ -88,7 +88,7 @@ export default function Items({ parentId }: { parentId: number }) {
       {(!items || loadError) && <Loading name="<ten>" error={loadError} onRetry={reload} />}
       {items?.length === 0 && <EmptyText testID="<ten>-empty" message="..." />}
       {items?.map((item) => (
-        <Entry key={item.id} testID={`<ten>-item-${item.id}`} owner={item.ownerName} lines={[item.content]}>
+        <Entry key={item.id} testID={`<ten>-item-${item.id}`} owner={item.ownerName} time={item.createdAt} lines={[item.content]}>
           {item.ownerId === user?.id && (
             <>
               <Button title="Sửa" testID={`<ten>-edit-${item.id}`} kind="secondary" onPress={() => open(item)} />
@@ -103,6 +103,6 @@ export default function Items({ parentId }: { parentId: number }) {
 ```
 
 - Hợp đồng cho admin sửa, xóa mục của mọi người thì điều kiện hiện nút là `item.ownerId === user?.id || user?.role === "admin"`.
-- Kiểu bật tắt: tải `{ count, mine }` bằng `useLoad`, hiện bằng `ToggleCount` với `name="<ten>"`. `onChange` gọi `PUT` khi bật, `DELETE` khi tắt, rồi `await reload()`. Bắt lỗi và hiện bằng `ErrorText` có `name`.
+- Kiểu bật tắt: tải `{ count, mine }` bằng `useLoad`, hiện bằng `ToggleCount` với `name="<ten>"`. Bọc trong `Form`, không dùng `Section`, vì chữ trên nút đã là tên chức năng. `onChange` gọi `PUT` khi bật, `DELETE` khi tắt, rồi `await reload()`. Bắt lỗi và hiện bằng `ErrorText` có `name`.
 - Mỗi lúc chỉ có một phần tử lỗi: đang có lỗi tải thì không hiện lỗi khi lưu.
 - Lỗi của phần này luôn dùng `name="<ten>"` ở `ErrorText` và `Loading`, để không lẫn với lỗi của mục cha.

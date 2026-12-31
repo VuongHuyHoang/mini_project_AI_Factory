@@ -1,7 +1,8 @@
 import { Redirect, router } from "expo-router";
 import { useState } from "react";
 import { useSession } from "../src/session";
-import { Button, ErrorText, Field, Form, Screen } from "../src/ui";
+import { AuthScreen } from "../src/shell";
+import { Button, ErrorText, Field, Form } from "../src/ui";
 
 export default function Register() {
   const { user, register } = useSession();
@@ -17,7 +18,7 @@ export default function Register() {
   }
 
   return (
-    <Screen title="Tạo tài khoản">
+    <AuthScreen title="Tạo tài khoản">
       <Form>
         <Field label="Họ tên" testID="register-name" value={name} onChangeText={setName} autoComplete="name" />
         <Field
@@ -32,6 +33,6 @@ export default function Register() {
         <Button title="Tạo tài khoản" testID="register-submit" onPress={submit} />
         <Button title="Tôi đã có tài khoản" testID="register-login" kind="secondary" onPress={() => router.replace("/login")} />
       </Form>
-    </Screen>
+    </AuthScreen>
   );
 }

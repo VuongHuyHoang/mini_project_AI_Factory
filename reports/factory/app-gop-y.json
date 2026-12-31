@@ -1,0 +1,1036 @@
+{
+  "state": {
+    "run_id": "20261231-111214",
+    "agent": "real",
+    "status": "needs_review",
+    "reason": "",
+    "request": "App góp ý nội bộ cho nhân viên. Mọi người đăng góp ý gồm tiêu đề, nội dung và nhóm (môi trường làm việc, quy trình, phúc lợi), ai cũng đọc được. Mọi người bình luận dưới góp ý và bấm ủng hộ, mỗi người một lần. Admin xóa được góp ý và bình luận không phù hợp.",
+    "spec_version": 1,
+    "spec_hash": "5571865f96479b860299dc5b585a751bc261d9470757dff176f3a5caf4cff5bf",
+    "calls": {
+      "analyst": 3,
+      "antigravity": 6,
+      "review": 3
+    },
+    "features": [
+      {
+        "name": "feedbacks",
+        "hash": "e9b5e0885723bb3c2bea677456e68af4173dff184e390cd946a240e6c7347325",
+        "status": "done",
+        "tests_hash": "0b8fce9e1c212a1560488a5a7c2298874ad1b98ae25b44fac233947ad157646d",
+        "tester_calls": 1,
+        "coder_calls": 1,
+        "unchecked": null,
+        "locked": [],
+        "repair": ""
+      },
+      {
+        "name": "comments",
+        "hash": "4982452241fb07be694aad0f161ead495c63510506a8d0498140872674beb715",
+        "status": "done",
+        "tests_hash": "f36aaef7428076dbbbeba9c2826ba6ed43c3857752656b36367e7970fc3aa394",
+        "tester_calls": 1,
+        "coder_calls": 1,
+        "unchecked": null,
+        "locked": [],
+        "repair": ""
+      },
+      {
+        "name": "supports",
+        "hash": "802402d351b4679062f0f2b79e6c23249f536c3f9e5d6a4bfa6a24af2dc4e0ef",
+        "status": "done",
+        "tests_hash": "89a0b55bed9b82ed642e4cff5c33f2d2e8fd027f276c88ea7fb66b07ed4ca51d",
+        "tester_calls": 1,
+        "coder_calls": 1,
+        "unchecked": null,
+        "locked": [],
+        "repair": ""
+      }
+    ],
+    "fix": null
+  },
+  "audit": [
+    {
+      "time": "2026-12-31T11:12:14+07:00",
+      "run_id": "20261231-111214",
+      "agent": "real",
+      "step": "guard",
+      "feature": null,
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": [],
+      "spec_version": 0,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:12:30+07:00",
+      "run_id": "20261231-111214",
+      "agent": "real",
+      "step": "analyst",
+      "feature": null,
+      "tool": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "analyst_v4",
+      "attempt": 2,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 0,
+      "seconds": 15.7,
+      "usage": {
+        "input_tokens": 2851,
+        "output_tokens": 3999
+      },
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:12:30+07:00",
+      "run_id": "20261231-111214",
+      "agent": "real",
+      "step": "architect",
+      "feature": null,
+      "tool": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "architect_v1",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 0,
+      "seconds": 0.8,
+      "usage": {
+        "input_tokens": 719,
+        "output_tokens": 169
+      },
+      "quota": null,
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:12:41+07:00",
+      "run_id": "20261231-111214",
+      "agent": "real",
+      "step": "approve",
+      "feature": null,
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "approved",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:14:01+07:00",
+      "run_id": "20261231-111214",
+      "agent": "real",
+      "step": "quota",
+      "feature": null,
+      "tool": "antigravity",
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": [
+        {
+          "id": "gemini-weekly",
+          "remaining": 0.9744781
+        },
+        {
+          "id": "gemini-5h",
+          "remaining": 0.9455099
+        },
+        {
+          "id": "3p-weekly",
+          "remaining": 1
+        },
+        {
+          "id": "3p-5h",
+          "remaining": 1
+        }
+      ],
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:15:53+07:00",
+      "run_id": "20261231-111214",
+      "agent": "real",
+      "step": "tester",
+      "feature": "feedbacks",
+      "tool": "antigravity",
+      "model": "gemini-4-neon-medium",
+      "prompt_version": "tester_v4",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 108.2,
+      "usage": {
+        "input_tokens": 39829,
+        "output_tokens": 17156,
+        "thinking_tokens": 8852,
+        "cache_read_tokens": 84247,
+        "total_tokens": 56985
+      },
+      "quota": [
+        {
+          "id": "gemini-weekly",
+          "remaining": 0.96446145
+        },
+        {
+          "id": "gemini-5h",
+          "remaining": 0.9284366
+        },
+        {
+          "id": "3p-weekly",
+          "remaining": 1
+        },
+        {
+          "id": "3p-5h",
+          "remaining": 1
+        }
+      ],
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:16:46+07:00",
+      "run_id": "20261231-111214",
+      "agent": "real",
+      "step": "test_checks",
+      "feature": "feedbacks",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": 1,
+      "status": null,
+      "checks": [
+        {
+          "name": "test_files",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "test_imports",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "test_coverage",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "test_types_api",
+          "passed": true,
+          "seconds": 1.1
+        },
+        {
+          "name": "test_types_web",
+          "passed": true,
+          "seconds": 1.2
+        },
+        {
+          "name": "test_red",
+          "passed": true,
+          "seconds": 2.9
+        },
+        {
+          "name": "test_red_ui",
+          "passed": true,
+          "seconds": 47.6
+        }
+      ],
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:19:09+07:00",
+      "run_id": "20261231-111214",
+      "agent": "real",
+      "step": "coder",
+      "feature": "feedbacks",
+      "tool": "antigravity",
+      "model": "gemini-4-neon-medium",
+      "prompt_version": "coder_v4",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 139.7,
+      "usage": {
+        "input_tokens": 62643,
+        "output_tokens": 12940,
+        "thinking_tokens": 5429,
+        "cache_read_tokens": 311609,
+        "total_tokens": 75583
+      },
+      "quota": [
+        {
+          "id": "gemini-weekly",
+          "remaining": 0.9676596
+        },
+        {
+          "id": "gemini-5h",
+          "remaining": 0.91823584
+        },
+        {
+          "id": "3p-weekly",
+          "remaining": 1
+        },
+        {
+          "id": "3p-5h",
+          "remaining": 1
+        }
+      ],
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:20:43+07:00",
+      "run_id": "20261231-111214",
+      "agent": "real",
+      "step": "checks",
+      "feature": "feedbacks",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": 1,
+      "status": null,
+      "checks": [
+        {
+          "name": "files",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "imports",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "own_tests",
+          "passed": true,
+          "seconds": 2.1
+        },
+        {
+          "name": "install",
+          "passed": true,
+          "seconds": 20.4
+        },
+        {
+          "name": "install_e2e",
+          "passed": true,
+          "seconds": 1.3
+        },
+        {
+          "name": "types_api",
+          "passed": true,
+          "seconds": 1.1
+        },
+        {
+          "name": "types_client",
+          "passed": true,
+          "seconds": 4.6
+        },
+        {
+          "name": "api_tests",
+          "passed": true,
+          "seconds": 10.5
+        },
+        {
+          "name": "acceptance_feedbacks",
+          "passed": true,
+          "seconds": 3.1
+        },
+        {
+          "name": "build_web",
+          "passed": true,
+          "seconds": 12.5
+        },
+        {
+          "name": "e2e",
+          "passed": true,
+          "seconds": 37.9
+        }
+      ],
+      "files_changed": 4,
+      "locked": [],
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:22:47+07:00",
+      "run_id": "20261231-111214",
+      "agent": "real",
+      "step": "tester",
+      "feature": "comments",
+      "tool": "antigravity",
+      "model": "gemini-4-neon-medium",
+      "prompt_version": "tester_v4",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 118.9,
+      "usage": {
+        "input_tokens": 42649,
+        "output_tokens": 18184,
+        "thinking_tokens": 10501,
+        "cache_read_tokens": 121479,
+        "total_tokens": 60833
+      },
+      "quota": [
+        {
+          "id": "gemini-weekly",
+          "remaining": 0.96097046
+        },
+        {
+          "id": "gemini-5h",
+          "remaining": 0.89512587
+        },
+        {
+          "id": "3p-weekly",
+          "remaining": 1
+        },
+        {
+          "id": "3p-5h",
+          "remaining": 1
+        }
+      ],
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:23:37+07:00",
+      "run_id": "20261231-111214",
+      "agent": "real",
+      "step": "test_checks",
+      "feature": "comments",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": 1,
+      "status": null,
+      "checks": [
+        {
+          "name": "test_files",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "test_imports",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "test_coverage",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "test_types_api",
+          "passed": true,
+          "seconds": 1.0
+        },
+        {
+          "name": "test_types_web",
+          "passed": true,
+          "seconds": 1.0
+        },
+        {
+          "name": "test_red",
+          "passed": true,
+          "seconds": 2.8
+        },
+        {
+          "name": "test_red_ui",
+          "passed": true,
+          "seconds": 45.6
+        }
+      ],
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:25:27+07:00",
+      "run_id": "20261231-111214",
+      "agent": "real",
+      "step": "coder",
+      "feature": "comments",
+      "tool": "antigravity",
+      "model": "gemini-4-neon-medium",
+      "prompt_version": "coder_v4",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 106.6,
+      "usage": {
+        "input_tokens": 53922,
+        "output_tokens": 10906,
+        "thinking_tokens": 4533,
+        "cache_read_tokens": 195439,
+        "total_tokens": 64828
+      },
+      "quota": [
+        {
+          "id": "gemini-weekly",
+          "remaining": 0.9476263
+        },
+        {
+          "id": "gemini-5h",
+          "remaining": 0.87810254
+        },
+        {
+          "id": "3p-weekly",
+          "remaining": 1
+        },
+        {
+          "id": "3p-5h",
+          "remaining": 1
+        }
+      ],
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:27:20+07:00",
+      "run_id": "20261231-111214",
+      "agent": "real",
+      "step": "checks",
+      "feature": "comments",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": 1,
+      "status": null,
+      "checks": [
+        {
+          "name": "files",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "imports",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "own_tests",
+          "passed": true,
+          "seconds": 1.7
+        },
+        {
+          "name": "install",
+          "passed": true,
+          "seconds": 19.2
+        },
+        {
+          "name": "install_e2e",
+          "passed": true,
+          "seconds": 1.3
+        },
+        {
+          "name": "types_api",
+          "passed": true,
+          "seconds": 1.2
+        },
+        {
+          "name": "types_client",
+          "passed": true,
+          "seconds": 4.7
+        },
+        {
+          "name": "api_tests",
+          "passed": true,
+          "seconds": 15.3
+        },
+        {
+          "name": "acceptance_feedbacks",
+          "passed": true,
+          "seconds": 3.1
+        },
+        {
+          "name": "acceptance_comments",
+          "passed": true,
+          "seconds": 3.1
+        },
+        {
+          "name": "build_web",
+          "passed": true,
+          "seconds": 12.6
+        },
+        {
+          "name": "e2e",
+          "passed": true,
+          "seconds": 50.0
+        }
+      ],
+      "files_changed": 3,
+      "locked": [],
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:28:41+07:00",
+      "run_id": "20261231-111214",
+      "agent": "real",
+      "step": "tester",
+      "feature": "supports",
+      "tool": "antigravity",
+      "model": "gemini-4-neon-medium",
+      "prompt_version": "tester_v4",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 76.0,
+      "usage": {
+        "input_tokens": 30985,
+        "output_tokens": 11625,
+        "thinking_tokens": 7186,
+        "cache_read_tokens": 48624,
+        "total_tokens": 42610
+      },
+      "quota": [
+        {
+          "id": "gemini-weekly",
+          "remaining": 0.9376096
+        },
+        {
+          "id": "gemini-5h",
+          "remaining": 0.86803585
+        },
+        {
+          "id": "3p-weekly",
+          "remaining": 1
+        },
+        {
+          "id": "3p-5h",
+          "remaining": 1
+        }
+      ],
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:29:20+07:00",
+      "run_id": "20261231-111214",
+      "agent": "real",
+      "step": "test_checks",
+      "feature": "supports",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": 1,
+      "status": null,
+      "checks": [
+        {
+          "name": "test_files",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "test_imports",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "test_coverage",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "test_types_api",
+          "passed": true,
+          "seconds": 1.1
+        },
+        {
+          "name": "test_types_web",
+          "passed": true,
+          "seconds": 1.1
+        },
+        {
+          "name": "test_red",
+          "passed": true,
+          "seconds": 1.8
+        },
+        {
+          "name": "test_red_ui",
+          "passed": true,
+          "seconds": 35.6
+        }
+      ],
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:31:22+07:00",
+      "run_id": "20261231-111214",
+      "agent": "real",
+      "step": "coder",
+      "feature": "supports",
+      "tool": "antigravity",
+      "model": "gemini-4-neon-medium",
+      "prompt_version": "coder_v4",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 116.3,
+      "usage": {
+        "input_tokens": 52854,
+        "output_tokens": 9122,
+        "thinking_tokens": 4494,
+        "cache_read_tokens": 241561,
+        "total_tokens": 61976
+      },
+      "quota": [
+        {
+          "id": "gemini-weekly",
+          "remaining": 0.9376096
+        },
+        {
+          "id": "gemini-5h",
+          "remaining": 0.8480359
+        },
+        {
+          "id": "3p-weekly",
+          "remaining": 1
+        },
+        {
+          "id": "3p-5h",
+          "remaining": 1
+        }
+      ],
+      "decision": null,
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:33:28+07:00",
+      "run_id": "20261231-111214",
+      "agent": "real",
+      "step": "checks",
+      "feature": "supports",
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": 1,
+      "status": null,
+      "checks": [
+        {
+          "name": "files",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "imports",
+          "passed": true,
+          "seconds": 0.0
+        },
+        {
+          "name": "own_tests",
+          "passed": true,
+          "seconds": 1.8
+        },
+        {
+          "name": "install",
+          "passed": true,
+          "seconds": 19.9
+        },
+        {
+          "name": "install_e2e",
+          "passed": true,
+          "seconds": 1.3
+        },
+        {
+          "name": "types_api",
+          "passed": true,
+          "seconds": 1.5
+        },
+        {
+          "name": "types_client",
+          "passed": true,
+          "seconds": 4.8
+        },
+        {
+          "name": "api_tests",
+          "passed": true,
+          "seconds": 19.2
+        },
+        {
+          "name": "acceptance_feedbacks",
+          "passed": true,
+          "seconds": 3.1
+        },
+        {
+          "name": "acceptance_comments",
+          "passed": true,
+          "seconds": 3.2
+        },
+        {
+          "name": "acceptance_supports",
+          "passed": true,
+          "seconds": 2.0
+        },
+        {
+          "name": "build_web",
+          "passed": true,
+          "seconds": 13.6
+        },
+        {
+          "name": "e2e",
+          "passed": true,
+          "seconds": 55.2
+        }
+      ],
+      "files_changed": 3,
+      "locked": [],
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:35:01+07:00",
+      "run_id": "20261231-111214",
+      "agent": "real",
+      "step": "release",
+      "feature": null,
+      "tool": null,
+      "model": null,
+      "prompt_version": null,
+      "attempt": null,
+      "status": null,
+      "checks": [
+        {
+          "name": "install",
+          "passed": true,
+          "seconds": 19.3
+        },
+        {
+          "name": "install_e2e",
+          "passed": true,
+          "seconds": 1.3
+        },
+        {
+          "name": "types_api",
+          "passed": true,
+          "seconds": 1.1
+        },
+        {
+          "name": "types_client",
+          "passed": true,
+          "seconds": 4.4
+        },
+        {
+          "name": "api_tests",
+          "passed": true,
+          "seconds": 15.3
+        },
+        {
+          "name": "build_web",
+          "passed": true,
+          "seconds": 12.6
+        },
+        {
+          "name": "e2e",
+          "passed": true,
+          "seconds": 38.7
+        }
+      ],
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": null,
+      "usage": null,
+      "quota": null,
+      "decision": "pass",
+      "reason": null
+    },
+    {
+      "time": "2026-12-31T11:35:14+07:00",
+      "run_id": "20261231-111214",
+      "agent": "real",
+      "step": "review",
+      "feature": "feedbacks",
+      "tool": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "reviewer_v3",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 10.9,
+      "usage": {
+        "input_tokens": 7977,
+        "output_tokens": 4426
+      },
+      "quota": null,
+      "decision": null,
+      "reason": "0 phát hiện, loại 0"
+    },
+    {
+      "time": "2026-12-31T11:35:21+07:00",
+      "run_id": "20261231-111214",
+      "agent": "real",
+      "step": "review",
+      "feature": "comments",
+      "tool": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "reviewer_v3",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 7.7,
+      "usage": {
+        "input_tokens": 6632,
+        "output_tokens": 3180
+      },
+      "quota": null,
+      "decision": null,
+      "reason": "0 phát hiện, loại 0"
+    },
+    {
+      "time": "2026-12-31T11:35:32+07:00",
+      "run_id": "20261231-111214",
+      "agent": "real",
+      "step": "review",
+      "feature": "supports",
+      "tool": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "reviewer_v3",
+      "attempt": 1,
+      "status": "ok",
+      "checks": null,
+      "files_changed": null,
+      "locked": null,
+      "redaction": null,
+      "spec_version": 1,
+      "seconds": 10.8,
+      "usage": {
+        "input_tokens": 4708,
+        "output_tokens": 4747
+      },
+      "quota": null,
+      "decision": null,
+      "reason": "0 phát hiện, loại 0"
+    }
+  ],
+  "review": {
+    "feedbacks": {
+      "digest": "44510c3a5ac338f36def881b241b5f4bce00b43da199035df544a85a94e1e819",
+      "tool": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "findings": [],
+      "dropped": 0
+    },
+    "comments": {
+      "digest": "f7abb066225cfcebc76e910d7f2af1542d65de02875593067ee988b7e6f3f1e5",
+      "tool": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "findings": [],
+      "dropped": 0
+    },
+    "supports": {
+      "digest": "454bd5d5e490c37ffdece36f418ad3662d91b94942868f6a013181549cc2b569",
+      "tool": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "findings": [],
+      "dropped": 0
+    }
+  }
+}

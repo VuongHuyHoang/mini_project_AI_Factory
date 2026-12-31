@@ -1,5 +1,5 @@
 """Báo cáo một lần chạy, sinh từ state.json và audit.jsonl."""
-from factory import audit, reviewer
+from factory import audit, reviewer, ui_reviewer
 from factory.report import cell
 from factory.state import STATUS
 
@@ -7,7 +7,8 @@ MOCK_NOTE = "Kết quả MOCK: agent giả dùng bài soạn sẵn, không phả
 
 
 def collect(run):
-    return {"state": {k: v for k, v in run.data.items() if k not in ("prepared", "shown_spec")}, "audit": audit.read(run), "review": reviewer.current(run)}
+    return {"state": {k: v for k, v in run.data.items() if k not in ("prepared", "shown_spec", "previous_spec")}, "audit": audit.read(run), "review": reviewer.current(run),
+            "ui_review": {k: v for k, v in ui_reviewer.current(run).items() if k != "digest"}}
 
 
 def _tokens(usage):
@@ -16,6 +17,15 @@ def _tokens(usage):
         return usage["total_tokens"]
     counts = [usage[k] for k in ("input_tokens", "output_tokens") if k in usage]
     return sum(counts) if counts else ""
+
+
+def _ui(ui):
+    if not ui:
+        return ["- Chưa chụp app"]
+    lines = [f"- Chụp {len(ui['shots'])} ảnh, tràn ngang {sum(bool(p.get('overflow')) for p in ui['shots'])}, lỗi {sum('error' in p for p in ui['shots'])}",
+             f"- Agent có {len(ui['findings'])} nhận xét, model {ui['model']}" if ui["prompt"] else "- Agent chưa xem ảnh"]
+    lines += [f"  {i}. [{reviewer.SEVERITY[f['severity']]}] {f['feature']}, `{f['screen']}`: {cell(f['problem'])}" for i, f in enumerate(ui["findings"], 1)]
+    return [*lines, "", ui_reviewer.NOTE]
 
 
 def render(report):
@@ -29,7 +39,7 @@ def render(report):
         f"- Phiên bản đặc tả: {state['spec_version']}",
         f"- Số lần gọi Gemini/Groq: {state['calls']['analyst']}" + (" (giả)" if mock else ""),
         f"- Số lần gọi Antigravity: {state['calls']['antigravity']}" + (" (giả)" if mock else ""),
-        f"- Số lần gọi Gemini/Groq để review: {state['calls'].get('review', 0)}" + (" (giả)" if mock else ""),
+        f"- Số lần gọi Gemini/Groq để review: {state['calls'].get('review', 0) + state['calls'].get('review_ui', 0)}" + (" (giả)" if mock else ""),
         "- Chưa thử trên Android", "",
         "## Chức năng", "", "| Chức năng | Trạng thái | Lần viết test | Lần viết code |", "|---|---|---|---|",
         *(f"| {f['name']} | {f['status']} | {f['tester_calls']} | {f['coder_calls']} |" for f in state["features"]), "",
@@ -46,7 +56,7 @@ def render(report):
         review = report["review"].get(f["name"])
         lines += [f"- {f['name']}: " + (f"{len(review['findings'])} phát hiện, model {review['model']}" if review else "chưa review")]
         lines += [f"  {i}. [{reviewer.SEVERITY[x['severity']]}] `{x['file']}:{x['line']}`: {cell(x['problem'])}" for i, x in enumerate((review or {}).get("findings", []), 1)]
-    lines += ["", reviewer.NOTE]
+    lines += ["", reviewer.NOTE, "", "## Soát giao diện", "", *_ui(report.get("ui_review"))]
     checked = [x for x in log if x["checks"]]
     if checked:
         lines += ["", "## Kết quả build và test"]

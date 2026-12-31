@@ -52,7 +52,7 @@ export default function Comments({ parentId }: { parentId: number }) {
       {(!items || loadError) && <Loading name="comments" error={loadError} onRetry={reload} />}
       {items?.length === 0 && <EmptyText testID="comments-empty" message="Chưa có bình luận nào." />}
       {items?.map((item) => (
-        <Entry key={item.id} testID={`comments-item-${item.id}`} owner={item.ownerName} lines={[item.content]}>
+        <Entry key={item.id} testID={`comments-item-${item.id}`} owner={item.ownerName} time={item.createdAt} lines={[item.content]}>
           {(item.ownerId === user?.id || user?.role === "admin") && (
             <>
               <Button title="Sửa" testID={`comments-edit-${item.id}`} kind="secondary" onPress={() => open(item)} />

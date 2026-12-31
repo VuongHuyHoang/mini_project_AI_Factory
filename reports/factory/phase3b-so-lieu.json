@@ -1,0 +1,119 @@
+{
+  "agent": "real",
+  "runs": [
+    {
+      "run_id": "20261231-095536",
+      "request": "Làm app ghi chép chi tiêu cá nhân. Mỗi khoản có nội dung, số tiền, ngày chi, nhóm chi tiêu và ghi chú. Lọc được theo nhóm chi tiêu.",
+      "status": "needs_review",
+      "calls": {
+        "analyst": 1,
+        "antigravity": 2,
+        "review": 3
+      }
+    },
+    {
+      "run_id": "20261231-111214",
+      "request": "App góp ý nội bộ cho nhân viên. Mọi người đăng góp ý gồm tiêu đề, nội dung và nhóm (môi trường làm việc, quy trình, phúc lợi), ai cũng đọc được. Mọi người bình luận dưới góp ý và bấm ủng hộ, mỗi người một lần. Admin xóa được góp ý và bình luận không phù hợp.",
+      "status": "needs_review",
+      "calls": {
+        "analyst": 3,
+        "antigravity": 6,
+        "review": 3
+      }
+    }
+  ],
+  "rows": [
+    {
+      "run_id": "20261231-095536",
+      "spec_version": 1,
+      "feature": "expenses",
+      "kind": "tạo mới",
+      "tester_calls": 1,
+      "coder_calls": 1,
+      "result": "đạt ngay",
+      "failed_steps": [],
+      "agent_seconds": 268.3,
+      "check_seconds": 137.1,
+      "tokens": 136166,
+      "quota": {
+        "gemini-weekly": {
+          "used": 0.009721,
+          "unknown": 0
+        },
+        "gemini-5h": {
+          "used": 0.02941,
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "run_id": "20261231-111214",
+      "spec_version": 1,
+      "feature": "feedbacks",
+      "kind": "tạo mới",
+      "tester_calls": 1,
+      "coder_calls": 1,
+      "result": "đạt ngay",
+      "failed_steps": [],
+      "agent_seconds": 247.9,
+      "check_seconds": 146.3,
+      "tokens": 132568,
+      "quota": {
+        "gemini-weekly": {
+          "used": 0.010017,
+          "unknown": 1
+        },
+        "gemini-5h": {
+          "used": 0.027274,
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "run_id": "20261231-111214",
+      "spec_version": 1,
+      "feature": "comments",
+      "kind": "tạo mới",
+      "tester_calls": 1,
+      "coder_calls": 1,
+      "result": "đạt ngay",
+      "failed_steps": [],
+      "agent_seconds": 225.5,
+      "check_seconds": 162.6,
+      "tokens": 125661,
+      "quota": {
+        "gemini-weekly": {
+          "used": 0.020033,
+          "unknown": 0
+        },
+        "gemini-5h": {
+          "used": 0.040133,
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "run_id": "20261231-111214",
+      "spec_version": 1,
+      "feature": "supports",
+      "kind": "tạo mới",
+      "tester_calls": 1,
+      "coder_calls": 1,
+      "result": "đạt ngay",
+      "failed_steps": [],
+      "agent_seconds": 192.3,
+      "check_seconds": 165.2,
+      "tokens": 104586,
+      "quota": {
+        "gemini-weekly": {
+          "used": 0.010017,
+          "unknown": 0
+        },
+        "gemini-5h": {
+          "used": 0.030067,
+          "unknown": 0
+        }
+      }
+    }
+  ]
+}

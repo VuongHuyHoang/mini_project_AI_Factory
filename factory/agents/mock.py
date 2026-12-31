@@ -38,6 +38,17 @@ class MockReviewer:
             "problem": "Phát hiện soạn sẵn của agent giả: danh sách dài chưa chia trang", "suggestion": "Không cần sửa, chỉ để thử luồng"}]}))
 
 
+class MockEyes:
+    """Đóng vai agent soát giao diện: luôn trả một nhận xét soạn sẵn cho ảnh đầu tiên."""
+    tool, model = "mock", "mock"
+
+    def look(self, prompt, images):
+        screen, features = re.search(r"^- `([^`]+)`: .* Chức năng: (.+)$", prompt, re.M).groups()
+        return Reply(json.dumps({"findings": [{
+            "screen": screen, "feature": features.split(", ")[0], "severity": "low",
+            "problem": "Nhận xét soạn sẵn của agent giả, không phải do xem ảnh", "suggestion": "Không cần sửa, chỉ để thử luồng"}]}))
+
+
 class MockAgent:
     """Đóng cả hai vai kiểm thử và lập trình cho các chức năng có bài soạn sẵn."""
     tool, model = "mock", "mock"

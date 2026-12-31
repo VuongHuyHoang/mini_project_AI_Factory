@@ -12,11 +12,13 @@ File này cho biết **đang ở đâu, việc tiếp theo là gì**. Đọc fil
 | 0. Thử nghiệm | Biết Antigravity dùng được, an toàn và tốn bao nhiêu hạn mức | Xong |
 | 1. Bộ khung app | Một app mẫu có API, web, mobile, đăng nhập | Xong phần web; phần Android hoãn |
 | 2. Factory làm app CRUD | Gõ yêu cầu, nhận app quản lý công việc | Xong phần web, người dùng đã duyệt app; phần Android hoãn |
-| 3. Ổn định | Làm được nhiều app khác nhau, có số liệu | Chưa làm |
+| 3. Ổn định | Làm được nhiều app khác nhau, có số liệu | Xong phần web, chờ người dùng duyệt app chi tiêu và app góp ý |
 | 4. Mạng xã hội | App mạng xã hội doanh nghiệp | Chưa làm, quyết định sau phase 3 |
 | 5. Vận hành | Người khác cài và dùng được theo tài liệu | Chưa làm |
 
-**Việc tiếp theo:** việc 6 của [phase 3B](ke_hoach_giai_doan_3b.md), chạy app góp ý bằng model thật. Cần người dùng cho phép.
+**Dùng factory:** bấm đúp `factory/mo-factory.cmd`, hoặc chạy `python -m factory.web` rồi mở http://127.0.0.1:3300. Mọi thao tác trên trang đều chạy đúng lệnh `python -m factory.cli` tương ứng.
+
+**Việc tiếp theo:** người dùng cho phép gọi Gemini thật để soát giao diện, dùng thử app góp ý, rồi chọn làm phase 4 (mạng xã hội) hoặc sang phase 5.
 
 **Đang hoãn:** việc 5, chạy trên Android. **Không mở máy ảo Android trên máy này:** ngày 30/12/2026 máy tính tự khởi động lại 2 lần khi mở máy ảo lần thứ hai trong cùng phiên Windows, cả khi Riot Vanguard đã tắt. Chưa rõ nguyên nhân, nghi driver ảo hóa AEHD. Muốn làm tiếp thì dùng điện thoại Android thật.
 
@@ -138,8 +140,17 @@ Chưa có AI factory ở phase này. Mục tiêu là có một nền tốt để
 **3B, theo [kế hoạch riêng](ke_hoach_giai_doan_3b.md), đã duyệt:**
 
 - [x] Dữ liệu liên quan nhau và agent kiến trúc, chạy trọn luồng bằng mock
-- [ ] App góp ý bằng model thật
-- [ ] Ước tính hạn mức cho mạng xã hội dựa trên số liệu thật
+- [x] App góp ý bằng model thật, đạt ngay lần đầu
+- [x] Ước tính hạn mức cho mạng xã hội dựa trên số liệu thật
+
+**3C, theo [kế hoạch riêng](ke_hoach_giai_doan_3c.md):**
+
+- [x] Giao diện bộ khung mới, 6 bộ màu, lệnh `color`
+- [x] Chụp màn hình bằng dữ liệu mẫu (`shots`) và agent soát giao diện, mới chạy bằng mock
+- [x] Trang web của factory: `python -m factory.web`
+- [x] Trang dễ dùng hơn: tiến độ và thời gian còn lại, báo khi xong, danh sách việc cần thử, ảnh cạnh nhận xét, so đặc tả với bản trước, chữ dễ hiểu, hạn mức còn lại, đổi tên, ẩn và tìm app
+- [x] Danh sách dài trong app sinh ra tự có ô tìm kiếm và nút xem thêm
+- [ ] Gọi Gemini thật để soát giao diện, tối đa 2 lần gọi mỗi app, chờ người dùng cho phép
 
 **3A xong khi:**
 
@@ -209,6 +220,10 @@ Phase này chưa có trong bản thiết kế đã duyệt, được thêm vì n
 | 31/12/2026 | Duyệt kế hoạch phase 3: tách agent kiến trúc sang 3B, agent review dùng Gemini và chỉ góp ý, thêm lệnh `fix` | Người dùng |
 | 31/12/2026 | Bỏ app 2 và 3 của phase 3, vì đã có 2 app thật đạt ngay (công việc, chi tiêu) | Người dùng |
 | 31/12/2026 | Duyệt kế hoạch phase 3B, làm việc 1 đến 5 bằng mock | Người dùng |
+| 31/12/2026 | Cho chạy app góp ý bằng model thật và giao Claude Code tự làm trọn việc 6, 7, gồm cả duyệt đặc tả | Người dùng |
+| 31/12/2026 | Phase 3C: trang factory kiểu danh sách và chi tiết, nền sáng; app chung khung, riêng màu; agent soát giao diện chỉ góp ý | Người dùng |
+| 31/12/2026 | Làm cả 3 nhóm cải thiện trải nghiệm, trang factory lấy phong cách từ một template trên Refero | Người dùng |
+| 31/12/2026 | Chỉ dùng nền chàm đậm cho danh sách app và khung đầu trang, phần đọc giữ nền sáng như đã chọn trước đó | Claude Code đề xuất |
 
 ## Câu hỏi còn mở
 

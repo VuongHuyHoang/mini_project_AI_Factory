@@ -255,3 +255,13 @@ def test_chuc_nang_khong_de_len_test_cua_bo_khung():
     for file in (workspace.TEMPLATE / "api/test").glob("*.test.ts"):
         name = file.name.removesuffix(".test.ts")
         assert name == workspace.SAMPLE or name in workspace.RESERVED, name
+
+
+def test_show_time():
+    now = 'Date.parse("2026-12-31T10:00:00Z")'
+    ago = {"0": "Vừa xong", "-120": "Vừa xong", "59": "Vừa xong", "60": "1 phút trước", "3599": "59 phút trước", "3600": "1 giờ trước", "86399": "23 giờ trước"}
+    code = (f"const {{ showTime }} = await import(process.argv[1]); const now = {now};"
+            f"for (const s of {json.dumps(list(ago))}) console.log(showTime(new Date(now - s * 1000).toISOString(), now));"
+            'console.log(/^\\d\\d\\/12\\/2026 \\d\\d:\\d\\d$/.test(showTime("2026-12-05T03:05:00Z", now)), showTime("hỏng", now) === "", /2027/.test(showTime("2027-01-09T03:05:00Z", now)));')
+    done = subprocess.run(["node", "--input-type=module", "-e", code, FORMAT], capture_output=True, encoding="utf-8")
+    assert done.stdout.splitlines() == [*ago.values(), "true true true"], done.stderr

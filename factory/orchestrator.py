@@ -2,8 +2,9 @@
 import json
 import re
 
-from factory import audit, tester, workspace
+from factory import audit, shots, tester, workspace
 from factory.checks import Check, install, place_tests, run_checks
+from factory.palettes import write_palette
 from factory.prompt import escape, fill
 from factory.report import scrub
 from factory.spec import contract, linked
@@ -109,6 +110,7 @@ class _Build:
 
     def keep_hand_edits(self):
         """App đã giao thì người dùng có thể đã sửa tay. Cất các file đó trước khi đưa app về bản đã lưu."""
+        shots.clean(self.app)
         record = self.run.folder / "release.json"
         if not record.exists() or not self.app.is_dir():
             return
@@ -146,6 +148,7 @@ class _Build:
     def show(self, names):
         """Menu và tên app theo đặc tả, rồi đưa cả app về bản đã lưu."""
         workspace.set_app_name(self.saved, self.spec["app_name"])
+        write_palette(self.saved, self.spec.get("color"))
         workspace.write_nav(self.saved, [SAMPLE_NAV, *(self.features[name] for name in names)])
         workspace.write_labels(self.saved, [self.features[name] for name in names])
         workspace.write_relations(self.saved, [self.features[name] for name in names])
@@ -201,7 +204,7 @@ class _Build:
     def write_tests(self, state):
         name, problem = state["name"], None
         feature, folder = self.features[name], self.run.folder / "tests-work" / state["name"]
-        hidden = [self.run.folder / x for x in ("app", "saved", "tests", "failed", "work", "app-logs", "good", "sua-tay", "review.json")]
+        hidden = [self.run.folder / x for x in ("app", "saved", "tests", "failed", "work", "app-logs", "good", "sua-tay", "review.json", "ui-review.json", "shots")]
         if not state["tester_calls"]:
             workspace.remove_tree(folder)  # bài của vòng trước, có thể theo đặc tả cũ
         while state.get("unchecked") == "tests" or state["tester_calls"] < MAX_TESTER:
@@ -232,7 +235,7 @@ class _Build:
     def write_code(self, state):
         """Bản code sau mỗi lần gọi được giữ trong work/, để bị ngắt thì không mất lần gọi đó."""
         name, work = state["name"], self.run.folder / "work" / state["name"]
-        hidden = [self.run.folder / x for x in ("tests", "tests-work", "saved", "failed", "work", "app-logs", "good", "sua-tay", "review.json")]
+        hidden = [self.run.folder / x for x in ("tests", "tests-work", "saved", "failed", "work", "app-logs", "good", "sua-tay", "review.json", "ui-review.json", "shots")]
         fix = self.fixing(name)
         if not state["coder_calls"]:
             workspace.remove_tree(work)

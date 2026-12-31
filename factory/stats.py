@@ -80,7 +80,7 @@ def render(report):
         "# Số liệu các lần chạy factory", "",
         f"> {MOCK_NOTE + ' ' if report['agent'] == 'mock' else ''}File do `python -m factory.cli stats` sinh ra, không sửa tay.", "",
         "| Lần chạy | Yêu cầu, đã che | Trạng thái | Gemini/Groq | Antigravity |", "|---|---|---|---|---|",
-        *(f"| {r['run_id']} | {cell(r['request'] or '')} | {STATUS[r['status']]} | {r['calls']['analyst'] + r['calls'].get('review', 0)} | {r['calls']['antigravity']} |"
+        *(f"| {r['run_id']} | {cell(r['request'] or '')} | {STATUS[r['status']]} | {r['calls']['analyst'] + r['calls'].get('review', 0) + r['calls'].get('review_ui', 0)} | {r['calls']['antigravity']} |"
           for r in report["runs"]), "", "## Từng chức năng", ""]
     if not rows:
         return "\n".join(lines + ["Các lần chạy này chưa có chức năng nào được làm."]) + "\n"

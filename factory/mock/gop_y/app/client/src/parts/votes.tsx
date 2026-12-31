@@ -1,7 +1,7 @@
 // Nút ủng hộ, hiện dưới mỗi góp ý.
 import { useState } from "react";
 import { request } from "../api";
-import { ErrorText, Loading, Section, ToggleCount } from "../ui";
+import { ErrorText, Form, Loading, ToggleCount } from "../ui";
 import { useLoad } from "../useLoad";
 
 export default function Votes({ parentId }: { parentId: number }) {
@@ -20,10 +20,10 @@ export default function Votes({ parentId }: { parentId: number }) {
   }
 
   return (
-    <Section title="Ủng hộ">
+    <Form>
       {(!votes || loadError) && <Loading name="votes" error={loadError} onRetry={reload} />}
       {votes && <ToggleCount name="votes" label="Ủng hộ" count={votes.count} mine={votes.mine} onChange={change} />}
       <ErrorText name="votes" message={loadError ? null : error} />
-    </Section>
+    </Form>
   );
 }

@@ -12,6 +12,7 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 
 from factory import workspace
+from factory.palettes import DEFAULT, PALETTES
 from factory.report import cell
 
 SCHEMA = Path(__file__).with_name("schemas") / "spec.schema.json"
@@ -513,7 +514,8 @@ KINDS = {"text": "chữ", "integer": "số nguyên", "boolean": "bật tắt", "
 
 
 def describe(spec):
-    lines = [f"# {spec['app_name']}", "", spec["summary"], "", "Có sẵn: đăng ký, đăng nhập, đăng xuất, vai trò admin và nhân viên."]
+    lines = [f"# {spec['app_name']}", "", spec["summary"], "", "Có sẵn: đăng ký, đăng nhập, đăng xuất, vai trò admin và nhân viên.",
+             f"Màu của app: {PALETTES[spec.get('color', DEFAULT)]['label']}."]
     for number, feature in enumerate(linked(spec), 1):
         who = "Chỉ người tạo xem được" if feature["visibility"] == "private" else "Mọi người xem được, chỉ người tạo sửa được"
         parent = feature.get("parent_feature")

@@ -323,7 +323,7 @@ def test_khong_review_khi_chua_dat(factory, built, monkeypatch):
 
 def test_xem_truoc_bao_ca_so_lan_review(factory, built):
     out = factory("approve", built.id)[1]
-    assert "Antigravity tối đa 6 lần" in out and "Gemini tối đa 2 lần để review" in out
+    assert "Antigravity tối đa 6 lần" in out and "Gemini tối đa 4 lần để review" in out
 
 
 def test_xem_truoc_tinh_ca_chuc_nang_da_xong_ma_chua_review(factory, built):
@@ -332,7 +332,7 @@ def test_xem_truoc_tinh_ca_chuc_nang_da_xong_ma_chua_review(factory, built):
         feature["status"] = "done"
     built.set_spec(built.data["shown_spec"])
     out = factory("approve", built.id)[1]
-    assert "Antigravity tối đa 0 lần" in out and "Gemini tối đa 2 lần để review" in out
+    assert "Antigravity tối đa 0 lần" in out and "Gemini tối đa 4 lần để review" in out
 
 
 def test_dac_ta_loi_thi_luu_ly_do_va_cau_tra_loi(factory, monkeypatch):
@@ -354,7 +354,7 @@ def test_review_lai(factory, shipped, monkeypatch):
     seen = []
     monkeypatch.setattr(cli.reviewer, "review_run", lambda run, runners: seen.append(run.data["status"]))
     code, out = factory("review", shipped.id)
-    assert code == 0 and "tối đa 2 lần" in out and seen == []
+    assert code == 0 and "tối đa 4 lần" in out and seen == []
     assert factory("review", shipped.id, "--yes")[0] == 0 and seen == ["needs_review"]
     shipped.set("paused")
     assert factory("review", shipped.id, "--yes")[0] == 2

@@ -28,3 +28,20 @@ export function showDate(date: string | null): string {
 export function showInteger(value: number | null): string {
   return value === null ? "" : String(value).replace(/\B(?=(\d{3})+$)/g, ".");
 }
+
+/** Thời điểm từ API, ví dụ createdAt, thành "5 phút trước", hoặc "31/12/2026 09:05" khi đã quá một ngày. */
+export function showTime(iso: string, now = Date.now()): string {
+  const time = new Date(iso);
+  const minutes = Math.floor((now - time.getTime()) / 60_000);
+  if (Number.isNaN(minutes)) return "";
+  if (minutes >= -5 && minutes < 1) return "Vừa xong"; // đồng hồ máy chủ và điện thoại có thể lệch vài phút
+  if (minutes >= 1 && minutes < 60) return `${minutes} phút trước`;
+  if (minutes >= 60 && minutes < 1440) return `${Math.floor(minutes / 60)} giờ trước`;
+  const two = (value: number) => String(value).padStart(2, "0");
+  return `${two(time.getDate())}/${two(time.getMonth() + 1)}/${time.getFullYear()} ${two(time.getHours())}:${two(time.getMinutes())}`;
+}
+
+/** Chữ thường không dấu, để tìm "hop nhom" vẫn ra "Họp nhóm". */
+export function plainText(text: string): string {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
+}

@@ -4,6 +4,7 @@ import json
 import msvcrt
 import os
 import re
+import time
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -35,7 +36,17 @@ class SpecChanged(RunError):
 def write_json(path, data):
     draft = path.with_name(path.name + ".partial")
     draft.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
-    os.replace(draft, path)  # bị ngắt giữa chừng thì file cũ vẫn nguyên
+    _patient(lambda: os.replace(draft, path))  # bị ngắt giữa chừng thì file cũ vẫn nguyên
+
+
+def _patient(work):
+    """Windows từ chối thay hoặc đọc file khi chương trình khác đang mở nó, ví dụ trang web đang đọc. Đợi một lúc rồi thử lại."""
+    for _ in range(40):
+        try:
+            return work()
+        except PermissionError:
+            time.sleep(0.05)
+    return work()
 
 
 class Run:
@@ -69,7 +80,7 @@ class Run:
         if not re.fullmatch(r"\d{8}-\d{6}(-\d+)?", run_id) or not folder.is_dir():
             raise RunError(f"Không có lần chạy {run_id!r}")
         try:
-            data = json.loads((folder / "state.json").read_text(encoding="utf-8"))
+            data = json.loads(_patient(lambda: (folder / "state.json").read_text(encoding="utf-8")))
             valid = isinstance(data, dict) and data.keys() >= KEYS and data["run_id"] == run_id
         except (OSError, ValueError):
             valid = False
@@ -106,8 +117,16 @@ class Run:
         if path.exists() and not self._is_shown(self.spec()):
             os.replace(path, self.folder / "spec.sua-tay.json")
         write_json(path, spec)
+        old = self.data.get("shown_spec")
+        if old and old | {"color": None} != spec | {"color": None}:  # để người dùng xem bản mới khác gì
+            self.data["previous_spec"] = old
         self.data.update(spec_version=self.data["spec_version"] + 1, spec_hash=None, shown_spec=spec)
         self.set("needs_approval")
+
+    def set_color(self, name):
+        """Đổi màu trong đặc tả đang chờ duyệt. Không động tới chức năng nào nên không cần gọi model."""
+        self.check_shown()
+        self.set_spec(self.spec() | {"color": name})
 
     def _plan(self, spec):
         """Chức năng đã xong và không đổi đặc tả thì giữ, còn lại làm từ đầu."""
@@ -172,12 +191,35 @@ class Run:
 
 
 @contextmanager
-def only_one(folder):
-    """Chỉ cho một chương trình gọi model, để không vượt số lần gọi. Windows tự mở khóa khi chương trình dừng."""
+def only_one(folder, run_id=""):
+    """Chỉ cho một chương trình gọi model, để không vượt số lần gọi. Windows tự mở khóa khi chương trình dừng.
+
+    Byte đầu của file bị khóa, phần sau ghi mã lần chạy để running_id đọc được."""
     folder.mkdir(parents=True, exist_ok=True)
-    with open(folder / "factory.lock", "a") as file:
+    with open(folder / "factory.lock", "a+", encoding="ascii") as file:
+        file.seek(0)  # luôn khóa byte đầu
         try:
             msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
         except OSError:
             raise RunError("Đang có một chương trình factory khác chạy") from None
-        yield
+        file.truncate(0)
+        file.write("*" + run_id)
+        file.flush()
+        try:
+            yield
+        finally:
+            file.seek(0)  # khi đóng file, Windows mở khóa
+
+
+def running_id(folder):
+    """Mã lần chạy mà một chương trình factory đang làm, None nếu không có. Không lấy khóa, nên không cản chương trình khác."""
+    try:
+        with open(folder / "factory.lock", "rb", buffering=0) as file:
+            try:
+                file.read(1)
+                return None  # đọc được byte đầu nghĩa là không ai khóa
+            except PermissionError:
+                file.seek(1)
+                return file.read(100).decode("ascii", "replace") or None
+    except OSError:
+        return None

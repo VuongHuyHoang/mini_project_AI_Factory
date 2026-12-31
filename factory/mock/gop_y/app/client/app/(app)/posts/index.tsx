@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { Button, ChoiceField, EmptyText, List, ListItem, Loading, Screen } from "../../../src/ui";
+import { Button, ChoiceField, EmptyText, List, ListItem, Loading, Screen, showTime } from "../../../src/ui";
 import { useLoad } from "../../../src/useLoad";
 
 export type Post = { id: number; title: string; content: string; category: string; createdAt: string; ownerId: number; ownerName: string };
@@ -31,7 +31,7 @@ export default function Posts() {
           {posts.map((post) => (
             <ListItem
               key={post.id} href={`/posts/${post.id}`} testID={`posts-item-${post.id}`}
-              title={post.title} detail={`${categoryLabel(post.category)} · ${post.ownerName}`}
+              title={post.title} detail={`${categoryLabel(post.category)} · ${post.ownerName}`} meta={showTime(post.createdAt)}
             />
           ))}
         </List>

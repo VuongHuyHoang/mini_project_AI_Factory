@@ -132,3 +132,23 @@ test("tab cũ hết phiên không xóa phiên mới của tab khác", async ({ p
   await page.reload();
   await expect(page.getByTestId("home")).toBeVisible();
 });
+
+test("danh sách dài thì tìm được không cần gõ dấu, và hiện dần", async ({ page, request }) => {
+  await signUp(page);
+  const token = await page.evaluate(() => localStorage.getItem("token"));
+  for (let i = 1; i <= 52; i++) {
+    const reply = await request.post("/api/notes", { headers: { authorization: `Bearer ${token}` }, data: { title: i === 1 ? "Đặt phòng họp" : `Mục ${i}`, body: "" } });
+    expect(reply.status()).toBe(201);
+  }
+  await page.goto("/notes");
+  const items = page.getByTestId(/^notes-item-/);
+  await expect(items).toHaveCount(50);
+  await page.getByTestId("list-more").click();
+  await expect(items).toHaveCount(52);
+  await expect(page.getByTestId("list-more")).toHaveCount(0);
+  await page.getByTestId("list-search").fill("dat phong");
+  await expect(items).toHaveCount(1);
+  await expect(items).toContainText("Đặt phòng họp");
+  await page.getByTestId("list-search").fill("không có mục này");
+  await expect(page.getByTestId("list-no-match")).toBeVisible();
+});

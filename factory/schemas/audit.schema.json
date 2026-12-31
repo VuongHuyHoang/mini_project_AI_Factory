@@ -53,7 +53,10 @@
         "revise",
         "quota",
         "fix",
-        "review"
+        "review",
+        "shots",
+        "review_ui",
+        "color"
       ]
     },
     "feature": {

@@ -70,3 +70,20 @@ def test_dac_ta_moi_chi_lam_lai_chuc_nang_bi_doi(run):
     run.approve()
     assert [(f["name"], f["status"], f["coder_calls"]) for f in run.data["features"]] == [
         ("b", "pending", 0), ("c", "pending", 0), ("a", "done", 2)]
+
+
+def test_biet_dang_lam_lan_chay_nao_ma_khong_lay_khoa(tmp_path):
+    assert state.running_id(tmp_path) is None
+    with state.only_one(tmp_path, "20260101-000000"):
+        assert state.running_id(tmp_path) == "20260101-000000"
+    assert state.running_id(tmp_path) is None
+
+
+def test_ghi_duoc_khi_chuong_trinh_khac_dang_doc(tmp_path):
+    import threading
+    path = tmp_path / "a.json"
+    state.write_json(path, 1)
+    file = open(path)
+    threading.Timer(0.3, file.close).start()
+    state.write_json(path, 2)
+    assert path.read_text().strip() == "2"

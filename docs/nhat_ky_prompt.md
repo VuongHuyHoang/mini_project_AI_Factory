@@ -48,4 +48,13 @@ Gọi 14 lần. Bộ B đã dùng một lần nên kết quả này chỉ để 
 | `coder_v3` thành `v4` | | Đọc thêm `HUONG_DAN_QUAN_HE.md` khi là mục con hoặc bật tắt |
 | `tester_v3` thành `v4` | | Mỗi test tự tạo mục cha theo hợp đồng |
 
-**Chưa chạy bằng model thật.**
+Đã chạy bằng model thật với một app góp ý, lần chạy `20261231-111214`: quan hệ đúng cả 3, cả 3 chức năng đạt ngay lần đầu. Mới là một mẫu.
+
+## Phase 3C: giao diện, ngày 31/12/2026
+
+| Prompt | Trước | Sau |
+|---|---|---|
+| `analyst_v4` thành `v5` | Không nói về màu | Chọn một trong 6 bộ màu có sẵn cho app |
+| `ui_reviewer_v1` | Chưa có | Xem ảnh chụp cỡ máy tính và điện thoại, chỉ báo điều thấy được trong ảnh, mỗi phát hiện trỏ tới một ảnh |
+
+**Chưa kiểm chứng bằng model thật:** cả hai prompt, và việc `gemini-3.5-flash-lite` có nhận ảnh hay không.
