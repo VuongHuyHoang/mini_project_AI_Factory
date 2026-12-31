@@ -4,7 +4,7 @@ import time
 from dataclasses import dataclass, field
 
 from factory import workspace
-from factory.palettes import PALETTES
+from factory.palettes import PALETTES, STYLES
 from factory.prompt import escape, fill
 from factory.spec import RESERVED_FIELDS, parse_spec, without_relations
 from src.guard.input_guard import check_input
@@ -55,6 +55,7 @@ def build_prompt(request, previous=None, note=None):
                  f"\n<note>\n{escape(note)}\n</note>")
     return fill(PROMPT, request=escape(request), previous=extra, revise=revise,
                 colors=", ".join(f"`{name}` ({p['label'].lower()})" for name, p in PALETTES.items()),
+                styles=", ".join(f"`{name}` ({s['label'].lower()})" for name, s in STYLES.items()),
                 banned_features=", ".join(sorted(workspace.RESERVED | {workspace.SAMPLE})),
                 banned_fields=", ".join(sorted(RESERVED_FIELDS)))
 

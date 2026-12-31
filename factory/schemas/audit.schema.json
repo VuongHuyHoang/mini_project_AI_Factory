@@ -56,7 +56,9 @@
         "review",
         "shots",
         "review_ui",
-        "color"
+        "color",
+        "style",
+        "tweak"
       ]
     },
     "feature": {

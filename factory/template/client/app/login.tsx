@@ -17,7 +17,7 @@ export default function Login() {
   }
 
   return (
-    <AuthScreen title="Đăng nhập">
+    <AuthScreen title="Đăng nhập" subtitle="Nhập tài khoản của bạn để tiếp tục sử dụng ứng dụng.">
       <Form>
         <Field
           label="Email" testID="login-email" value={email} onChangeText={setEmail}

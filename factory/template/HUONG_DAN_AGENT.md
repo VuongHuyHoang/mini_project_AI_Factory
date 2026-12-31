@@ -33,14 +33,22 @@ Chỉ được import `../feature.ts`, `../validate.ts` và `../parent.ts`. Tron
 
 ## Giao diện
 
-- Ghép màn hình từ các thành phần trong `client/src/ui/index.tsx`: `Screen`, `Form`, `Field`, `Toggle`, `ChoiceField`, `Button`, `DeleteButton`, `List`, `ListItem`, `Loading`, `EmptyText`, `ErrorText`.
-- Màn hình của một mục đã có phải đặt `<Parts of="<ten>" id={id của mục} />` dưới nội dung, như chức năng mẫu. Các chức năng khác hiện phần của mình ở đó.
+- Ghép màn hình từ các thành phần chuẩn trong `client/src/ui/index.tsx` (không import `lucide-react-native` hay `react-native-svg` trực tiếp — mọi icon đã bọc sẵn trong `ui`):
+  - **Cơ bản:** `Screen`, `Form`, `ActionRow`, `Field`, `Toggle`, `ChoiceField`, `Button`, `DeleteButton`, `List`, `ListItem`, `Loading`, `EmptyText`, `ErrorText`, `ReadOnly`.
+  - **Thẩm mỹ & dữ liệu phong phú:** `Badge` (nhãn màu ngữ nghĩa `tone`: `"accent" | "ok" | "warn" | "danger" | "neutral"`), `Avatar` (tròn chữ cái đầu theo tên), `Card`, `FilterBar` (bọc nhóm bộ lọc gọn trong một thẻ), `SummaryBar` (thẻ KPI tóm tắt đầu danh sách, ví dụ tổng số mục, số đã xong hoặc tổng tiền), `BarChart` (biểu đồ cột ngang cho app thống kê/chi tiêu), `SplitView` (bố cục 2 cột `main` + `aside` trên máy tính, tự xếp dọc trên điện thoại), `Tabs` (chuyển nhóm nội dung gọn).
+- **Cách trình bày đẹp chuẩn bộ khung:**
+  - Đặt nút thêm mới vào prop `action` của `Screen` kèm `icon="plus"`, ví dụ `<Screen title="..." subtitle="..." back={...} action={<Button title="Thêm ..." testID="<ten>-add" icon="plus" onPress={...} />}>`.
+  - Dùng `ActionRow` bọc nút Lưu (`icon="save"`) và `DeleteButton` ở cuối `Form` để các nút nằm gọn trên cùng một hàng. `Form` trên trang chính tự có khung Card nổi và bóng đổ dịu.
+  - Ở `ListItem`, dùng prop `tags` (mảng `{ label, tone }`) để hiện trạng thái (`boolean`), mức ưu tiên hoặc phân loại (`choice`) dạng nhãn màu nổi bật thay vì nối chuỗi xám dài; ở chức năng `shared`, truyền thêm `avatar={item.ownerName}` để hiện avatar người tạo.
+  - Với danh sách có số liệu đáng tổng hợp (ví dụ số mục đã xong/chưa xong, tổng số tiền), thêm `SummaryBar` (và `BarChart` khi có phân loại theo nhóm số tiền/số lượng) ngay trên bộ lọc.
+  - Khi màn hình chi tiết có chức năng con (`Parts`) hoặc nhiều thông tin phụ, có thể dùng `Screen width="wide"` kết hợp `SplitView` (`main` là nội dung/biểu mẫu, `aside` là `<Parts of="<ten>" id={id} />`) để tận dụng chiều ngang màn hình máy tính.
+- Màn hình của một mục đã có phải đặt `<Parts of="<ten>" id={id của mục} />`, như chức năng mẫu. Các chức năng khác hiện phần của mình ở đó.
 - Hợp đồng có dạng đọc cho mục của người khác thì dùng `ReadOnly`, và biết người đang dùng bằng `useSession().user`.
 - Tải dữ liệu bằng `useLoad`, gửi dữ liệu bằng `request`, lưu xong thì rời màn hình bằng `useLeave`. Không gọi `fetch`.
-- `Toggle` cho true/false. `ChoiceField` cho danh sách lựa chọn và cho bộ lọc. Ô số gửi `readInteger(text)`, giá trị có sẵn đưa vào ô bằng `String(value)`. Ô ngày gửi `readDate(text)`, đưa vào ô bằng `showDate(value)`, có `placeholder="31/12/2026"`.
+- `Toggle` cho true/false. `ChoiceField` cho danh sách lựa chọn và cho bộ lọc (đặt trong `FilterBar`). Ô số gửi `readInteger(text)`, giá trị có sẵn đưa vào ô bằng `String(value)`. Ô ngày gửi `readDate(text)`, đưa vào ô bằng `showDate(value)`, có `placeholder="31/12/2026"`.
 - `List` tự có ô tìm kiếm và nút xem thêm khi danh sách dài. Không tự viết hai phần này. Đặt `ListItem` ngay trong `List`, không bọc trong thành phần khác.
 - Hiện số và ngày trong danh sách bằng `showInteger(value)` và `showDate(value)`. Mỗi `ListItem` có `meta={showTime(item.createdAt)}`.
-- Không tự đặt màu, cỡ chữ hay kích thước nút. Các thành phần đã tự chỉnh theo nơi đặt và bề ngang màn hình.
+- Không tự đặt màu cứng, cỡ chữ hay kích thước nút — bộ khung đã tự chỉnh theo chế độ Sáng/Tối, phong cách hình khối và bề ngang màn hình.
 - Có đủ các trạng thái: đang tải, danh sách trống, lỗi. Khi lưu lỗi thì giữ nguyên nội dung người dùng đang viết.
 - Lọc không ra kết quả thì hiện `EmptyText` với testID `<ten>-no-match`, khác với `<ten>-empty` khi chưa có mục nào.
 - `testID` theo mẫu `<ten>-<phần tử>`: `<ten>-add`, `<ten>-save`, `<ten>-delete`, `<ten>-empty`, `<ten>-item-<id>`, `<ten>-<tên cột>` cho ô nhập, `<ten>-filter-<tên cột>` cho bộ lọc.

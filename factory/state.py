@@ -118,8 +118,11 @@ class Run:
             os.replace(path, self.folder / "spec.sua-tay.json")
         write_json(path, spec)
         old = self.data.get("shown_spec")
-        if old and old | {"color": None} != spec | {"color": None}:  # để người dùng xem bản mới khác gì
+        if old and old | {"color": None, "style": None} != spec | {"color": None, "style": None}:  # để người dùng xem bản mới khác gì
             self.data["previous_spec"] = old
+            history = list(self.data.get("spec_history") or [])
+            history.append({"version": self.data["spec_version"], "spec": old})
+            self.data["spec_history"] = history[-20:]
         self.data.update(spec_version=self.data["spec_version"] + 1, spec_hash=None, shown_spec=spec)
         self.set("needs_approval")
 
@@ -127,6 +130,11 @@ class Run:
         """Đổi màu trong đặc tả đang chờ duyệt. Không động tới chức năng nào nên không cần gọi model."""
         self.check_shown()
         self.set_spec(self.spec() | {"color": name})
+
+    def set_style(self, name):
+        """Đổi phong cách hình khối trong đặc tả đang chờ duyệt. Không động tới chức năng nào nên không cần gọi model."""
+        self.check_shown()
+        self.set_spec(self.spec() | {"style": name})
 
     def _plan(self, spec):
         """Chức năng đã xong và không đổi đặc tả thì giữ, còn lại làm từ đầu."""

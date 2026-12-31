@@ -14,7 +14,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from factory import process, shots
+from factory import process, shots, system
 from factory.report import scrub
 from factory.run_report import MOCK_NOTE
 from factory.state import RUNS, Run, RunError
@@ -23,15 +23,23 @@ from factory.web.plain import plain
 
 ROOT = Path(__file__).parents[2]
 STATIC = Path(__file__).with_name("static")
-FILES = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"), "/app.js": ("app.js", "text/javascript"),
-         "/icon.svg": ("icon.svg", "image/svg+xml")}
+FILES = {
+    "/": ("index.html", "text/html"),
+    "/app.css": ("app.css", "text/css"),
+    "/app.js": ("app.js", "text/javascript"),
+    "/dom.js": ("dom.js", "text/javascript"),
+    "/dialogs.js": ("dialogs.js", "text/javascript"),
+    "/pages.js": ("pages.js", "text/javascript"),
+    "/run.js": ("run.js", "text/javascript"),
+    "/icon.svg": ("icon.svg", "image/svg+xml"),
+}
 MAX_BODY = 100_000
 RUN_ID = r"\d{8}-\d{6}(?:-\d+)?"
 
 # Lệnh được phép gọi từ web: các tham số của nó. Tham số chữ luôn viết --tên=giá trị để không bị hiểu thành tùy chọn khác.
 LONG = {"new": ("request", "agent"), "revise": ("note",), "approve": (), "resume": ("redo-tests", "cancel-fix"),
         "fix": ("feature", "note", "finding", "ui-finding"), "review": (), "shots": ()}
-SHORT = {"accept": (), "color": ("name",), "report": ()}
+SHORT = {"accept": (), "color": ("name",), "style": ("name",), "report": (), "tweak": ("patch-json",)}
 FREE = ("shots",)  # không gọi model và không có --yes
 ENV = {"PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
 
@@ -50,7 +58,7 @@ def command(name, run_id, options, yes=False):
         if value is True:
             args.append(f"--{key}")
         elif isinstance(value, str) and "\0" not in value and len(value) <= 20_000:
-            args.append(value if name == "color" else f"--{key}={value}")
+            args.append(value if name in ("color", "style") else f"--{key}={value}")
         elif value is not False:
             raise RunError("Yêu cầu không hợp lệ")
     return args + ["--yes"] * (yes and name in LONG and name not in FREE)
@@ -60,6 +68,20 @@ def seal(name, run_id, options):
     """Mã của đúng việc đã cho người dùng xem trước. Lệnh, lần chạy hoặc trạng thái của nó đổi thì mã đổi theo."""
     state = Run.load(RUNS, run_id).data if name != "new" else None
     return hashlib.sha256(json.dumps([name, run_id, options, state], sort_keys=True).encode()).hexdigest()
+
+
+def seal_system(action, run_ids):
+    """Mã xác nhận gắn với đúng danh sách lần chạy và trạng thái của chúng cho thao tác dọn/xóa."""
+    if action not in ("clean", "delete") or not isinstance(run_ids, list) or not run_ids:
+        raise RunError("Yêu cầu không hợp lệ")
+    cleaned = sorted(dict.fromkeys(run_ids))
+    states = []
+    for run_id in cleaned:
+        if not isinstance(run_id, str) or not re.fullmatch(RUN_ID, run_id):
+            raise RunError("Mã lần chạy không hợp lệ")
+        run = Run.load(RUNS, run_id)
+        states.append([run.id, run.data["agent"], run.data["status"]])
+    return hashlib.sha256(json.dumps(["system", action, states], sort_keys=True).encode()).hexdigest()
 
 
 def quick(args):
@@ -78,11 +100,21 @@ def summary(text):
     return text + "\nApp này chạy thử bằng agent giả, nên không gọi model thật và không tốn lượt." * mock
 
 
+def _human_bytes(num):
+    if num >= 1024 ** 3:
+        return f"{num / 1024 ** 3:.2f} GB"
+    if num >= 1024 ** 2:
+        return f"{num / 1024 ** 2:.1f} MB"
+    if num >= 1024:
+        return f"{num / 1024:.0f} KB"
+    return f"{num} B"
+
+
 class Background:
     """Một chương trình chạy nền, dừng được cùng mọi tiến trình con."""
 
-    def __init__(self, args, log):
-        self.log, self.code, self.stopped = log, None, False
+    def __init__(self, args, log, on_done=None):
+        self.log, self.code, self.stopped, self._on_done = log, None, False, on_done
         self._ready, self._process = threading.Event(), None
         self._thread = threading.Thread(target=self._run, args=(args,), daemon=True)
         self._thread.start()
@@ -90,7 +122,6 @@ class Background:
 
     def _run(self, args):
         try:
-            # Lệnh của factory cần API key trong biến môi trường, nếu người dùng đặt ở đó thay vì trong .env.
             with process.background(args, log=self.log, cwd=ROOT, env=dict(os.environ) | ENV) as self._process:
                 self._ready.set()
                 self.code = self._process.wait()
@@ -98,6 +129,8 @@ class Background:
             self.code = -1
         finally:
             self._ready.set()
+            if self._on_done:
+                self._on_done()
 
     @property
     def running(self):
@@ -106,7 +139,7 @@ class Background:
     def stop(self):
         self.stopped = True
         if self._process and self.running:
-            self._process.kill()  # rời khối with thì các tiến trình con cũng dừng
+            self._process.kill()
         self._thread.join(20)
 
     def lines(self, count=400):
@@ -122,6 +155,26 @@ class Factory:
     def __init__(self):
         self.lock = threading.RLock()
         self.work, self.about, self.open, self.trial = None, {}, None, None
+        self.closing = threading.Event()
+        self._cond = threading.Condition()
+        self._seq = 0
+
+    def bump(self):
+        with self._cond:
+            self._seq += 1
+            self._cond.notify_all()
+
+    def wait_change(self, seen_seq, timeout):
+        with self._cond:
+            if self._seq == seen_seq and not self.closing.is_set():
+                self._cond.wait(timeout)
+            return self._seq
+
+    def shutdown(self):
+        self.closing.set()
+        self.bump()
+        self.stop()
+        self.close()
 
     def _log(self, name):
         folder = RUNS / "web-logs"
@@ -149,10 +202,11 @@ class Factory:
             if self.work and self.work.running:
                 raise RunError("Đang có việc khác chạy. Đợi xong hoặc dừng việc đó trước")
             if self.trial and self.trial["run_id"] == run_id:
-                self.close()  # app đang mở thì factory không thay file được
+                self.close()
             self.about = {"id": time.time_ns(), "command": name, "run_id": run_id if name != "new" else None, "started": time.time(),
                           "before": {p.name for p in RUNS.glob("2*")} if RUNS.is_dir() else set()}
-            self.work = Background(args, self._log(name))
+            self.work = Background(args, self._log(name), on_done=self.bump)
+            self.bump()
             return {"ok": True, "id": self.about["id"]}
 
     def stop(self):
@@ -161,6 +215,7 @@ class Factory:
                 self.work.stop()
                 if self.about["run_id"]:
                     shots.clean(RUNS / self.about["run_id"] / "app")
+                self.bump()
         return {"ok": True}
 
     def try_app(self, run_id):
@@ -174,13 +229,14 @@ class Factory:
             with socket.socket() as sock:
                 sock.bind(("127.0.0.1", 0))
                 port = sock.getsockname()[1]
-            self.open = Background([sys.executable, "-m", "factory.cli", "start", run_id, "--port", str(port)], self._log("start"))
+            self.open = Background([sys.executable, "-m", "factory.cli", "start", run_id, "--port", str(port)], self._log("start"), on_done=self.bump)
             for _ in range(80):
                 if not self.open.running:
                     break
                 try:
                     socket.create_connection(("127.0.0.1", port), 0.5).close()
                     self.trial = {"run_id": run_id, "url": f"http://127.0.0.1:{port}"}
+                    self.bump()
                     return {"ok": True, **self.trial}
                 except OSError:
                     time.sleep(0.25)
@@ -190,9 +246,12 @@ class Factory:
 
     def close(self):
         with self.lock:
+            had = self.open is not None or self.trial is not None
             if self.open:
                 self.open.stop()
             self.open = self.trial = None
+            if had:
+                self.bump()
         return {"ok": True}
 
     def opened(self):
@@ -200,6 +259,10 @@ class Factory:
             if self.open and not self.open.running:
                 self.open = self.trial = None
             return self.trial
+
+    def active_run_id(self):
+        job = self.job()
+        return job["run_id"] if job and job["running"] else None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -209,14 +272,20 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def send(self, status, body, kind="application/json"):
-        data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
-        self.send_response(status)
-        self.send_header("Content-Type", kind + ("" if kind.startswith("image") else "; charset=utf-8"))
-        self.send_header("Content-Length", str(len(data)))
+    def _security_headers(self):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+
+    def send(self, status, body, kind="application/json", extra_headers=None):
+        data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
+        self.send_response(status)
+        binary = kind.startswith(("image", "application/zip"))
+        self.send_header("Content-Type", kind + ("" if binary else "; charset=utf-8"))
+        self.send_header("Content-Length", str(len(data)))
+        self._security_headers()
+        for k, v in (extra_headers or {}).items():
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(data)
 
@@ -232,8 +301,34 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, work())
         except RunError as error:
             self.send(409, {"error": str(error)})
-        except Exception as error:  # trang vẫn phải chạy tiếp, nên chỉ báo tên lỗi
+        except Exception as error:
             self.send(500, {"error": f"Lỗi trong máy chủ: {type(error).__name__}"})
+
+    def _sse(self):
+        """Đẩy cập nhật trạng thái thời gian thực (SSE). Tự đóng khi mất kết nối hoặc máy chủ tắt."""
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Connection", "close")
+        self._security_headers()
+        self.end_headers()
+        self.close_connection = True
+        last_payload, seq, last_ping = None, -1, time.monotonic()
+        try:
+            while not self.factory.closing.is_set():
+                payload = json.dumps(self.state(), ensure_ascii=False)
+                if payload != last_payload:
+                    self.wfile.write(f"event: state\ndata: {payload}\n\n".encode("utf-8"))
+                    self.wfile.flush()
+                    last_payload = payload
+                    last_ping = time.monotonic()
+                elif time.monotonic() - last_ping >= 15:
+                    self.wfile.write(b": keepalive\n\n")
+                    self.wfile.flush()
+                    last_ping = time.monotonic()
+                running = bool(self.factory.job() and self.factory.job()["running"])
+                seq = self.factory.wait_change(seq, 0.75 if running else 2.5)
+        except (OSError, BrokenPipeError, ConnectionError):
+            pass
 
     def do_GET(self):
         if not self.local():
@@ -248,6 +343,26 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, file.read_bytes(), "image/jpeg") if file.is_file() else self.send(404, {"error": "Không có ảnh"})
         if path == "/api/state":
             return self.answer(self.state)
+        if path == "/api/events":
+            return self._sse()
+        if path == "/api/stats":
+            return self.answer(view.dashboard_stats)
+        if path == "/api/system":
+            return self.answer(lambda: {
+                "doctor": system.doctor(),
+                "storage": system.storage_summary(RUNS, self.factory.active_run_id()),
+            })
+        if path == "/api/system/doctor":
+            return self.answer(system.doctor)
+        if path == "/api/system/storage":
+            return self.answer(lambda: system.storage_summary(RUNS, self.factory.active_run_id()))
+        exported = re.fullmatch(rf"/api/export/({RUN_ID})", path)
+        if exported:
+            try:
+                filename, blob = system.export_app_zip(Run.load(RUNS, exported[1]))
+            except RunError as error:
+                return self.send(409, {"error": str(error)})
+            return self.send(200, blob, "application/zip", {"Content-Disposition": f'attachment; filename="{filename}"'})
         run = re.fullmatch(rf"/api/runs/({RUN_ID})", path)
         if run:
             return self.answer(lambda: view.detail(run[1], self.factory.job(), self.factory.opened()))
@@ -255,13 +370,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def state(self):
         job = self.factory.job()
-        return {"runs": view.runs(job), "job": job, "trial": self.factory.opened(), "palettes": view.palettes()}
+        return {"runs": view.runs(job), "job": job, "trial": self.factory.opened(), "palettes": view.palettes(), "styles": view.styles(), "quota": view.last_quota()}
 
     def do_POST(self):
         length = self.headers.get("Content-Length", "")
         if not self.local() or self.headers.get("X-Factory") != "1" or not length.isdigit() or int(length) > MAX_BODY:
             if length.isdigit() and int(length) <= MAX_BODY:
-                self.rfile.read(int(length))  # chưa đọc hết mà đóng thì Windows có lúc cắt luôn câu trả lời
+                self.rfile.read(int(length))
             self.close_connection = True
             return self.send(403, {"error": "Yêu cầu bị từ chối"})
         try:
@@ -274,9 +389,14 @@ class Handler(BaseHTTPRequestHandler):
             "/api/start": lambda: self.factory.start(name, run_id, options, data.get("confirm")),
             "/api/quick": lambda: self.quick(name, run_id, options),
             "/api/mark": lambda: self.mark(run_id, data.get("name"), data.get("hidden")),
+            "/api/quota": lambda: {"time": datetime.now().isoformat(timespec="seconds"), "left": limits.remaining()},
             "/api/stop": self.factory.stop,
             "/api/try": lambda: self.factory.try_app(run_id),
             "/api/close": self.factory.close,
+            "/api/open-folder": lambda: self.open_folder(run_id),
+            "/api/system/preview": lambda: self.system_preview(data.get("action"), data.get("run_ids")),
+            "/api/system/clean": lambda: self.system_clean(data.get("run_ids"), data.get("confirm")),
+            "/api/system/delete": lambda: self.system_delete(data.get("run_ids"), data.get("confirm")),
         }
         work = works.get(self.path)
         return self.answer(work) if work else self.send(404, {"error": "Không có trang này"})
@@ -286,9 +406,9 @@ class Handler(BaseHTTPRequestHandler):
         if name not in LONG or name in FREE:
             raise RunError("Yêu cầu không hợp lệ")
         args = command(name, run_id, options)
-        confirm = seal(name, run_id, options)  # lấy trước khi đọc bản xem trước, đổi trong lúc đó thì mã không khớp nữa
+        confirm = seal(name, run_id, options)
         mock = options.get("agent") == "mock" if name == "new" else Run.load(RUNS, run_id).data["agent"] == "mock"
-        if mock and name in ("new", "revise"):  # với agent giả, hai lệnh này chạy luôn chứ không xem trước
+        if mock and name in ("new", "revise"):
             return {"text": "Chạy thử bằng bài soạn sẵn, không gọi model và không tốn lượt.", "confirm": confirm}
         if options.get("cancel-fix"):
             return {"text": "Bỏ việc sửa đang làm dở và giữ bản cũ. Không gọi model.", "confirm": confirm}
@@ -302,7 +422,9 @@ class Handler(BaseHTTPRequestHandler):
     def mark(self, run_id, name, hidden):
         if not isinstance(run_id, str) or not re.fullmatch(RUN_ID, run_id):
             raise RunError("Mã lần chạy không hợp lệ")
-        return view.mark(run_id, name, hidden)
+        out = view.mark(run_id, name, hidden)
+        self.factory.bump()
+        return out
 
     def quick(self, name, run_id, options):
         if name not in SHORT:
@@ -310,12 +432,64 @@ class Handler(BaseHTTPRequestHandler):
         code, text = quick(command(name, run_id, options))
         if code:
             raise RunError(plain(text, view.titles_of(run_id)) or "Lệnh bị lỗi")
+        self.factory.bump()
         return {"text": text}
+
+    def open_folder(self, run_id):
+        if not isinstance(run_id, str) or not re.fullmatch(RUN_ID, run_id):
+            raise RunError("Mã lần chạy không hợp lệ")
+        return system.open_folder(Run.load(RUNS, run_id))
+
+    def system_preview(self, action, run_ids):
+        token = seal_system(action, run_ids)
+        summary_data = system.storage_summary(RUNS, self.factory.active_run_id())
+        by_id = {r["id"]: r for r in summary_data["runs"]}
+        picked = [by_id[i] for i in dict.fromkeys(run_ids) if i in by_id]
+        if not picked:
+            raise RunError("Không có mục hợp lệ để thao tác")
+        if action == "clean":
+            for r in picked:
+                if not r["cleanable"]:
+                    raise RunError(f"App {r['name']} không có bộ nhớ đệm để dọn hoặc đang chạy")
+            freed = sum(r["cache_bytes"] for r in picked)
+            text = f"Sẽ dọn thư viện cài sẵn và bản build tạm (node_modules, dist, .expo) của {len(picked)} lần chạy, giải phóng khoảng {_human_bytes(freed)}. Mã nguồn app, dữ liệu và nhật ký được giữ nguyên."
+            return {"text": text, "confirm": token, "bytes": freed, "count": len(picked)}
+        for r in picked:
+            if not r["deletable"]:
+                raise RunError(f"Chỉ xóa vĩnh viễn được bản chạy thử hoặc yêu cầu đã dừng ({r['name']} là app thật)")
+        freed = sum(r["total_bytes"] for r in picked)
+        names = ", ".join(r["name"] for r in picked[:5]) + ("..." if len(picked) > 5 else "")
+        text = f"Sẽ xóa vĩnh viễn {len(picked)} mục ({names}), giải phóng khoảng {_human_bytes(freed)}. Không thể hoàn tác."
+        return {"text": text, "confirm": token, "bytes": freed, "count": len(picked)}
+
+    def system_clean(self, run_ids, confirm):
+        if confirm != seal_system("clean", run_ids):
+            raise RunError("Trạng thái lưu trữ vừa thay đổi sau khi xem trước. Hãy xem lại rồi bấm lại")
+        if self.factory.opened() and self.factory.opened()["run_id"] in run_ids:
+            self.factory.close()
+        res = system.clean_cache(RUNS, run_ids, self.factory.active_run_id())
+        self.factory.bump()
+        return {"ok": True, **res, "freed_text": _human_bytes(res["freed_bytes"])}
+
+    def system_delete(self, run_ids, confirm):
+        if confirm != seal_system("delete", run_ids):
+            raise RunError("Trạng thái lưu trữ vừa thay đổi sau khi xem trước. Hãy xem lại rồi bấm lại")
+        if self.factory.opened() and self.factory.opened()["run_id"] in run_ids:
+            self.factory.close()
+        res = system.delete_runs(RUNS, run_ids, self.factory.active_run_id())
+        self.factory.bump()
+        return {"ok": True, **res, "freed_text": _human_bytes(res["freed_bytes"])}
 
 
 class Server(ThreadingHTTPServer):
-    allow_reuse_address = False  # trên Windows, bật lên thì hai trang cùng chiếm được một cổng
+    allow_reuse_address = False
     daemon_threads = True
+
+    def shutdown(self):
+        if hasattr(self.RequestHandlerClass, "factory") and self.RequestHandlerClass.factory:
+            self.RequestHandlerClass.factory.closing.set()
+            self.RequestHandlerClass.factory.bump()
+        super().shutdown()
 
 
 def make_server(port):
@@ -335,7 +509,7 @@ def serve(port, show=False):
         server = make_server(port)
     except OSError:
         print(f"Cổng {port} đang được dùng. Trang factory có thể đã mở sẵn tại http://127.0.0.1:{port}, hoặc chọn cổng khác bằng --port")
-        if show and _is_ours(port):  # bấm đúp lần nữa thì chỉ mở lại trang
+        if show and _is_ours(port):
             webbrowser.open(f"http://127.0.0.1:{port}")
             return 0
         return 1
@@ -347,7 +521,5 @@ def serve(port, show=False):
     except KeyboardInterrupt:
         pass
     finally:
-        factory = server.RequestHandlerClass.factory
-        factory.stop()
-        factory.close()
+        server.RequestHandlerClass.factory.shutdown()
         server.server_close()

@@ -6,8 +6,8 @@ from statistics import median
 from factory import audit
 from factory.state import Run, RunError
 
-STEPS = {"tester": "viết test", "test_checks": "thử bài test", "coder": "viết code", "checks": "build và chạy test", "review": "soát code"}
-APP_STEPS = {"release": "kiểm tra bản giao", "shots": "chụp màn hình", "review_ui": "soát giao diện"}
+STEPS = {"tester": "viết test", "test_checks": "thử bài test", "coder": "viết code", "checks": "build và chạy test", "review": "kiểm tra lại code"}
+APP_STEPS = {"release": "kiểm tra bản giao", "shots": "chụp màn hình", "review_ui": "kiểm tra lại giao diện"}
 HISTORY, FRESH = 10, 60  # số lần chạy lấy làm mẫu, số giây giữ kết quả
 # Bước ngắn hoặc gần như không phụ thuộc vào app. Chưa có mẫu thì dùng số này, để không mất cả phần ước tính.
 GUESS = {"prepare": 80, "release": 80, "review": 15, "shots": 30, "review_ui": 15}

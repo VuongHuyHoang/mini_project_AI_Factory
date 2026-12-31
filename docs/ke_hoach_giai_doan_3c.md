@@ -44,6 +44,15 @@ Mục tiêu: app do factory tạo ra đẹp và dễ dùng hơn, có agent soát
 - **Bộ khung:** `List` tự có ô tìm kiếm khi hơn 10 mục và nút xem thêm khi hơn 50 mục. App vẫn tải cả danh sách một lần, nên chưa hợp với danh sách hàng nghìn mục.
 - **Phong cách:** lấy từ [template trên Refero](https://styles.refero.design/style/faec4b0c-cf93-4150-97de-0a8e7eed1840): nền chàm đậm, nút xanh tím, nút phụ trắng, bo góc lớn, tiêu đề rất đậm, khung bày ảnh. Không lấy logo, nhân vật 3D, font riêng và nền tối cho phần đọc.
 
+## Việc 6. Bố cục dễ hiểu hơn
+
+Lý do: cột trái liệt kê từng lần chạy (15 dòng, chỉ 3 app thật), và mỗi app có 6 tab không cho biết nên xem gì trước.
+
+- **Cột trái:** Trang chính, App của tôi, Bản chạy thử, Đã dừng đã ẩn, Hướng dẫn. Mỗi app một dòng và một dấu trạng thái. App trùng tên thì thêm giờ tạo.
+- **Trang chính:** việc cần người dùng làm, việc đang chạy, app đã dùng được, hạn mức. Hạn mức lấy từ nhật ký gần nhất, bấm Đọc lại thì hỏi Antigravity CLI, không gọi model.
+- **Trang app:** 4 bước Mô tả app, Viết app, Dùng thử, Duyệt. Trang tự mở bước đang làm. Ảnh, góp ý và yêu cầu sửa nằm chung ở bước Dùng thử. Bảng từng bước, nhật ký, số lần gọi nằm trong Chi tiết kỹ thuật.
+- **Chữ:** trên trang gọi đặc tả là "mô tả app", review là "kiểm tra lại". Lệnh CLI và code giữ tên cũ.
+
 ## Chưa làm
 
 Chạy nhiều app cùng lúc, tự duyệt thay người dùng, giao diện tối, mở trang factory cho máy khác truy cập.

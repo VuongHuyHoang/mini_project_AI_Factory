@@ -12,7 +12,7 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 
 from factory import workspace
-from factory.palettes import DEFAULT, PALETTES
+from factory.palettes import DEFAULT, DEFAULT_STYLE, PALETTES, STYLES
 from factory.report import cell
 
 SCHEMA = Path(__file__).with_name("schemas") / "spec.schema.json"
@@ -184,6 +184,47 @@ def linked(spec):
 
 def spec_hash(spec):
     return hashlib.sha256(json.dumps(spec, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def apply_tweak(spec, patch):
+    """Áp dụng chỉnh sửa hiển thị không cần gọi model (tên app, mô tả, tên chức năng, nhãn trường).
+
+    Chỉ cho đổi chữ hiển thị, không đổi tên kỹ thuật, kiểu, quan hệ hay quyền. Trả về (spec mới, các lỗi).
+    """
+    if not isinstance(patch, dict):
+        return None, ["Nội dung chỉnh sửa phải là object JSON"]
+    updated = json.loads(json.dumps(spec))
+    if "app_name" in patch:
+        if not isinstance(patch["app_name"], str):
+            return None, ["app_name phải là chữ"]
+        updated["app_name"] = " ".join(patch["app_name"].split())
+    if "summary" in patch:
+        if not isinstance(patch["summary"], str):
+            return None, ["summary phải là chữ"]
+        updated["summary"] = " ".join(patch["summary"].split())
+    if "features" in patch:
+        if not isinstance(patch["features"], dict):
+            return None, ["features phải là object theo tên chức năng"]
+        by_name = {f["name"]: f for f in updated["features"]}
+        for name, changes in patch["features"].items():
+            if name not in by_name or not isinstance(changes, dict):
+                return None, [f"Không có chức năng {name!r}"]
+            feature = by_name[name]
+            for key in ("title", "description"):
+                if key in changes:
+                    if not isinstance(changes[key], str):
+                        return None, [f"{name}.{key} phải là chữ"]
+                    feature[key] = " ".join(changes[key].split())
+            if "fields" in changes:
+                if not isinstance(changes["fields"], dict):
+                    return None, [f"{name}.fields phải là object theo tên trường"]
+                fields = {f["name"]: f for f in feature["fields"]}
+                for fname, label in changes["fields"].items():
+                    if fname not in fields or not isinstance(label, str):
+                        return None, [f"Không có trường {name}.{fname}"]
+                    fields[fname]["label"] = " ".join(label.split())
+    checked = parse_spec(json.dumps(updated, ensure_ascii=False))
+    return checked.data, checked.messages
 
 
 # ── Tiêu chí đạt ────────────────────────────────────────────────────────
@@ -515,7 +556,7 @@ KINDS = {"text": "chữ", "integer": "số nguyên", "boolean": "bật tắt", "
 
 def describe(spec):
     lines = [f"# {spec['app_name']}", "", spec["summary"], "", "Có sẵn: đăng ký, đăng nhập, đăng xuất, vai trò admin và nhân viên.",
-             f"Màu của app: {PALETTES[spec.get('color', DEFAULT)]['label']}."]
+             f"Màu của app: {PALETTES[spec.get('color', DEFAULT)]['label']}. Phong cách: {STYLES[spec.get('style', DEFAULT_STYLE)]['label']}."]
     for number, feature in enumerate(linked(spec), 1):
         who = "Chỉ người tạo xem được" if feature["visibility"] == "private" else "Mọi người xem được, chỉ người tạo sửa được"
         parent = feature.get("parent_feature")

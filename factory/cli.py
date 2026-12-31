@@ -3,17 +3,18 @@
 Lệnh có gọi model thật cần --yes. Không có --yes thì chỉ báo số lần gọi tối đa.
 """
 import argparse
+import json
 import re
 import sys
 
-from factory import analyst, architect, audit, process, reviewer, run_report, shots, stats, ui_reviewer
+from factory import analyst, architect, audit, process, reviewer, run_report, shots, stats, system, ui_reviewer
 from factory.agents.antigravity import AntigravityAgent
 from factory.agents.mock import MockAgent, MockAnalyst, MockEyes, MockReviewer
 from factory.orchestrator import CALLS_PER_FEATURE, MAX_CODER, MAX_TESTER, build, cancel_fix, start_fix
-from factory.palettes import PALETTES
+from factory.palettes import PALETTES, STYLES
 from factory.probe.run import REPORTS, ready
 from factory.report import scrub, write_report
-from factory.spec import describe
+from factory.spec import apply_tweak, describe
 from factory.state import RUNS, STATUS, Run, RunError, only_one
 from src.runner.base import RunnerError
 from src.runner.model_runner import get_runner
@@ -126,6 +127,61 @@ def cmd_color(args):
         audit.write(run, "color", decision=args.name)
     print(f"Màu của app: {PALETTES[args.name]['label']}")
     return 0
+
+
+def cmd_style(args):
+    with only_one(RUNS):
+        run = Run.load(RUNS, args.run_id)
+        need(run, "style", "needs_approval")
+        run.set_style(args.name)
+        audit.write(run, "style", decision=args.name)
+    print(f"Phong cách của app: {STYLES[args.name]['label']}")
+    return 0
+
+
+def _collect_strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _collect_strings(item)
+
+
+def cmd_tweak(args):
+    """Chỉnh sửa nhanh tên app, mô tả, tên chức năng và nhãn trường khi đang chờ duyệt, không gọi model."""
+    try:
+        patch = json.loads(args.patch_json)
+    except ValueError:
+        raise RunError("Dữ liệu chỉnh sửa không phải JSON hợp lệ") from None
+    joined = "\n".join(s for s in _collect_strings(patch) if s.strip())
+    if joined:
+        prepared = analyst.prepare(joined)
+        if prepared.text is None:
+            raise RunError(f"Dừng: {prepared.reason}")
+        if prepared.findings:
+            raise RunError("Nội dung chỉnh sửa có dữ liệu nhạy cảm, hãy dùng chữ thông thường")
+    with only_one(RUNS):
+        run = Run.load(RUNS, args.run_id)
+        need(run, "tweak", "needs_approval")
+        run.check_shown()
+        updated, problems = apply_tweak(run.spec(), patch)
+        if updated is None:
+            raise RunError("Không lưu được chỉnh sửa: " + "; ".join(problems[:5]))
+        if updated != run.spec():
+            run.set_spec(updated)
+            audit.write(run, "tweak", decision="updated")
+    print("Đã cập nhật mô tả app mà không gọi model.")
+    return 0
+
+
+def cmd_doctor(args):
+    report = system.doctor()
+    marks = {"ok": "[ĐẠT]", "warn": "[CẢNH BÁO]", "error": "[LỖI]"}
+    for item in report["items"]:
+        print(f"{marks[item['status']]:<11} {item['name']}: {item['detail']}")
+        if item["hint"]:
+            print(f"            -> {item['hint']}")
+    return 1 if report["summary"]["error"] else 0
 
 
 def _guard(run, prepared):
@@ -409,6 +465,9 @@ def main(argv=None):
     new.add_argument("--agent", choices=("real", "mock"), default="real", help="mock chạy cả luồng bằng bài soạn sẵn")
     add("revise", cmd_revise, "yêu cầu sửa đặc tả", yes=True).add_argument("--note", required=True)
     add("color", cmd_color, "đổi màu của app khi đang duyệt đặc tả, không gọi model").add_argument("name", choices=PALETTES)
+    add("style", cmd_style, "đổi phong cách hình khối của app khi đang duyệt đặc tả, không gọi model").add_argument("name", choices=STYLES)
+    add("tweak", cmd_tweak, "sửa tên và nhãn hiển thị của đặc tả khi đang chờ duyệt, không gọi model").add_argument("--patch-json", required=True)
+    add("doctor", cmd_doctor, "kiểm tra môi trường, phần mềm và cấu hình an toàn", run_id=False)
     add("shots", cmd_shots, "chụp các màn hình của app đã đạt, không gọi model")
     add("approve", cmd_approve, "duyệt đặc tả và bắt đầu viết code", yes=True)
     resume = add("resume", cmd_resume, "chạy tiếp từ chỗ dừng", yes=True)

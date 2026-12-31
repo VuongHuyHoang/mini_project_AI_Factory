@@ -3,7 +3,7 @@ import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { request } from "../../../src/api";
 import { Parts } from "../../../src/parts";
-import { Button, DeleteButton, ErrorText, Field, Form, Loading, Screen } from "../../../src/ui";
+import { ActionRow, Button, DeleteButton, ErrorText, Field, Form, Loading, Screen } from "../../../src/ui";
 import { useLeave } from "../../../src/useLeave";
 import { useLoad } from "../../../src/useLoad";
 import type { Note } from "./index";
@@ -51,8 +51,10 @@ function NoteForm({ note }: { note?: Note }) {
       <Field label="Tiêu đề" testID="notes-title" value={title} onChangeText={setTitle} maxLength={200} />
       <Field label="Nội dung" testID="notes-body" value={body} onChangeText={setBody} maxLength={10_000} multiline />
       <ErrorText message={error} />
-      <Button title="Lưu" testID="notes-save" onPress={() => send(note ? "PUT" : "POST", { title, body })} />
-      {note && <DeleteButton title="Xóa ghi chú" testID="notes-delete" onConfirm={() => send("DELETE")} />}
+      <ActionRow>
+        <Button title="Lưu" testID="notes-save" icon="save" onPress={() => send(note ? "PUT" : "POST", { title, body })} />
+        {note && <DeleteButton title="Xóa ghi chú" testID="notes-delete" onConfirm={() => send("DELETE")} />}
+      </ActionRow>
     </Form>
   );
 }

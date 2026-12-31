@@ -12,13 +12,15 @@ File này cho biết **đang ở đâu, việc tiếp theo là gì**. Đọc fil
 | 0. Thử nghiệm | Biết Antigravity dùng được, an toàn và tốn bao nhiêu hạn mức | Xong |
 | 1. Bộ khung app | Một app mẫu có API, web, mobile, đăng nhập | Xong phần web; phần Android hoãn |
 | 2. Factory làm app CRUD | Gõ yêu cầu, nhận app quản lý công việc | Xong phần web, người dùng đã duyệt app; phần Android hoãn |
-| 3. Ổn định | Làm được nhiều app khác nhau, có số liệu | Xong phần web, chờ người dùng duyệt app chi tiêu và app góp ý |
+| 3. Ổn định | Làm được nhiều app khác nhau, có số liệu | 3A, 3B xong phần web. 3C còn việc gọi Gemini thật. 3D chưa làm. Chờ người dùng duyệt app chi tiêu và app góp ý |
 | 4. Mạng xã hội | App mạng xã hội doanh nghiệp | Chưa làm, quyết định sau phase 3 |
 | 5. Vận hành | Người khác cài và dùng được theo tài liệu | Chưa làm |
 
 **Dùng factory:** bấm đúp `factory/mo-factory.cmd`, hoặc chạy `python -m factory.web` rồi mở http://127.0.0.1:3300. Mọi thao tác trên trang đều chạy đúng lệnh `python -m factory.cli` tương ứng.
 
-**Việc tiếp theo:** người dùng cho phép gọi Gemini thật để soát giao diện, dùng thử app góp ý, rồi chọn làm phase 4 (mạng xã hội) hoặc sang phase 5.
+**Việc tiếp theo:** làm phase 3D, bắt đầu từ bước 1 (sửa 2 lỗi chặn). Xong 3D mới chọn làm phase 4 (mạng xã hội) hoặc sang phase 5.
+
+**Chưa làm cho tới khi xong bước 1 của 3D:** tạo app mới bằng model thật, và bấm "Dọn bộ nhớ đệm" cho app thật.
 
 **Đang hoãn:** việc 5, chạy trên Android. **Không mở máy ảo Android trên máy này:** ngày 30/12/2026 máy tính tự khởi động lại 2 lần khi mở máy ảo lần thứ hai trong cùng phiên Windows, cả khi Riot Vanguard đã tắt. Chưa rõ nguyên nhân, nghi driver ảo hóa AEHD. Muốn làm tiếp thì dùng điện thoại Android thật.
 
@@ -149,8 +151,46 @@ Chưa có AI factory ở phase này. Mục tiêu là có một nền tốt để
 - [x] Chụp màn hình bằng dữ liệu mẫu (`shots`) và agent soát giao diện, mới chạy bằng mock
 - [x] Trang web của factory: `python -m factory.web`
 - [x] Trang dễ dùng hơn: tiến độ và thời gian còn lại, báo khi xong, danh sách việc cần thử, ảnh cạnh nhận xét, so đặc tả với bản trước, chữ dễ hiểu, hạn mức còn lại, đổi tên, ẩn và tìm app
+- [x] Bố cục trang dễ hiểu hơn: trang chính ghi việc cần làm, cột trái chỉ có app thật, mỗi app đi theo 4 bước
 - [x] Danh sách dài trong app sinh ra tự có ô tìm kiếm và nút xem thêm
 - [ ] Gọi Gemini thật để soát giao diện, tối đa 2 lần gọi mỗi app, chờ người dùng cho phép
+
+**3D, sửa lỗi và chạy chắc hơn (đề xuất):**
+
+Danh sách ý tưởng đầy đủ nằm trong [lộ trình nâng cấp tiếp theo](lo_trinh_nang_cap_tiep_theo.md). Khi hai file khác nhau thì theo file này. Số trong ngoặc là số mục ở file đó.
+
+*Bước 1. Sửa 2 lỗi chặn, không gọi model thật:*
+
+- [ ] App mới luôn hỏng ở bước `types_client`. TypeScript đọc cả bản web đã build (`dist`), mà thư viện icon mới làm một file ở đó tăng từ 37 KB lên 2,5 MB, nên bị tràn stack. Thêm `dist` vào `exclude` của `client/tsconfig.json`, giữ các mục `exclude` có sẵn của Expo
+- [ ] Nạp riêng từng icon thay vì cả thư viện `lucide-react-native`, để app nhẹ hơn
+- [ ] Test kiểm tra kiểu dữ liệu khi đã có `dist`. Test hiện tại kiểm tra trước khi build nên không bắt được lỗi trên
+- [ ] "Dọn bộ nhớ đệm" xóa `dist` nên app không mở được nữa. Giữ lại `dist`, sửa test đang yêu cầu xóa, thêm test dọn xong app vẫn mở được
+
+*Bước 2. Kiểm tra lại và lưu mốc:*
+
+- [ ] Tạo app công việc và app góp ý bằng mock trên bộ khung mới, chạy trọn luồng tới lúc duyệt
+- [ ] Sửa lỗi nhỏ của trang factory: lần chạy bị ngắt vẫn ghi đang chạy nên không dọn hay xóa được, dấu trạng thái ở cột trái mất màu, biểu đồ vẽ sai số 0
+- [ ] Người dùng xem lại và commit
+- [ ] Dọn dung lượng các lần chạy cũ (1.5), người dùng chọn lần nào được dọn
+
+*Bước 3. Gọn prompt rồi chạy thật:*
+
+- [ ] Agent lập trình đọc hợp đồng từ file `HOP_DONG.md` thay vì nhận qua dòng lệnh (1.2)
+- [ ] Bỏ `npm ci` thừa chỉ ở lần kiểm tra bản giao (1.1). Sau mỗi lần agent làm việc vẫn phải chạy, vì nó xóa thay đổi agent lỡ làm trong `node_modules`, mà kiểm tra lockfile không phát hiện được
+- [ ] Tạo 1 app thật trên bộ khung mới (1.4). Báo số lần gọi và chờ người dùng cho phép
+
+*Bước 4. Quy trình chắc hơn:*
+
+- [ ] Sửa lỗi phải có test chứng minh: test hỏng trước khi sửa, đạt sau khi sửa. Hiện agent không đổi gì vẫn được ghi là đã sửa
+- [ ] Tự chạy tiếp khi hạn mức hồi lại
+- [ ] AI hỏi lại tối đa 3 câu trước khi viết đặc tả
+
+**3D xong khi:**
+
+- Hai lỗi chặn đều có test, và test đó hỏng khi bỏ phần sửa.
+- App công việc và app góp ý chạy trọn luồng bằng mock trên bộ khung mới.
+- Một app thật trên bộ khung mới đạt toàn bộ test.
+- Lệnh `fix` không ghi "đã sửa" khi chưa có test chứng minh.
 
 **3A xong khi:**
 
@@ -165,6 +205,7 @@ Chưa có AI factory ở phase này. Mục tiêu là có một nền tốt để
 Mỗi chức năng đi trọn API, web, mobile, test rồi mới làm chức năng sau.
 
 - [ ] Viết kế hoạch chi tiết, người dùng duyệt đặc tả
+- [ ] Thêm vào bộ khung và đặc tả: nhóm có thành viên và quyền xem theo nhóm (2.1), hồ sơ 1-1 theo người dùng (2.2)
 - [ ] Hồ sơ nhân viên
 - [ ] Bài viết và bảng tin
 - [ ] Bình luận
@@ -177,7 +218,7 @@ Mỗi chức năng đi trọn API, web, mobile, test rồi mới làm chức nă
 - Thao tác chính chạy được trên Android.
 - Test xác nhận người ngoài nhóm không đọc được bài trong nhóm.
 
-Không gồm: nhắn tin, thông báo đẩy, tải ảnh lên.
+Không gồm: nhắn tin, thông báo đẩy, tải ảnh lên. Lộ trình nâng cấp có đề xuất tải ảnh (2.4), người dùng chưa quyết định.
 
 ## Phase 5: Vận hành
 
@@ -185,13 +226,18 @@ Phase này chưa có trong bản thiết kế đã duyệt, được thêm vì n
 
 "Vận hành" ở đây nghĩa là chạy ổn định trên máy cá nhân, chưa phải đưa lên internet.
 
-- [ ] Lệnh kiểm tra môi trường: thiếu phần mềm hoặc cài đặt nào thì báo cách sửa
+- [x] Lệnh kiểm tra môi trường: thiếu phần mềm hoặc cài đặt nào thì báo cách sửa (`python -m factory.cli doctor`, và trang Hệ thống)
 - [ ] Hiện hạn mức còn lại trước khi chạy, cảnh báo khi có thể không đủ
-- [ ] Dọn các lần chạy cũ, luôn hỏi trước khi xóa
+- [ ] Dọn các lần chạy cũ, luôn hỏi trước khi xóa. Đã có ở trang Hệ thống, còn lỗi ghi ở bước 1 của 3D
 - [ ] Phiên bản Antigravity CLI đã thử, và cách kiểm tra lại khi CLI cập nhật
 - [ ] Hướng dẫn cài, dùng và xử lý lỗi thường gặp
 - [ ] Cập nhật README và `docs/ai_attribution.md`, phần do người làm để người dùng tự điền
 - [ ] Kịch bản demo
+
+**Giới hạn khi làm các ý tưởng về sau:**
+
+- Agent lập trình dự phòng (3.2): chỉ dùng nguồn miễn phí, không dùng đăng nhập Antigravity trong công cụ khác.
+- Sandbox Docker hoặc WSL2 (4.3): để cuối cùng, chỉ làm khi người dùng yêu cầu, vì người dùng từng từ chối thử sandbox.
 
 **Xong khi:**
 
@@ -224,8 +270,10 @@ Phase này chưa có trong bản thiết kế đã duyệt, được thêm vì n
 | 31/12/2026 | Phase 3C: trang factory kiểu danh sách và chi tiết, nền sáng; app chung khung, riêng màu; agent soát giao diện chỉ góp ý | Người dùng |
 | 31/12/2026 | Làm cả 3 nhóm cải thiện trải nghiệm, trang factory lấy phong cách từ một template trên Refero | Người dùng |
 | 31/12/2026 | Chỉ dùng nền chàm đậm cho danh sách app và khung đầu trang, phần đọc giữ nền sáng như đã chọn trước đó | Claude Code đề xuất |
+| 31/12/2026 | Thấy trang khó hiểu, nhất là cột trái. Duyệt làm cả 3 phần: gọn cột trái, thêm trang chính, trang app theo 4 bước | Người dùng |
+| 31/12/2026 | Ghi phase 3D vào lộ trình. Nội dung và thứ tự do Claude Code đề xuất, chưa duyệt làm | Người dùng yêu cầu ghi |
 
 ## Câu hỏi còn mở
 
 - Mục đích là demo và học, hay dùng thật? AI đang hiểu là demo và học.
-- Có cần nhắn tin, thông báo hoặc tải ảnh trong mạng xã hội không?
+- Có cần nhắn tin, thông báo hoặc tải ảnh trong mạng xã hội không? Riêng tải ảnh đã có đề xuất ở mục 2.4 của lộ trình nâng cấp.

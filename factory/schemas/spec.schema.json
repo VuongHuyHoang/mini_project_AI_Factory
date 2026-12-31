@@ -14,7 +14,11 @@
   "properties": {
     "color": {
       "description": "Bộ màu của app, xem factory/palettes.py. Không có thì là xanh-la.",
-      "enum": ["xanh-la", "xanh-duong", "cam", "do-man", "tim", "xam"]
+      "enum": ["xanh-la", "xanh-duong", "cham", "ngoc-lam", "cam", "do-man", "tim", "xam"]
+    },
+    "style": {
+      "description": "Phong cách hình khối của app, xem factory/palettes.py. Không có thì là soft.",
+      "enum": ["soft", "compact", "crisp"]
     },
     "app_name": {
       "type": "string",

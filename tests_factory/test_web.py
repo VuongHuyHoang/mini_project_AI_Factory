@@ -331,3 +331,129 @@ def test_mo_san_trang_va_mo_lai_khi_da_chay(web, monkeypatch, capsys):
 def test_file_bam_dup():
     text = (Path(server.__file__).parents[1] / "mo-factory.cmd").read_bytes()
     assert text.isascii() and b"python -m factory.web --open" in text and text.count(b"\n") == text.count(b"\r\n")
+
+
+def test_trang_chinh_co_tien_do_va_han_muc(web, run, monkeypatch):
+    shown = web("GET", "/api/state")[1]
+    assert shown["quota"] is None and shown["runs"][0]["progress"] is None
+    run.approve()
+    job = {"running": True, "run_id": run.id, "command": "approve", "started": time.time()}
+    assert view.runs(job)[0]["progress"]["features"] == 1 and view.runs(job | {"command": "review"})[0]["progress"] is None
+    left = [{"id": "gemini-weekly", "remaining": 0.9}]
+    audit.write(run, "quota", quota=left)
+    assert view.last_quota() is None  # app chạy thử không nói gì về hạn mức thật
+    run.data["agent"] = "real"
+    run.save()
+    assert view.last_quota()["left"] == {"gemini-weekly": 0.9}
+    monkeypatch.setattr(limits, "remaining", lambda: {"gemini-5h": 0.4})
+    assert web("POST", "/api/quota", {})[1]["left"] == {"gemini-5h": 0.4}
+
+
+# ── Tính năng mới: ES modules, SSE, Thống kê, Hệ thống, Export, Sửa nhanh, Lịch sử ──
+
+def test_phuc_vu_cac_module_js_va_chan_file_la(web):
+    for path in ("/app.js", "/dom.js", "/dialogs.js", "/pages.js", "/run.js", "/app.css"):
+        status, body = web("GET", path)
+        assert status == 200 and len(body) > 50, path
+    assert web("GET", "/khong-co.js")[0] == 404
+
+
+def test_bang_mau_day_du_va_lich_su_dac_ta(web, run):
+    palettes = web("GET", "/api/state")[1]["palettes"]
+    assert {"name", "label", "accent", "soft", "page", "line", "text", "muted"} <= palettes[0].keys()
+    spec1 = run.spec()
+    spec2 = json.loads(json.dumps(spec1))
+    spec2["app_name"] = "Tên bản 2"
+    run.set_spec(spec2)
+    spec3 = json.loads(json.dumps(spec2))
+    spec3["summary"] = "Mô tả bản 3"
+    run.set_spec(spec3)
+    detail = web("GET", f"/api/runs/{run.id}")[1]
+    assert [h["version"] for h in detail["history"]] == [2, 1]
+    assert detail["spec"]["features"][0]["fields"][0]["name"]
+
+
+def test_api_stats_chi_tinh_app_that(web, run, runs):
+    # Hiện chỉ có 1 bản mock -> real_runs = 0, mock_runs = 1
+    status, data = web("GET", "/api/stats")
+    assert status == 200 and data["real_runs"] == 0 and data["mock_runs"] == 1
+    real = state.Run.create(runs, "real", "App chi tiêu")
+    real.set_spec(run.spec())
+    real.approve()
+    audit.write(real, "quota", quota=[{"id": "gemini-weekly", "remaining": 0.90}, {"id": "gemini-5h", "remaining": 0.80}])
+    audit.write(real, "tester", feature="tasks", status="ok", seconds=40.0, usage={"input_tokens": 1000, "output_tokens": 500},
+                quota=[{"id": "gemini-weekly", "remaining": 0.89}, {"id": "gemini-5h", "remaining": 0.79}])
+    audit.write(real, "coder", feature="tasks", status="ok", seconds=60.0, usage={"input_tokens": 2000, "output_tokens": 500},
+                quota=[{"id": "gemini-weekly", "remaining": 0.88}, {"id": "gemini-5h", "remaining": 0.78}])
+    audit.write(real, "checks", feature="tasks", decision="pass", checks=[{"name": "api_tests", "passed": True, "seconds": 5.0}])
+    status, data = web("GET", "/api/stats")
+    assert status == 200 and data["real_runs"] == 1 and data["mock_runs"] == 1
+    assert data["first_try_rate"] == 100 and data["median_tokens"] == 4000 and data["estimated_features_left"] >= 1
+
+
+def test_api_system_clean_delete_co_xac_nhan_seal(web, run, runs, monkeypatch):
+    monkeypatch.setattr(server.system, "doctor", lambda: {"items": [], "summary": {"ok": 0, "warn": 0, "error": 0}})
+    (run.folder / "app/api/src").mkdir(parents=True)
+    (run.folder / "app/api/src/main.ts").write_text("x", encoding="utf-8")
+    (run.folder / "app/client/node_modules/a").mkdir(parents=True)
+    (run.folder / "app/client/node_modules/a/f.js").write_text("z" * 4000, encoding="utf-8")
+
+    status, sys_data = web("GET", "/api/system")
+    assert status == 200 and sys_data["storage"]["run_count"] == 1 and sys_data["storage"]["runs"][0]["cleanable"]
+    assert web("GET", "/api/system/doctor")[0] == 200
+    assert web("GET", "/api/system/storage")[1]["run_count"] == 1
+
+    # Thiếu hoặc sai mã confirm đều bị từ chối
+    assert web("POST", "/api/system/clean", {"run_ids": [run.id], "confirm": "sai"})[0] == 409
+
+    # Xem trước rồi dọn đệm thành công
+    status, seen = web("POST", "/api/system/preview", {"action": "clean", "run_ids": [run.id]})
+    assert status == 200 and seen["bytes"] >= 4000
+    status, res = web("POST", "/api/system/clean", {"run_ids": [run.id], "confirm": seen["confirm"]})
+    assert status == 200 and res["cleaned"] == [run.id] and not (run.folder / "app/client/node_modules").exists()
+
+    # Xem trước rồi xóa vĩnh viễn bản mock
+    status, seen_del = web("POST", "/api/system/preview", {"action": "delete", "run_ids": [run.id]})
+    assert status == 200
+    status, del_res = web("POST", "/api/system/delete", {"run_ids": [run.id], "confirm": seen_del["confirm"]})
+    assert status == 200 and del_res["deleted"] == [run.id] and not run.folder.exists()
+
+
+def test_api_export_zip_va_open_folder(web, run, monkeypatch):
+    assert web("GET", f"/api/export/{run.id}")[0] == 409  # chưa có thư mục app
+    (run.folder / "app/api/src").mkdir(parents=True)
+    (run.folder / "app/api/src/main.ts").write_text("export {};\n", encoding="utf-8")
+    link = http.client.HTTPConnection("127.0.0.1", web.port, timeout=15)
+    link.request("GET", f"/api/export/{run.id}", headers={"Host": f"127.0.0.1:{web.port}"})
+    reply = link.getresponse()
+    body = reply.read()
+    link.close()
+    assert reply.status == 200 and reply.headers["Content-Type"] == "application/zip" and body[:2] == b"PK"
+
+    opened = []
+    monkeypatch.setattr(server.system, "open_folder", lambda r: opened.append(r.id) or {"ok": True})
+    assert web("POST", "/api/open-folder", {"run_id": run.id})[0] == 200 and opened == [run.id]
+    assert web("POST", "/api/open-folder", {"run_id": "../x"})[0] == 409
+
+
+def test_sse_events_day_trang_thai(web, run):
+    link = http.client.HTTPConnection("127.0.0.1", web.port, timeout=10)
+    link.request("GET", "/api/events", headers={"Host": f"127.0.0.1:{web.port}"})
+    reply = link.getresponse()
+    assert reply.status == 200 and reply.headers["Content-Type"].startswith("text/event-stream")
+    lines = []
+    for _ in range(4):
+        line = reply.fp.readline().decode("utf-8")
+        lines.append(line)
+        if line == "\n":
+            break
+    link.close()
+    assert lines[0] == "event: state\n" and lines[1].startswith("data: ")
+    payload = json.loads(lines[1].removeprefix("data: "))
+    assert payload["runs"][0]["id"] == run.id
+
+
+def test_tweak_lenh_khong_goi_model():
+    args = server.command("tweak", "20261231-000000", {"patch-json": '{"app_name":"A"}'})
+    assert args[3:] == ["tweak", "20261231-000000", '--patch-json={"app_name":"A"}']
+

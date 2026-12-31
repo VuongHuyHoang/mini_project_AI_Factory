@@ -20,8 +20,9 @@ WORDS = [
     ("Dùng resume --cancel-fix để bỏ việc sửa, rồi resume --redo-tests để làm lại", "Bấm \"Bỏ việc sửa\", rồi \"Viết lại cả bài test\""),
     ("Dùng resume --redo-tests để làm lại", "Bấm \"Viết lại cả bài test\" để làm lại"),
     ("Dùng resume hoặc revise", "Bấm \"Chạy tiếp\", hoặc sửa đặc tả"),
-    ("Xem audit.jsonl", "Xem tab Nhật ký"), ("Agent review", "Agent soát code"), ("để review phần chưa review", "để soát phần chưa soát"), ("để review", "để soát"),
-    ("Review code", "Soát code"), ("Không review được", "Không soát code được"), ("spec.json", "file đặc tả"),
+    ("Xem audit.jsonl", "Xem Nhật ký trong Chi tiết kỹ thuật"), ("Agent review", "Agent kiểm tra lại code"), ("để review phần chưa review", "để kiểm tra phần chưa xem"), ("để review", "để kiểm tra lại"),
+    ("Review code", "Kiểm tra lại code"), ("Không review được", "Không kiểm tra lại code được"), ("spec.json", "file mô tả app"), ("Đặc tả", "Mô tả app"), ("đặc tả", "mô tả app"),
+    ("Dữ liệu chỉnh sửa", "Nội dung sửa nhanh"),
 ]
 
 

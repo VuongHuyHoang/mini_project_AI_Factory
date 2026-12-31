@@ -103,6 +103,7 @@ export default function Items({ parentId }: { parentId: number }) {
 ```
 
 - Hợp đồng cho admin sửa, xóa mục của mọi người thì điều kiện hiện nút là `item.ownerId === user?.id || user?.role === "admin"`.
+- `Entry` đã tự hiện avatar tròn chữ cái đầu từ `owner` và định dạng thời gian từ `time`. Nút `Sửa` nên thêm `icon="edit"`, nút `Lưu` thêm `icon="save"`.
 - Kiểu bật tắt: tải `{ count, mine }` bằng `useLoad`, hiện bằng `ToggleCount` với `name="<ten>"`. Bọc trong `Form`, không dùng `Section`, vì chữ trên nút đã là tên chức năng. `onChange` gọi `PUT` khi bật, `DELETE` khi tắt, rồi `await reload()`. Bắt lỗi và hiện bằng `ErrorText` có `name`.
 - Mỗi lúc chỉ có một phần tử lỗi: đang có lỗi tải thì không hiện lỗi khi lưu.
 - Lỗi của phần này luôn dùng `name="<ten>"` ở `ErrorText` và `Loading`, để không lẫn với lỗi của mục cha.

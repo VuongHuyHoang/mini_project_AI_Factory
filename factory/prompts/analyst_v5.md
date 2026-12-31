@@ -23,6 +23,7 @@ Quy định:
 - `filter`: true nếu nên lọc danh sách theo trường này. Chỉ cho `boolean` và `choice`.
 - `acceptance`: tối đa 8 tiêu chí riêng mà yêu cầu nêu, kiểm tra được bằng cách gọi API (`api`) hoặc thao tác trên web (`ui`). Không lặp lại việc thêm, xem, sửa, xóa, lọc, quyền xem vì đã có sẵn. Thường là mảng rỗng.
 - `color`: bộ màu hợp với chủ đề của app, một trong: {{colors}}. Yêu cầu có nói màu thì chọn bộ gần nhất.
+- `style`: phong cách hình khối của app, một trong: {{styles}}. Mặc định chọn `soft`, app nghiệp vụ/bảng dữ liệu chọn `compact`, app tối giản rõ nét chọn `crisp`.
 - `ui_notes`: tối đa 5 yêu cầu về hình thức, nếu có.
 - `assumptions`: mọi điều bạn tự quyết định mà yêu cầu không nói, mỗi điều một câu ngắn.
 - Chữ cho người dùng đọc viết tiếng Việt có dấu, mỗi chuỗi trên một dòng. `app_name` và `title` tối đa 40 ký tự, `description` tối đa 120, `summary` tối đa 300.

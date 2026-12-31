@@ -18,7 +18,7 @@ export default function Register() {
   }
 
   return (
-    <AuthScreen title="Tạo tài khoản">
+    <AuthScreen title="Tạo tài khoản" subtitle="Tạo nhanh tài khoản mới để bắt đầu làm việc.">
       <Form>
         <Field label="Họ tên" testID="register-name" value={name} onChangeText={setName} autoComplete="name" />
         <Field

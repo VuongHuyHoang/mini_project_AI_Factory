@@ -2,19 +2,29 @@ import { Slot } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { SessionProvider, useSession } from "../src/session";
-import { Loading, Screen } from "../src/ui";
-import { color } from "../src/ui/theme";
+import { Loading, Screen, ThemeProvider, useTheme } from "../src/ui";
 
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
-      <SafeAreaView style={{ flex: 1, backgroundColor: color.surface }}>
+      <ThemeProvider>
+        <ThemedRoot />
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function ThemedRoot() {
+  const { colors, mode } = useTheme();
+  return (
+    <>
+      <StatusBar style={mode === "dark" ? "light" : "dark"} />
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
         <SessionProvider>
           <Content />
         </SessionProvider>
       </SafeAreaView>
-    </SafeAreaProvider>
+    </>
   );
 }
 

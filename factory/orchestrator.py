@@ -148,7 +148,7 @@ class _Build:
     def show(self, names):
         """Menu và tên app theo đặc tả, rồi đưa cả app về bản đã lưu."""
         workspace.set_app_name(self.saved, self.spec["app_name"])
-        write_palette(self.saved, self.spec.get("color"))
+        write_palette(self.saved, self.spec.get("color"), self.spec.get("style"))
         workspace.write_nav(self.saved, [SAMPLE_NAV, *(self.features[name] for name in names)])
         workspace.write_labels(self.saved, [self.features[name] for name in names])
         workspace.write_relations(self.saved, [self.features[name] for name in names])
