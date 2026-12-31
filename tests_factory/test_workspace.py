@@ -1,3 +1,4 @@
+import json
 import subprocess
 
 import pytest
@@ -49,7 +50,7 @@ def test_create_app_tu_choi_thu_muc_co_file(tmp_path):
     ("api/test/tasks.test.ts", True),
     ("client/app/(app)/tasks/index.tsx", True),
     ("client/app/(app)/tasks/sub/[id].tsx", True),
-    ("client/src/nav.ts", True),
+    ("client/src/nav.ts", False),  # factory tự sinh
     ("client/app/(app)/tasks/../../login.tsx", False),
     ("client/app/(app)/tasks/package.json", False),
     ("client/app/(app)/tasks2/index.tsx", False),
@@ -71,14 +72,14 @@ def test_ten_chuc_nang_khong_hop_le(name):
 
 def test_restore_locked(pair):
     app, saved = pair
-    mine = {"api/src/features/tasks.ts": "mới", "client/app/(app)/tasks/index.tsx": "mới", "client/src/nav.ts": "đã sửa"}
-    write(app, mine | {"api/src/app.ts": "bị sửa", "api/node_modules/fake/index.js": "lạ", "client/.env": "lạ"})
+    mine = {"api/src/features/tasks.ts": "mới", "client/app/(app)/tasks/index.tsx": "mới"}
+    write(app, mine | {"client/src/nav.ts": "bị sửa", "api/src/app.ts": "bị sửa", "api/node_modules/fake/index.js": "lạ", "client/.env": "lạ"})
     (app / "client/app/login.tsx").unlink()
     write(app, {"client/node_modules/a/index.js": "thư viện", "client/dist/index.html": "bản build"})
 
     changed = workspace.restore_locked(app, saved, FEATURE)
 
-    assert changed == ["api/node_modules/fake/index.js", "api/src/app.ts", "client/.env", "client/app/login.tsx"]
+    assert changed == ["api/node_modules/fake/index.js", "api/src/app.ts", "client/.env", "client/app/login.tsx", "client/src/nav.ts"]
     assert tree(app) == BASE | mine | {"client/node_modules/a/index.js": "thư viện", "client/dist/index.html": "bản build"}
     assert not (app / "api/node_modules").exists()
     assert workspace.restore_locked(app, saved, FEATURE) == []
@@ -132,3 +133,39 @@ def test_chuc_nang_moi_khong_duoc_trung_voi_cai_da_co(pair):
     workspace.check_new_feature(saved, "tasks")
     with pytest.raises(ValueError):
         workspace.check_new_feature(saved, "notes")
+
+
+def test_dua_ca_app_ve_ban_da_luu(pair):
+    app, saved = pair
+    write(app, {"api/src/features/tasks.ts": "hỏng", "client/dist/index.html": "bản build"})
+    assert workspace.restore_locked(app, saved) == ["api/src/features/tasks.ts"]
+    assert tree(app) == BASE | {"client/dist/index.html": "bản build"}
+
+
+def test_menu_sinh_tu_dac_ta(tmp_path):
+    app = tmp_path / "app"
+    workspace.create_app(app)
+    title = 'Việc "gấp" </script> \\ `${x}`'
+    workspace.write_nav(app, [{"name": "tasks", "title": title, "description": "Mô tả"}])
+    code = "const { NAV } = await import(process.argv[1]); console.log(JSON.stringify(NAV))"
+    done = subprocess.run(["node", "--input-type=module", "-e", code, (app / "client/src/nav.ts").as_uri()],
+                          capture_output=True, encoding="utf-8", check=True)
+    assert json.loads(done.stdout) == [{"href": "/tasks", "title": title, "description": "Mô tả", "testID": "nav-tasks"}]
+
+
+def test_ten_app(tmp_path):
+    app = tmp_path / "app"
+    workspace.create_app(app)
+    workspace.set_app_name(app, 'Công việc "A"')
+    data = json.loads((app / "client/app.json").read_text(encoding="utf-8"))
+    assert data["expo"]["name"] == 'Công việc "A"' and data["expo"]["web"]["output"] == "single"
+
+
+def test_bo_chuc_nang_mau(tmp_path):
+    app = tmp_path / "app"
+    workspace.create_app(app)
+    workspace.remove_sample(app)
+    workspace.write_nav(app, [])
+    files = tree(app)
+    assert "api/test/auth.test.ts" in files and "HUONG_DAN_AGENT.md" not in files
+    assert [name for name, text in files.items() if "notes" in name or "notes" in text] == []

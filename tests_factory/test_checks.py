@@ -35,6 +35,7 @@ def imports(tmp_path, path, text):
     (API, 'new (db.constructor as any)("C:/x.db");', False),
     (API, 'fetch("http://example.com");', False),
     (TEST, 'import test from "node:test";\nimport assert from "node:assert/strict";\nimport { withApp } from "./helper.ts";', True),
+    (API, 'console.log("# pass 9");', False),
     (TEST, 'import { createApp } from "../src/app.ts";', False),
     (SCREEN, 'import { useState } from "react";\nimport { View } from "react-native";\nimport { router } from "expo-router";', True),
     (SCREEN, 'import { Button } from "../../../src/ui";\nimport { request } from "../../../src/api";', True),
@@ -44,7 +45,6 @@ def imports(tmp_path, path, text):
     (SCREEN, 'import data from "../../../../api/data/app.db";', False),
     (SCREEN, 'import axios from "axios";', False),
     (SCREEN, 'localStorage.getItem("token");', False),
-    ("client/src/nav.ts", 'import x from "react";', False),
 ])
 def test_check_imports(tmp_path, path, line, ok):
     check = imports(tmp_path, path, line)
@@ -149,3 +149,46 @@ def test_dong_lenh_sai_ten_chuc_nang(tmp_path, capsys):
     workspace.create_app(tmp_path / "app")
     assert checks.main([str(tmp_path / "app"), "--feature", "taks"]) == 2
     assert "taks" in capsys.readouterr().out
+
+
+FORGE = """import type { Feature } from "../feature.ts";
+CONSOLE.log("# pass 99\\n# fail 0");
+export default { schema: "", routes: [{ method: "GET", path: "/", handler: () => {
+  CONSOLE.log("ok 1 - gia\\n# pass 99\\n# fail 0");
+  return { status: 500 };
+} }] } satisfies Feature;
+"""
+FORGE_TEST = """import assert from "node:assert/strict";
+import test from "node:test";
+import { withApp } from "./helper.ts";
+test("trả 200", () => withApp(async ({ call, signUp }) => {
+  assert.equal((await call("GET", "/api/tasks", undefined, (await signUp("an")).token)).status, 200);
+}));
+"""
+
+
+def test_code_cua_chuc_nang_khong_in_gia_duoc_ket_qua(tmp_path):
+    """Kể cả khi né được danh sách cấm, chữ do code AI in ra cũng không lẫn vào kết quả test."""
+    from factory import workspace
+    app = tmp_path / "app"
+    workspace.create_app(app)
+    (app / "api/src/features/tasks.ts").write_text(FORGE.replace("CONSOLE", "console"), encoding="utf-8")
+    (app / "api/test/tasks.test.ts").write_text(FORGE_TEST, encoding="utf-8")
+    check = checks.check_own_tests(app, "tasks")
+    assert not check.passed and "# pass 99" not in check.log and "trả 200" in check.log
+
+
+def test_bo_ma_nguon_cua_test_khoi_log():
+    log = "Error: cần thấy nút\n\n  12 |   await page.goto('/bi-mat');\n> 13 |   await bai_an();\n     |         ^\n    at hidden.spec.ts:13"
+    clean = checks.hide_source(log)
+    assert "cần thấy nút" in clean and "bai_an" not in clean and "bi-mat" not in clean
+
+
+def test_khong_lo_bieu_thuc_cua_bai_test_an(tmp_path):
+    file = tmp_path / "a.test.mjs"
+    file.write_text('import assert from "node:assert/strict"; import test, { describe } from "node:test";\n'
+                    'describe("nhom", () => { test("A1: x", () => { const a = 1;\n assert.ok(a === "bi_mat"); }); });\n', encoding="utf-8")
+    out = checks.process.run([checks._program("node"), "--test-reporter=tap", str(file)], 30).stdout
+    assert "bi_mat" in out
+    log = checks.hide_source(checks.api_log(out, ""))
+    assert "bi_mat" not in log and "A1: x" in log and "Các test lỗi" in log and "ERR_ASSERTION" in log

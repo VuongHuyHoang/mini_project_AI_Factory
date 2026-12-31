@@ -2,27 +2,35 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { withApp } from "./helper.ts";
+import type { Feature } from "../src/feature.ts";
+import { withApp } from "./inprocess.ts";
 
 const WEB = join(import.meta.dirname, "web-mau");
+const MAU: Feature = {
+  schema: "",
+  routes: [
+    { method: "POST", path: "/", handler: ({ body }) => ({ status: 201, data: body }) },
+    { method: "GET", path: "/:id", handler: ({ params }) => ({ status: 200, data: params }) },
+  ],
+};
 
 test("đường dẫn và cách gọi không có", () => withApp(async ({ call, signUp }) => {
   const { token } = await signUp("an");
   assert.equal((await call("GET", "/api/khong-co", undefined, token)).status, 404);
-  assert.equal((await call("GET", "/api/notes/1/them", undefined, token)).status, 404);
-  assert.equal((await call("PUT", "/api/notes", {}, token)).status, 405);
-  assert.equal((await call("GET", "/api/notes/%E0%A4%A", undefined, token)).status, 400);
-}));
+  assert.equal((await call("GET", "/api/mau/1/them", undefined, token)).status, 404);
+  assert.equal((await call("PUT", "/api/mau", {}, token)).status, 405);
+  assert.equal((await call("GET", "/api/mau/%E0%A4%A", undefined, token)).status, 400);
+}, { features: { mau: MAU } }));
 
 test("nội dung gửi lên bị hỏng hoặc quá lớn", () => withApp(async ({ call, signUp }) => {
   const { token } = await signUp("an");
   for (const body of ["{hỏng", "[]", "5", "null"]) {
-    assert.equal((await call("POST", "/api/notes", body, token)).status, 400, body);
+    assert.equal((await call("POST", "/api/mau", body, token)).status, 400, body);
   }
-  const big = await call("POST", "/api/notes", { title: "a", body: "x".repeat(101 * 1024) }, token);
+  const big = await call("POST", "/api/mau", { a: "x".repeat(101 * 1024) }, token);
   assert.equal(big.status, 413);
   assert.equal(typeof big.data.error, "string");
-}));
+}, { features: { mau: MAU } }));
 
 test("phục vụ bản web", () => withApp(async ({ call }) => {
   const home = await call("GET", "/");
@@ -30,7 +38,7 @@ test("phục vụ bản web", () => withApp(async ({ call }) => {
   assert.match(home.headers["content-type"] ?? "", /^text\/html/);
   assert.match(home.text, /trang mẫu/);
   assert.equal(home.headers["x-content-type-options"], "nosniff");
-  assert.equal((await call("GET", "/notes/5")).text, home.text); // màn hình của app, không phải file
+  assert.equal((await call("GET", "/man-hinh/5")).text, home.text); // màn hình của app, không phải file
   const script = await call("GET", "/a.js?v=1");
   assert.match(script.headers["content-type"] ?? "", /javascript/);
   assert.equal((await call("GET", "/khong-co.js")).status, 404);

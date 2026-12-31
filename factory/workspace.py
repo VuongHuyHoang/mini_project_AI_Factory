@@ -1,5 +1,6 @@
 """Tạo app từ bộ khung và giữ nguyên các file agent không được sửa."""
 import filecmp
+import json
 import os
 import re
 import shutil
@@ -7,14 +8,16 @@ import stat
 from pathlib import Path
 
 TEMPLATE = Path(__file__).parent / "template"
+SAMPLE = "notes"  # chức năng mẫu có sẵn trong bộ khung
 
 # Thư mục và file do công cụ sinh ra, chỉ bỏ qua ở đúng các vị trí này.
 GENERATED = {
     "api/data", "api/.test-data", "client/node_modules", "client/dist", "client/.expo", "client/expo-env.d.ts",
     "e2e/node_modules", "e2e/.data", "e2e/test-results",
 }
-# Tên đã dùng trong bộ khung (đường dẫn, màn hình, file test) và tên riêng của Windows.
-RESERVED = {"auth", "app", "login", "register", "hidden", "con", "prn", "aux", "nul"}
+# Tên đã dùng trong bộ khung (đường dẫn, màn hình, bảng dữ liệu, file test), từ bị cấm trong code và tên riêng của Windows.
+RESERVED = {"auth", "app", "login", "register", "hidden", "users", "sessions", "validate", "index", "api", "assets",
+            "console", "constructor", "eval", "con", "prn", "aux", "nul"}
 
 
 def _is_link(path):
@@ -62,7 +65,7 @@ def check_feature_name(feature):
 
 def check_new_feature(app, feature):
     """Từ chối tên trùng với chức năng đã có, vì khi đó file cũ sẽ không còn bị khóa."""
-    taken = [name for name in _scan(Path(app)) if name != "client/src/nav.ts" and allowed(name, feature)]
+    taken = [name for name in _scan(Path(app)) if allowed(name, feature)]
     if taken:
         raise ValueError(f"Chức năng {feature} đã có: {taken[0]}")
 
@@ -70,16 +73,19 @@ def check_new_feature(app, feature):
 def allowed(path, feature):
     """Agent làm chức năng này có được tạo hoặc sửa file đó không."""
     check_feature_name(feature)
-    if path in (f"api/src/features/{feature}.ts", f"api/test/{feature}.test.ts", "client/src/nav.ts"):
+    if path in (f"api/src/features/{feature}.ts", f"api/test/{feature}.test.ts"):
         return True
     prefix = f"client/app/(app)/{feature}/"
     return path.startswith(prefix) and ".." not in path.split("/") and path.endswith((".ts", ".tsx"))
 
 
-def restore_locked(app, saved, feature):
-    """Đưa các file bị khóa về như bản đã lưu, xóa file lạ. Trả về danh sách đã phải sửa."""
+def restore_locked(app, saved, feature=None):
+    """Đưa các file bị khóa về như bản đã lưu, xóa file lạ. Không có feature thì mọi file đều bị khóa.
+
+    Trả về danh sách đã phải sửa.
+    """
     app, saved = Path(app), Path(saved)
-    locked = {name for name in _scan(saved) if not allowed(name, feature)}
+    locked = {name for name in _scan(saved) if not (feature and allowed(name, feature))}
     changed = set()
     for name in list(_scan(app)):
         path = app / name
@@ -87,7 +93,7 @@ def restore_locked(app, saved, feature):
             if name in locked:
                 if filecmp.cmp(path, saved / name, shallow=False):
                     continue
-            elif allowed(name, feature):
+            elif feature and allowed(name, feature):
                 continue
         # Xóa trước khi chép lại, để không ghi xuyên qua liên kết tới file bên ngoài.
         if path.is_junction():
@@ -107,3 +113,61 @@ def restore_locked(app, saved, feature):
             _copy(saved, app, name)
             changed.add(name)
     return sorted(changed)
+
+
+# ── Phần của app do factory sinh ────────────────────────────────────────
+
+def feature_files(app, feature):
+    """Các file của một chức năng đang có trong app."""
+    return [name for name in _scan(Path(app)) if allowed(name, feature)]
+
+
+def write_nav(app, items):
+    """Sinh menu ở trang chính. Mỗi mục có name, title, description."""
+    lines = [json.dumps({"href": f"/{item['name']}", "title": item["title"], "description": item["description"],
+                         "testID": f"nav-{item['name']}"}, ensure_ascii=False) for item in items]
+    text = ("// Các chức năng hiện ở trang chính. Factory sinh file này từ đặc tả.\n"
+            "export const NAV: { href: string; title: string; description: string; testID: string }[] = [\n"
+            + "".join(f"  {line},\n" for line in lines) + "];\n")
+    (Path(app) / "client/src/nav.ts").write_text(text, encoding="utf-8", newline="\n")
+
+
+def set_app_name(app, name):
+    path = Path(app) / "client/app.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["expo"]["name"] = name
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def remove_sample(app):
+    """Bỏ chức năng mẫu và hướng dẫn cho agent, để app giao cho người dùng chỉ có phần họ cần."""
+    app = Path(app)
+    for name in [*feature_files(app, SAMPLE), f"e2e/{SAMPLE}.spec.ts", "HUONG_DAN_AGENT.md"]:
+        (app / name).unlink(missing_ok=True)
+    folder = app / "client/app/(app)" / SAMPLE
+    if folder.is_dir():
+        shutil.rmtree(folder)
+
+
+def remove_tree(folder):
+    """Xóa cả thư mục, kể cả file chỉ đọc mà Windows không cho xóa."""
+    def retry(action, path, error):
+        os.chmod(path, stat.S_IWRITE)
+        action(path)
+
+    if Path(folder).exists():
+        shutil.rmtree(folder, onexc=retry)
+
+
+def keep_feature(app, dest, feature):
+    """Chép các file của một chức năng từ app sang dest."""
+    app, dest = Path(app), Path(dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    for name in feature_files(app, feature):
+        if not _is_link(app / name):
+            _copy(app, dest, name)
+
+
+def remove_feature(app, feature):
+    for name in feature_files(app, feature):
+        (Path(app) / name).unlink()

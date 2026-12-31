@@ -1,5 +1,5 @@
 // Nạp mọi file *.test.ts trong một tiến trình, vì `node --test` không chạy được cùng --permission.
-// Chạy riêng một file: node test/all.ts notes.test.ts
+// Chạy riêng một file: node test/all.ts <ten>.test.ts
 import { readdirSync } from "node:fs";
 
 const only = process.argv[2];

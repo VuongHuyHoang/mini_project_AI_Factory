@@ -1,0 +1,26 @@
+{
+  "app_name": "Việc của tôi",
+  "summary": "App giúp mỗi người theo dõi công việc cá nhân.",
+  "features": [
+    {
+      "name": "tasks",
+      "title": "Công việc",
+      "description": "Theo dõi những việc cần làm",
+      "visibility": "private",
+      "admin_manages": false,
+      "fields": [
+        { "name": "title", "label": "Tiêu đề", "type": "text", "required": true, "max_length": 200 },
+        {
+          "name": "done", "label": "Trạng thái", "type": "boolean", "required": false, "filter": true,
+          "choices": [{ "value": "true", "label": "Đã xong" }, { "value": "false", "label": "Chưa xong" }]
+        }
+      ],
+      "acceptance": [
+        { "kind": "ui", "text": "Đổi trạng thái mà không bấm Lưu thì trạng thái cũ được giữ nguyên" }
+      ],
+      "ui_notes": []
+    }
+  ],
+  "assumptions": ["Mỗi người chỉ thấy công việc của mình"],
+  "out_of_scope": ["Giao việc cho người khác"]
+}

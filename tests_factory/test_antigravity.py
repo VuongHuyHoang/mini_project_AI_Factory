@@ -196,3 +196,11 @@ def test_bo_qua_file_do_cong_cu_sinh_ra(project):
     (project / ".git/hooks").mkdir()
     (project / ".git/hooks/pre-commit").write_text("x")
     assert antigravity.project_state() != before
+
+
+def test_cam_doc_thu_muc_giau_voi_agent(tmp_path):
+    hidden = tmp_path / "tests"
+    deny = antigravity.session_settings([hidden])["permissions"]["deny"]
+    tail = hidden.as_posix()
+    for action in ("read_file", "write_file"):
+        assert f"{action}({tail})" in deny and f"{action}({tail[2:]})" in deny

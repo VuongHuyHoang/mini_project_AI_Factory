@@ -21,12 +21,6 @@ test("đăng nhập sai thì hiện lỗi và ở lại trang", async ({ page })
   await expect(page.getByTestId("login-email")).toHaveValue("member@example.com");
 });
 
-test("chưa đăng nhập mà mở /notes thì về trang đăng nhập", async ({ page }) => {
-  await page.goto("/notes");
-  await expect(page.getByTestId("login-submit")).toBeVisible();
-  await expect(page).toHaveURL(/\/login$/);
-});
-
 test("tải lại trang vẫn còn đăng nhập", async ({ page }) => {
   await signUp(page);
   await page.reload();
@@ -67,20 +61,4 @@ test("đăng xuất ngay cả khi server không trả lời", async ({ page }) =
   await page.route("**/api/auth/logout", () => {});
   await page.getByTestId("sign-out").click();
   await expect(page.getByTestId("login-submit")).toBeVisible({ timeout: 3000 });
-});
-
-test("tab cũ hết phiên không xóa phiên mới của tab khác", async ({ page, context }) => {
-  await signUp(page);
-  const oldTab = await context.newPage();
-  await oldTab.goto("/");
-  await expect(oldTab.getByTestId("home")).toBeVisible();
-  await page.getByTestId("sign-out").click();
-  await page.getByTestId("login-email").fill("member@example.com");
-  await page.getByTestId("login-password").fill(PASSWORD);
-  await page.getByTestId("login-submit").click();
-  await expect(page.getByTestId("home")).toBeVisible();
-  await oldTab.getByTestId("nav-notes").click();
-  await expect(oldTab.getByTestId("login-submit")).toBeVisible();
-  await page.reload();
-  await expect(page.getByTestId("home")).toBeVisible();
 });

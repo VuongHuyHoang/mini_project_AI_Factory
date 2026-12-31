@@ -32,3 +32,49 @@ export function readId(params: Record<string, string>): number {
   if (!id) throw new HttpError(404, "Không tìm thấy");
   return id;
 }
+
+/** Số nguyên. Không gửi thì trả fallback, gửi null thì là để trống. */
+export function optionalInteger(body: Record<string, unknown>, field: string, fallback: number | null): number | null {
+  const value = body[field];
+  if (value === undefined) return fallback;
+  if (value === null) return null;
+  if (!Number.isSafeInteger(value)) throw new HttpError(400, `${field} phải là số nguyên`);
+  return value as number;
+}
+
+/** Ngày dạng YYYY-MM-DD, phải có thật trong lịch. Không gửi thì trả fallback, gửi null thì là để trống. */
+export function optionalDate(body: Record<string, unknown>, field: string, fallback: string | null): string | null {
+  const value = body[field];
+  if (value === undefined) return fallback;
+  if (value === null) return null;
+  const date = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00Z`) : null;
+  if (!date || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+    throw new HttpError(400, `${field} phải là ngày có thật, dạng năm-tháng-ngày, ví dụ 2026-12-30`);
+  }
+  return value as string;
+}
+
+/** Một trong các giá trị cho sẵn. Không gửi thì trả fallback, gửi null thì là để trống. */
+export function optionalChoice(
+  body: Record<string, unknown>, field: string, choices: readonly string[], fallback: string | null,
+): string | null {
+  const value = body[field];
+  if (value === undefined) return fallback;
+  if (value === null) return null;
+  if (typeof value !== "string" || !choices.includes(value)) throw new HttpError(400, `${field} phải là một trong: ${choices.join(", ")}`);
+  return value;
+}
+
+/** Dùng cho trường bắt buộc không phải chữ: để trống thì trả 400. */
+export function requireValue<T>(value: T | null, field: string): T {
+  if (value === null) throw new HttpError(400, `Thiếu ${field}`);
+  return value;
+}
+
+/** Bộ lọc ?field=value. Không có thì trả undefined, giá trị lạ hoặc gửi nhiều lần thì trả 400. */
+export function readFilter(query: URLSearchParams, field: string, choices: readonly string[]): string | undefined {
+  const values = query.getAll(field);
+  if (!values.length) return undefined;
+  if (values.length > 1 || !choices.includes(values[0]!)) throw new HttpError(400, `${field} phải là một trong: ${choices.join(", ")}`);
+  return values[0];
+}

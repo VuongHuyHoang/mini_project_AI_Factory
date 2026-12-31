@@ -101,6 +101,15 @@ def run(args, timeout, cwd=None, env=None):
     return Finished(code, *texts)
 
 
+def foreground(args, env=None):
+    """Chạy và hiện output ra màn hình tới khi chương trình tự dừng hoặc người dùng bấm Ctrl+C."""
+    with _started(args, None, None, None, env) as process:
+        try:
+            return process.wait()
+        except KeyboardInterrupt:
+            return 0
+
+
 @contextmanager
 def background(args, *, log, cwd=None, env=None):
     """Chạy nền trong khối with, ghi mọi output vào file log."""

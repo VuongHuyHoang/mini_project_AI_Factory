@@ -1,0 +1,275 @@
+"""Các lệnh của factory. Xem: python -m factory.cli --help
+
+Lệnh có gọi model thật cần --yes. Không có --yes thì chỉ báo số lần gọi tối đa.
+"""
+import argparse
+import re
+import sys
+
+from factory import analyst, audit, process, run_report
+from factory.agents.antigravity import AntigravityAgent
+from factory.agents.mock import MockAgent, MockAnalyst
+from factory.orchestrator import CALLS_PER_FEATURE, MAX_CODER, MAX_TESTER, build
+from factory.probe.run import REPORTS, ready
+from factory.report import write_report
+from factory.spec import describe
+from factory.state import RUNS, STATUS, Run, RunError, only_one
+from src.runner.base import RunnerError
+from src.runner.model_runner import get_runner
+
+
+def analyst_runners(agent):
+    if agent == "mock":
+        return [MockAnalyst()]
+    runners = []
+    for tool in ("gemini", "groq"):
+        try:
+            runners.append(get_runner(tool))
+        except RunnerError as error:
+            print(f"Bỏ qua {tool}: {error}")
+    if not runners:
+        raise RunError("Chưa có API key của Gemini hay Groq")
+    return runners
+
+
+def coding_agent(run):
+    if run.data["agent"] == "mock":
+        return MockAgent()
+    command = ready()
+    if not command:
+        raise RunError("Antigravity CLI chưa sẵn sàng")
+    return AntigravityAgent(command)
+
+
+def note_mock(agent):
+    if agent == "mock":
+        print(run_report.MOCK_NOTE)
+
+
+def need(run, command, *statuses):
+    if run.data["status"] not in statuses:
+        raise RunError(f"Không dùng được {command} khi lần chạy đang ở trạng thái: {STATUS[run.data['status']]}")
+
+
+def preview(text, agent="real"):
+    note_mock(agent)
+    print(f"{text}\nĐây là bản xem trước, chưa gọi {'model' if agent == 'real' else 'agent giả'}. "
+          f"Thêm --yes để {'chạy thật' if agent == 'real' else 'chạy bằng agent giả'}.")
+    return 0
+
+
+# ── Đặc tả ──────────────────────────────────────────────────────────────
+
+def _analyse(run, request, runners, step, **more):
+    """Gọi agent phân tích. Lỗi thì giữ nguyên đặc tả và trạng thái cũ."""
+    result = analyst.analyse(request, runners, on_call=lambda runner: run.count_call("analyst"), **more)
+    audit.write(run, step, tool=result.tool, model=result.model, prompt_version=analyst.PROMPT, attempt=result.retries + 1,
+                status="ok" if result.spec else "error", seconds=result.seconds, usage=result.usage,
+                reason=result.reason or None)
+    if result.spec is None:
+        print(f"Không tạo được đặc tả. {result.reason}")
+        return False
+    run.set_spec(result.spec)
+    print(f"\n{describe(result.spec)}")
+    print(f"Lần chạy: {run.id}\nDuyệt:    python -m factory.cli approve {run.id}\n"
+          f"Sửa:      python -m factory.cli revise {run.id} --note \"...\"")
+    return True
+
+
+def _guard(run, prepared):
+    audit.write(run, "guard", status="blocked" if prepared.text is None else "ok", redaction=prepared.findings,
+                reason=prepared.reason)
+
+
+def cmd_new(args):
+    prepared = analyst.prepare(args.request)
+    if prepared.text is None:
+        run = Run.create(RUNS, args.agent, None)
+        _guard(run, prepared)
+        run.set("stopped", prepared.reason)
+        print(f"Dừng: {prepared.reason}")
+        return 1
+    if args.agent == "real" and not args.yes:
+        return preview(f"Yêu cầu hợp lệ. Sẽ gọi Gemini, dự phòng Groq, tối đa {analyst.MAX_CALLS} lần.")
+    note_mock(args.agent)
+    with only_one(RUNS):
+        runners = analyst_runners(args.agent)
+        run = Run.create(RUNS, args.agent, prepared.text)
+        _guard(run, prepared)
+        if _analyse(run, prepared.text, runners, "analyst"):
+            return 0
+        run.set("stopped", audit.read(run)[-1]["reason"] or "")
+        return 1
+
+
+def cmd_revise(args):
+    run = Run.load(RUNS, args.run_id)
+    need(run, "revise", "needs_approval", "building", "paused", "failed", "needs_review", "accepted")
+    prepared = analyst.prepare(args.note)
+    if prepared.text is None:
+        _guard(run, prepared)
+        print(f"Dừng: {prepared.reason}")
+        return 1
+    if run.data["agent"] == "real" and not args.yes:
+        return preview(f"Sẽ gọi Gemini, dự phòng Groq, tối đa {analyst.MAX_CALLS} lần để sửa đặc tả.")
+    note_mock(run.data["agent"])
+    with only_one(RUNS):
+        run = Run.load(RUNS, args.run_id)
+        _guard(run, prepared)
+        done = _analyse(run, run.data["request"], analyst_runners(run.data["agent"]), "revise", previous=run.data["shown_spec"], note=prepared.text)
+        return 0 if done else 1
+
+
+# ── Viết code ───────────────────────────────────────────────────────────
+
+def _build(run):
+    build(run, coding_agent(run))
+    status = run.data["status"]
+    print(f"\nTrạng thái: {STATUS[status]}. {run.data['reason']}")
+    note_mock(run.data["agent"])
+    if status == "needs_review":
+        print(f"Dùng thử: python -m factory.cli start {run.id}\nDuyệt:    python -m factory.cli accept {run.id}")
+        return 0
+    print(f"Chạy tiếp: python -m factory.cli resume {run.id}")
+    return 1
+
+
+def cmd_approve(args):
+    run = Run.load(RUNS, args.run_id)
+    need(run, "approve", "needs_approval")
+    run.check_shown()
+    if not args.yes:
+        print(describe(run.spec()))
+        todo = run.todo()
+        return preview(f"Phải làm {len(todo)} chức năng: {', '.join(todo) or 'không có'}. "
+                       f"Sẽ gọi Antigravity tối đa {len(todo) * CALLS_PER_FEATURE} lần.", run.data["agent"])
+    with only_one(RUNS):
+        run = Run.load(RUNS, args.run_id)
+        need(run, "approve", "needs_approval")
+        coding_agent(run)  # chưa sẵn sàng thì dừng trước khi đổi trạng thái
+        run.approve()
+        audit.write(run, "approve", decision="approved")
+        return _build(run)
+
+
+def _calls_left(run, redo_tests):
+    """Số lần gọi tối đa khi chạy tiếp."""
+    total = 0
+    for f in run.unfinished(redo_tests):
+        fresh = redo_tests or f["status"] == "failed"
+        if redo_tests or not f.get("tests_hash"):
+            total += MAX_TESTER - (0 if fresh else f["tester_calls"])
+        total += MAX_CODER - (0 if fresh else f["coder_calls"])
+    return total
+
+
+def cmd_resume(args):
+    run = Run.load(RUNS, args.run_id)
+    need(run, "resume", "paused", "building", "failed")
+    run.approved_spec()
+    if not args.yes:
+        return preview(f"{run.data['reason']}\nSẽ gọi Antigravity thêm tối đa {_calls_left(run, args.redo_tests)} lần.", run.data["agent"])
+    with only_one(RUNS):
+        run = Run.load(RUNS, args.run_id)
+        need(run, "resume", "paused", "building", "failed")
+        coding_agent(run)
+        if args.redo_tests or run.data["status"] == "failed":
+            run.retry(args.redo_tests)
+        return _build(run)
+
+
+# ── Dùng thử và duyệt ───────────────────────────────────────────────────
+
+def server(run, port):
+    """Lệnh mở app. Mỗi bản đặc tả có database riêng, nên đổi trường dữ liệu không đụng dữ liệu cũ."""
+    app = (run.folder / "app").resolve()
+    data = (run.folder / "data" / f"v{run.data['spec_version']}").resolve()
+    data.mkdir(parents=True, exist_ok=True)
+    args = ["node", "--permission", f"--allow-fs-read={app}", f"--allow-fs-read={data}", f"--allow-fs-write={data}",
+            str(app / "api/src/main.ts")]
+    return args, {"PORT": str(port), "DATA_DIR": str(data)}
+
+
+def serve(run, port):
+    args, env = server(run, port)
+    print("Tài khoản mẫu: member@example.com và admin@example.com, mật khẩu: mat-khau-mau. Bấm Ctrl+C để dừng.", flush=True)
+    return process.foreground(args, env)
+
+
+def cmd_start(args):
+    run = Run.load(RUNS, args.run_id)
+    need(run, "start", "needs_review", "accepted")
+    note_mock(run.data["agent"])
+    return serve(run, args.port)
+
+
+def cmd_accept(args):
+    run = Run.load(RUNS, args.run_id)
+    need(run, "accept", "needs_review")
+    run.approved_spec()
+    if not run.data["features"] or any(f["status"] != "done" for f in run.data["features"]):
+        raise RunError("Còn chức năng chưa đạt, không duyệt được")
+    audit.write(run, "accept", decision="accepted")
+    run.set("accepted")
+    print(f"Đã duyệt. App: {run.folder / 'app'}")
+    note_mock(run.data["agent"])
+    return 0
+
+
+def cmd_status(args):
+    run = Run.load(RUNS, args.run_id)
+    note_mock(run.data["agent"])
+    print(f"{run.id}: {STATUS[run.data['status']]}. {run.data['reason']}")
+    print(f"Đã gọi: Gemini/Groq {run.data['calls']['analyst']} lần, Antigravity {run.data['calls']['antigravity']} lần")
+    for f in run.data["features"]:
+        print(f"- {f['name']}: {f['status']}, viết test {f['tester_calls']} lần, viết code {f['coder_calls']} lần")
+    print(f"Thư mục: {run.folder}")
+    return 0
+
+
+def cmd_report(args):
+    run = Run.load(RUNS, args.run_id)
+    name = args.name or f"run-{run.id}"
+    if not re.fullmatch(r"[a-z0-9-]{1,60}", name):
+        raise RunError("Tên báo cáo chỉ gồm chữ thường, số và gạch nối")
+    write_report(run_report.collect(run), REPORTS, name, run_report.render)
+    print(f"Đã ghi {REPORTS / name}.md")
+    return 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="python -m factory.cli", description="Tạo app từ một câu yêu cầu")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    def add(name, handler, text, yes=False, run_id=True):
+        command = commands.add_parser(name, help=text)
+        command.set_defaults(handler=handler)
+        if run_id:
+            command.add_argument("run_id")
+        if yes:
+            command.add_argument("--yes", action="store_true", help="đồng ý gọi model thật")
+        return command
+
+    new = add("new", cmd_new, "tạo đặc tả từ yêu cầu", yes=True, run_id=False)
+    new.add_argument("--request", required=True)
+    new.add_argument("--agent", choices=("real", "mock"), default="real", help="mock chạy cả luồng bằng bài soạn sẵn")
+    add("revise", cmd_revise, "yêu cầu sửa đặc tả", yes=True).add_argument("--note", required=True)
+    add("approve", cmd_approve, "duyệt đặc tả và bắt đầu viết code", yes=True)
+    add("resume", cmd_resume, "chạy tiếp từ chỗ dừng", yes=True).add_argument(
+        "--redo-tests", action="store_true", help="viết lại cả bài test của chức năng chưa đạt")
+    add("status", cmd_status, "xem tiến độ")
+    add("start", cmd_start, "mở app để dùng thử").add_argument("--port", type=int, default=3100)
+    add("accept", cmd_accept, "duyệt app lần cuối")
+    add("report", cmd_report, "ghi báo cáo vào reports/factory/").add_argument("--name")
+    args = parser.parse_args(argv)
+    try:
+        return args.handler(args)
+    except RunError as error:
+        print(error)
+        return 2
+
+
+if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8")
+    sys.exit(main())

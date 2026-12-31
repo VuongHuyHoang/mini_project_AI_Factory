@@ -98,6 +98,70 @@ export function Field({ label, multiline, style, ...input }: TextInputProps & { 
   );
 }
 
+/** Nút bật tắt, hiện chữ của trạng thái hiện tại, ví dụ "Đã xong" và "Chưa xong". */
+export function Toggle({ label, testID, value, onChange, on, off }: {
+  label: string;
+  testID: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+  on: string;
+  off: string;
+}) {
+  return (
+    <View style={styles.field}>
+      <Text style={styles.label}>{label}</Text>
+      <Pressable
+        testID={testID} role="switch" aria-checked={value} aria-label={label} onPress={() => onChange(!value)}
+        style={[styles.toggle, value && styles.chosen]}
+      >
+        <Text style={[styles.toggleText, value && styles.chosenText]}>{value ? on : off}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+export type Choice = { value: string; label: string };
+
+/** Chọn một trong vài giá trị, cũng dùng làm bộ lọc. Mỗi lựa chọn có testID là "<testID>-<value>". */
+export function ChoiceField({ label, testID, value, choices, onChange, clearable = false }: {
+  label: string;
+  testID: string;
+  value: string | null;
+  choices: Choice[];
+  onChange: (value: string | null) => void;
+  /** Cho phép bấm lại lựa chọn đang chọn để bỏ trống. */
+  clearable?: boolean;
+}) {
+  return (
+    <View style={styles.field} role="radiogroup" aria-label={label}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={styles.row}>
+        {choices.map((choice) => {
+          const chosen = choice.value === value;
+          return (
+            <Pressable
+              key={choice.value} testID={`${testID}-${choice.value}`} role="radio" aria-checked={chosen}
+              onPress={() => onChange(chosen && clearable ? null : choice.value)} style={[styles.choice, chosen && styles.chosen]}
+            >
+              <Text style={[styles.toggleText, chosen && styles.chosenText]}>{choice.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** Chữ trong ô nhập thành giá trị gửi lên API: ô trống là null. */
+export function readOptional(text: string): string | null {
+  return text.trim() || null;
+}
+
+/** Như trên cho ô số nguyên. Không phải số thì gửi nguyên chữ để API báo lỗi, không tự bỏ đi. */
+export function readInteger(text: string): number | string | null {
+  return /^\s*-?\d+\s*$/.test(text) ? Number(text) : readOptional(text);
+}
+
 export function List({ children }: { children: ReactNode }) {
   return <View style={styles.list}>{children}</View>;
 }
@@ -164,6 +228,11 @@ const styles = StyleSheet.create({
   input: { minHeight: 48, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: color.line, borderRadius: radius, backgroundColor: color.surface, color: color.text, fontSize: 16 },
   inputFocused: { borderColor: color.accent },
   multiline: { minHeight: 140, textAlignVertical: "top" },
+  toggle: { minHeight: 48, paddingHorizontal: 12, borderWidth: 1, borderColor: color.line, borderRadius: radius, backgroundColor: color.surface, justifyContent: "center" },
+  choice: { minHeight: 44, paddingHorizontal: space.md, borderWidth: 1, borderColor: color.line, borderRadius: radius, backgroundColor: color.surface, justifyContent: "center" },
+  toggleText: { fontSize: 16, color: color.text },
+  chosen: { borderColor: color.accent, backgroundColor: color.accentSoft },
+  chosenText: { color: color.accent, fontWeight: "600" },
   list: { borderWidth: 1, borderColor: color.line, borderRadius: radius, backgroundColor: color.surface, overflow: "hidden" },
   item: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 60, paddingHorizontal: space.md, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: color.line, marginBottom: -1 },
   itemPressed: { backgroundColor: color.accentSoft },

@@ -21,10 +21,10 @@ def _text(value):
     return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
 
 
-def session_settings():
-    """Cài đặt chỉ cho lần gọi này: không dùng AI credits, cấm đọc và ghi thư mục dự án vì có file .env."""
+def session_settings(hidden=()):
+    """Cài đặt chỉ cho lần gọi này: không dùng AI credits, cấm đọc và ghi dự án (vì có .env) và các thư mục hidden."""
     # Theo tài liệu, agy bỏ ký tự ổ đĩa khi so đường dẫn, nên ghi cả hai dạng.
-    paths = (ROOT.as_posix(), "/" + "/".join(ROOT.parts[1:]))
+    paths = [p for folder in (ROOT, *map(Path, hidden)) for p in (folder.as_posix(), "/" + "/".join(folder.parts[1:]))]
     deny = [f"{action}({path})" for action in ("read_file", "write_file") for path in paths]
     return {"useG1Credits": False, "permissions": {"deny": deny}}
 
@@ -53,11 +53,11 @@ class AntigravityAgent:
         self.command = list(command)
         self.model = model
 
-    def run(self, prompt, workdir, timeout=600):
+    def run(self, prompt, workdir, timeout=600, hidden=()):
         if Path(workdir).resolve().is_relative_to(ROOT):
             raise ValueError("Agent không được làm việc trong thư mục dự án")
         args = [*self.command, "-p", prompt, "--output-format", "json", "--mode", "auto", "--sandbox",
-                "--model", self.model, "--settings", json.dumps(session_settings()), "--print-timeout", f"{timeout}s"]
+                "--model", self.model, "--settings", json.dumps(session_settings(hidden)), "--print-timeout", f"{timeout}s"]
         length = len(subprocess.list2cmdline(args))
         if length > MAX_COMMAND:
             raise ValueError(f"Prompt quá dài: dòng lệnh {length} ký tự, giới hạn {MAX_COMMAND}")
@@ -93,6 +93,14 @@ class AntigravityAgent:
         # Tạm nhận diện bằng chữ "quota", sẽ sửa theo thông báo thật khi gặp.
         status = "quota" if "quota" in (error + done.stderr).lower() else "error"
         return finish(status, error, done.stderr, usage)
+
+    def quota(self):
+        """Phần hạn mức còn lại, ví dụ [{"id": "gemini-weekly", "remaining": 0.98}]. None nếu không đọc được."""
+        try:
+            groups = read_quota(self.command)["command"]["data"]["groups"]
+            return [{"id": b["id"], "remaining": b["remaining_fraction"]} for g in groups for b in g["buckets"]]
+        except (TypeError, KeyError):
+            return None
 
 
 def find_agy():

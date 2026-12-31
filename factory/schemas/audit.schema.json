@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Audit log của factory",
+  "description": "Mỗi dòng của audit.jsonl. Không chứa yêu cầu gốc hay giá trị nhạy cảm.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "time",
+    "run_id",
+    "agent",
+    "step",
+    "feature",
+    "tool",
+    "model",
+    "prompt_version",
+    "attempt",
+    "status",
+    "checks",
+    "files_changed",
+    "locked",
+    "redaction",
+    "spec_version",
+    "seconds",
+    "usage",
+    "quota",
+    "decision",
+    "reason"
+  ],
+  "properties": {
+    "time": {
+      "type": "string"
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "agent": {
+      "enum": [
+        "mock",
+        "real"
+      ]
+    },
+    "step": {
+      "enum": [
+        "guard",
+        "analyst",
+        "approve",
+        "tester",
+        "test_checks",
+        "coder",
+        "checks",
+        "release",
+        "accept",
+        "revise"
+      ]
+    },
+    "feature": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "tool": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "prompt_version": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "attempt": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "status": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "checks": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "passed",
+          "seconds"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "seconds": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "files_changed": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "locked": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "redaction": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "count"
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "spec_version": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "seconds": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "usage": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "quota": {
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "decision": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 500
+    }
+  }
+}

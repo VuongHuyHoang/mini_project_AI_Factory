@@ -1,7 +1,8 @@
 # Thiết kế AI factory
 
 > Trạng thái: **đã duyệt** ngày 30/12/2026, nhánh `nang-cap-factory`.
-> Kế hoạch chi tiết giai đoạn 0: [ke_hoach_giai_doan_0.md](ke_hoach_giai_doan_0.md).
+> Kế hoạch chi tiết: [giai đoạn 0](ke_hoach_giai_doan_0.md), [1](ke_hoach_giai_doan_1.md), [2](ke_hoach_giai_doan_2.md).
+> Người dùng duyệt thay đổi ngày 30/12/2026: viết test trước, vai trò và màn hình do code sinh, menu do factory sinh, Android hoãn.
 
 Nhãn trong file:
 
@@ -57,18 +58,20 @@ flowchart TD
     B --> C[2. Agent phân tích]
     C --> D{3. Người dùng duyệt đặc tả}
     D -->|Yêu cầu sửa| C
-    D -->|Duyệt| E[4. Agent lập trình: một chức năng]
-    E --> F[5. Agent kiểm thử: viết test từ đặc tả]
-    F --> G[6. Code chạy build và test]
+    D -->|Duyệt| F[4. Agent kiểm thử: viết test từ hợp đồng]
+    F --> E[5. Agent lập trình: một chức năng]
+    E --> G[6. Code chạy build và test]
     G -->|Lỗi, sửa tối đa 3 lần| E
     G -->|Vẫn lỗi| Y[Dừng, báo người dùng]
-    G -->|Đạt, còn chức năng| E
+    G -->|Đạt, còn chức năng| F
     G -->|Đạt hết| H{7. Người dùng duyệt cuối}
     H -->|Duyệt| I[Hoàn thành]
     H -->|Yêu cầu sửa| E
 ```
 
-Mỗi chức năng đi hết bước 4 đến 6 rồi mới tới chức năng tiếp theo, nhờ vậy luôn có một bản chạy được. Test được viết một lần cho mỗi chức năng và giữ nguyên trong các lần sửa.
+Mỗi chức năng đi hết bước 4 đến 6 rồi mới tới chức năng tiếp theo, nhờ vậy luôn có một bản chạy được. Test được viết một lần cho mỗi chức năng và giữ nguyên trong các lần sửa. Trước khi dùng, factory chạy thử test khi chưa có chức năng, tiêu chí nào có mọi test đều đạt thì bài test bị trả lại.
+
+**Hợp đồng:** từ đặc tả, code sinh ra quy định API, dữ liệu, `testID` và tiêu chí đạt có mã `A1`, `A2`,… Hai agent cùng nhận bản này nên khớp nhau mà không thấy bài của nhau.
 
 ## 4. Các agent
 
@@ -106,17 +109,17 @@ Agent phân tích trả về JSON gồm:
 | Trường | Nội dung |
 |---|---|
 | `app_name`, `summary` | Tên và mô tả ngắn |
-| `roles` | Các vai trò và quyền |
-| `entities` | Các loại dữ liệu, trường, kiểu, bắt buộc hay không |
-| `features` | Danh sách chức năng theo thứ tự làm |
-| `features[].acceptance` | Tiêu chí đạt, viết theo hành vi kiểm tra được |
-| `screens` | Màn hình và chức năng dùng trên màn hình đó |
+| `features` | Danh sách chức năng theo thứ tự làm. Mỗi chức năng là một loại dữ liệu, có các trường, kiểu và quyền xem |
+| `features[].acceptance` | Tiêu chí riêng, viết theo hành vi kiểm tra được. Tiêu chí chung do code sinh |
+| `features[].ui_notes` | Yêu cầu về hình thức, không kiểm tra tự động |
 | `assumptions` | Điều AI tự giả định, để người dùng kiểm tra |
 | `out_of_scope` | Phần không làm |
 
 JSON sai schema thì retry tối đa 2 lần như pipeline cũ. Factory in đặc tả dạng dễ đọc. Người dùng duyệt, hoặc ghi yêu cầu sửa để agent làm lại. Nội dung yêu cầu sửa cũng phải qua Input Guard và Redact.
 
-Sau khi duyệt, đặc tả bị khóa bằng mã hash. Muốn đổi thì phải duyệt lại.
+Vai trò (admin, nhân viên) và các màn hình do code sinh theo mẫu cố định.
+
+Sau khi duyệt, đặc tả bị khóa bằng mã hash. Muốn đổi thì dùng `revise` rồi duyệt lại.
 
 ## 6. App sinh ra
 
@@ -153,7 +156,12 @@ Mỗi lần chạy có một thư mục `%USERPROFILE%\ai-factory-runs\<run_id>\
 ├── state.json     trạng thái để chạy tiếp
 ├── spec.json      đặc tả đã duyệt
 ├── app/           app sinh ra
+├── saved/         bản app tốt gần nhất
 ├── tests-work/    nơi agent kiểm thử làm việc, không có code app
+├── tests/         bài test đã được chấp nhận, agent lập trình không thấy
+├── work/          code sau lần gọi gần nhất, để bị ngắt thì không mất
+├── failed/        code chưa đạt, để xem lại
+├── data/          database khi dùng thử, riêng cho mỗi bản đặc tả
 └── logs/          log build, test
 ```
 
@@ -202,6 +210,9 @@ tests_factory/        test của factory, chạy bằng mock
 | `python -m factory.cli status <run_id>` | Xem tiến độ |
 | `python -m factory.cli start <run_id>` | Mở app để xem thử |
 | `python -m factory.cli accept <run_id>` | Duyệt lần cuối |
+| `python -m factory.cli report <run_id>` | Ghi báo cáo vào `reports/factory/` |
+
+Lệnh có gọi model thật (`new`, `approve`, `revise`, `resume`) cần thêm `--yes`. Không có thì chỉ báo số lần gọi tối đa.
 
 Tùy chọn `--agent mock` chạy cả luồng mà không cần tài khoản. Kết quả mock luôn được ghi rõ là mock.
 
@@ -215,6 +226,8 @@ Tùy chọn `--agent mock` chạy cả luồng mà không cần tài khoản. K�
 | Vẫn lỗi sau 3 lần | Giữ bản chạy được gần nhất, báo chức năng lỗi. Người dùng xem code hay test sai |
 | Hết hạn mức | Lưu trạng thái `paused`, chạy tiếp bằng `resume`. Không tính là lần sửa lỗi |
 | Agent chạy quá thời gian | Dừng tiến trình, tính là một lần lỗi |
+| Cài thư viện lỗi, không build hay mở trình duyệt được khi thử bài test | Lưu `paused`, không tính là lỗi của agent. Chạy tiếp thì kiểm tra lại code đã có trước khi gọi agent |
+| `spec.json` hoặc bài test đã cất bị sửa | Dừng, không gọi agent tiếp, nói rõ cách làm tiếp |
 | Agent sửa file bị khóa | Khôi phục file, tính là một lần lỗi |
 
 ### Audit log

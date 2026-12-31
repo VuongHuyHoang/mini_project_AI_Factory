@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { createApp } from "../src/app.ts";
-import { withApp } from "./helper.ts";
+import { withApp } from "./inprocess.ts";
 
 const AN = { email: "an@example.com", name: "An", password: "mat-khau-mau" };
 
@@ -51,7 +51,7 @@ test("đăng xuất làm mất hiệu lực token", () => withApp(async ({ call,
 test("thiếu token hoặc token sai", () => withApp(async ({ call }) => {
   for (const token of [undefined, "sai", "a".repeat(64)]) {
     assert.equal((await call("GET", "/api/auth/me", undefined, token)).status, 401);
-    assert.equal((await call("GET", "/api/notes", undefined, token)).status, 401);
+    assert.equal((await call("GET", "/api/bat-ky", undefined, token)).status, 401);
   }
 }));
 

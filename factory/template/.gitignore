@@ -3,6 +3,6 @@ dist/
 .expo/
 /api/data/
 /api/.test-data/
-/test-results/
+test-results/
 expo-env.d.ts
 .data/

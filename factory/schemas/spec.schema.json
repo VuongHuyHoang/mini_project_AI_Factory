@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Đặc tả app",
+  "description": "JSON mà agent phân tích trả về. Các quy tắc giữa nhiều trường nằm trong factory/spec.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "app_name",
+    "summary",
+    "features",
+    "assumptions",
+    "out_of_scope"
+  ],
+  "properties": {
+    "app_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "pattern": "^[^\\u0000-\\u001f\\u2028\\u2029]*$"
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "pattern": "^[^\\u0000-\\u001f\\u2028\\u2029]*$"
+    },
+    "features": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "title",
+          "description",
+          "visibility",
+          "admin_manages",
+          "fields",
+          "acceptance",
+          "ui_notes"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "pattern": "^[^\\u0000-\\u001f\\u2028\\u2029]*$"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[^\\u0000-\\u001f\\u2028\\u2029]*$"
+          },
+          "visibility": {
+            "description": "private: chỉ người tạo thấy. shared: mọi người xem, chỉ người tạo sửa.",
+            "enum": [
+              "private",
+              "shared"
+            ]
+          },
+          "admin_manages": {
+            "description": "Admin xem, sửa, xóa được mục của mọi người.",
+            "type": "boolean"
+          },
+          "fields": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "label",
+                "type",
+                "required"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "pattern": "^[^\\u0000-\\u001f\\u2028\\u2029]*$"
+                },
+                "type": {
+                  "enum": [
+                    "text",
+                    "integer",
+                    "boolean",
+                    "date",
+                    "choice"
+                  ]
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "max_length": {
+                  "description": "Chỉ cho text.",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5000
+                },
+                "choices": {
+                  "description": "choice: 2 đến 8 lựa chọn. boolean: đúng 2, value là true và false.",
+                  "type": "array",
+                  "maxItems": 8,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "value",
+                      "label"
+                    ],
+                    "properties": {
+                      "value": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40,
+                        "pattern": "^[^\\u0000-\\u001f\\u2028\\u2029]*$"
+                      }
+                    }
+                  }
+                },
+                "filter": {
+                  "description": "Có bộ lọc theo trường này không. Chỉ cho boolean và choice.",
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "acceptance": {
+            "description": "Tiêu chí riêng ngoài thêm, xem, sửa, xóa, lọc, quyền xem.",
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "text"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "api",
+                    "ui"
+                  ]
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300,
+                  "pattern": "^[^\\u0000-\\u001f\\u2028\\u2029]*$"
+                }
+              }
+            }
+          },
+          "ui_notes": {
+            "description": "Yêu cầu về hình thức, không kiểm tra tự động.",
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\u0000-\\u001f\\u2028\\u2029]*$"
+            }
+          }
+        }
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "maxItems": 15,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300,
+        "pattern": "^[^\\u0000-\\u001f\\u2028\\u2029]*$"
+      }
+    },
+    "out_of_scope": {
+      "type": "array",
+      "maxItems": 15,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300,
+        "pattern": "^[^\\u0000-\\u001f\\u2028\\u2029]*$"
+      }
+    }
+  }
+}

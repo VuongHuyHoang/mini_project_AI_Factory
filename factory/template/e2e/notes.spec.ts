@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signUp } from "./helper.ts";
+import { PASSWORD, signUp } from "./helper.ts";
 
 test("thêm, xem, sửa, xóa ghi chú", async ({ page }) => {
   await signUp(page);
@@ -109,4 +109,26 @@ test("lần lưu chậm không đóng ghi chú mới đang viết", async ({ pag
   await saved;
   await page.waitForTimeout(500);
   await expect(page.getByTestId("notes-title")).toHaveValue("Bản thứ hai");
+});
+
+test("chưa đăng nhập mà mở /notes thì về trang đăng nhập", async ({ page }) => {
+  await page.goto("/notes");
+  await expect(page.getByTestId("login-submit")).toBeVisible();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test("tab cũ hết phiên không xóa phiên mới của tab khác", async ({ page, context }) => {
+  await signUp(page);
+  const oldTab = await context.newPage();
+  await oldTab.goto("/");
+  await expect(oldTab.getByTestId("home")).toBeVisible();
+  await page.getByTestId("sign-out").click();
+  await page.getByTestId("login-email").fill("member@example.com");
+  await page.getByTestId("login-password").fill(PASSWORD);
+  await page.getByTestId("login-submit").click();
+  await expect(page.getByTestId("home")).toBeVisible();
+  await oldTab.getByTestId("nav-notes").click();
+  await expect(oldTab.getByTestId("login-submit")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("home")).toBeVisible();
 });

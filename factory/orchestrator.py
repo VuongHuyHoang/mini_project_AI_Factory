@@ -1,0 +1,232 @@
+"""Điều phối: với từng chức năng, viết test, viết code, kiểm tra, sửa có giới hạn. Chỉ build và test mới quyết định đạt."""
+from factory import audit, tester, workspace
+from factory.checks import Check, install, place_tests, run_checks
+from factory.prompt import escape, fill
+from factory.report import scrub
+from factory.spec import contract
+
+MAX_TESTER = 2  # 1 lần viết, 1 lần sửa bài test
+MAX_CODER = 4   # 1 lần viết, 3 lần sửa
+CALLS_PER_FEATURE = MAX_TESTER + MAX_CODER
+TIMEOUT = 900
+LOG_FOR_AGENT = 6000
+PROMPT = "coder_v1"
+SAMPLE_NAV = {"name": workspace.SAMPLE, "title": "Ghi chú", "description": "Chức năng mẫu"}
+ENVIRONMENT = ("install", "install_e2e", "test_env")  # bước lỗi vì mạng hoặc máy, không phải vì bài của agent
+PAUSED = {"quota": "Hết hạn mức", "error": "Agent báo lỗi", "unsafe": "Không an toàn"}
+
+
+class _Stop(Exception):
+    """Trạng thái đã được ghi, dừng lại ở đây."""
+
+
+def build(run, agent, *, checks=run_checks, check_tests=tester.check_tests, install=install):
+    """Làm tới khi needs_review, paused hoặc failed. Gọi lại để chạy tiếp từ chỗ dừng."""
+    spec = run.approved_spec()
+    run.set("building")
+    try:
+        _Build(run, agent, spec, checks, check_tests, install).go()
+    except _Stop:
+        pass
+
+
+class _Build:
+    def __init__(self, run, agent, spec, checks, check_tests, install):
+        self.run, self.agent, self.spec = run, agent, spec
+        self.checks, self.check_tests, self.install = checks, check_tests, install
+        self.app, self.saved, self.tests = run.folder / "app", run.folder / "saved", run.folder / "tests"
+        self.features = {f["name"]: f for f in spec["features"]}
+
+    def done(self):
+        return [f["name"] for f in self.run.data["features"] if f["status"] == "done"]
+
+    def stop(self, status, reason):
+        self.run.set(status, scrub(reason)[:500])
+        raise _Stop
+
+    def go(self):
+        self.prepare()
+        for state in self.run.data["features"]:
+            if state["status"] == "done":
+                continue
+            self.show(self.done() + [state["name"]])
+            if not state.get("tests_hash"):
+                self.write_tests(state)
+            self.write_code(state)
+        self.release()
+
+    # ── Thư mục app ─────────────────────────────────────────────────────
+
+    def prepare(self):
+        """Đưa app về bản tốt gần nhất, lần đầu thì tạo từ bộ khung và cài thư viện."""
+        if not self.run.data.get("prepared"):
+            for folder in (self.app, self.saved):
+                workspace.remove_tree(folder)  # lần tạo trước bị ngắt, agent chưa từng chạy ở đây
+            workspace.create_app(self.app)
+            workspace.backup(self.app, self.saved)
+            print("Cài thư viện và kiểm tra bộ khung...", flush=True)
+            results = self.checks(self.app)
+            if not results[-1].passed:
+                self.stop("paused", f"Bộ khung lỗi ở bước {results[-1].name}, chưa gọi agent")
+            self.run.data["prepared"] = True
+            self.run.save()
+        self.verify_tests()
+        # Bỏ chức năng làm dở, đã đổi đặc tả hoặc không còn trong đặc tả.
+        for path in sorted((self.saved / "api/src/features").glob("*.ts")):
+            if path.stem not in (workspace.SAMPLE, *self.done()):
+                workspace.remove_feature(self.saved, path.stem)
+        self.show(self.done())
+
+    def show(self, names):
+        """Menu và tên app theo đặc tả, rồi đưa cả app về bản đã lưu."""
+        workspace.set_app_name(self.saved, self.spec["app_name"])
+        workspace.write_nav(self.saved, [SAMPLE_NAV, *(self.features[name] for name in names)])
+        workspace.restore_locked(self.app, self.saved)
+
+    # ── Gọi agent ───────────────────────────────────────────────────────
+
+    def call(self, role, state, prompt, workdir, hidden, version):
+        """Gọi agent và ghi lại. Hết hạn mức hoặc lỗi lạ thì tạm dừng, không tính là một lần làm."""
+        counter = f"{role}_calls"
+        state[counter] += 1
+        self.run.count_call("antigravity")
+        attempt = state[counter]
+        label = {"tester": "Agent kiểm thử", "coder": "Agent lập trình"}[role]
+        print(f"[{state['name']}] {label}, lần {attempt}...", flush=True)
+        try:
+            reply = self.agent.run(prompt, workdir, TIMEOUT, hidden=hidden)
+        except ValueError as error:  # chưa gọi model, ví dụ prompt quá dài
+            state[counter] -= 1
+            self.run.data["calls"]["antigravity"] -= 1
+            self.stop("paused", str(error))
+        audit.write(self.run, role, feature=state["name"], tool=self.agent.tool, model=self.agent.model, prompt_version=version,
+                    attempt=attempt, status=reply.status, seconds=reply.seconds, usage=reply.usage, quota=self.agent.quota(),
+                    reason=None if reply.status == "ok" else reply.text)
+        if reply.status in PAUSED:
+            state[counter] -= 1
+            self.stop("paused", f"{PAUSED[reply.status]}: {reply.text}")
+        return reply
+
+    def record(self, step, state, results, **more):
+        passed = results[-1].passed
+        audit.write(self.run, step, feature=state["name"], checks=[{"name": c.name, "passed": c.passed, "seconds": c.seconds} for c in results],
+                    decision="pass" if passed else "fail", reason=None if passed else f"Lỗi ở bước {results[-1].name}", **more)
+        print("    " + ("Đạt" if passed else f"Lỗi ở bước {results[-1].name}"), flush=True)
+        return passed
+
+    def environment(self, state, check):
+        """Lỗi mạng hay lỗi máy không phải do agent. Giữ bài đã làm, lần sau kiểm tra lại trước khi gọi agent."""
+        if check and check.name in ENVIRONMENT:
+            self.stop("paused", f"Chức năng {state['name']}: máy lỗi ở bước {check.name}, chưa phải lỗi của agent. Xem log: {check.log[-300:]}")
+
+    def verify_tests(self):
+        changed = self.run.tests_changed()
+        if changed:
+            self.stop("paused", f"Bài test đã cất của {', '.join(changed)} bị thay đổi. Dùng resume --redo-tests để làm lại")
+
+    # ── Agent kiểm thử ──────────────────────────────────────────────────
+
+    def write_tests(self, state):
+        name, problem = state["name"], None
+        feature, folder = self.features[name], self.run.folder / "tests-work" / state["name"]
+        hidden = [self.run.folder / x for x in ("app", "saved", "tests", "failed", "work", "app-logs")]
+        if not state["tester_calls"]:
+            workspace.remove_tree(folder)  # bài của vòng trước, có thể theo đặc tả cũ
+        while state.get("unchecked") == "tests" or state["tester_calls"] < MAX_TESTER:
+            if state.get("unchecked") != "tests":
+                tester.prepare_folder(folder, feature)
+                reply = self.call("tester", state, tester.build_prompt(feature, problem), folder, hidden, tester.PROMPT)
+                if reply.status == "timeout":
+                    problem = Check("timeout", False, reply.seconds, "Lần trước chạy quá thời gian, hãy làm gọn hơn")
+                    continue
+                state["unchecked"] = "tests"
+                self.run.save()
+            self.environment(state, self.install(self.app))
+            results = self.check_tests(self.app, folder, feature)
+            passed = self.record("test_checks", state, results, attempt=state["tester_calls"])
+            self.environment(state, results[-1])
+            state["unchecked"] = None
+            if passed:
+                tester.collect(folder, self.tests, name)
+                state["tests_hash"] = self.run.tests_hash(name)
+                self.run.save()
+                return
+            problem = results[-1]
+            self.run.save()
+        self.fail(state, f"Chức năng {name}: bài test của agent kiểm thử chưa đạt yêu cầu")
+
+    # ── Agent lập trình ─────────────────────────────────────────────────
+
+    def write_code(self, state):
+        """Bản code sau mỗi lần gọi được giữ trong work/, để bị ngắt thì không mất lần gọi đó."""
+        name, work = state["name"], self.run.folder / "work" / state["name"]
+        hidden = [self.run.folder / x for x in ("tests", "tests-work", "saved", "failed", "work", "app-logs")]
+        if not state["coder_calls"]:
+            workspace.remove_tree(work)
+        elif work.exists():
+            workspace.keep_feature(work, self.app, name)
+        while state.get("unchecked") == "code" or state["coder_calls"] < MAX_CODER:
+            if state.get("unchecked") != "code":
+                prompt = fill(PROMPT, name=name, contract=escape(contract(self.features[name])), repair=state.get("repair", ""))
+                reply = self.call("coder", state, prompt, self.app, hidden, PROMPT)
+                state["locked"] = workspace.restore_locked(self.app, self.saved, name)
+                self.verify_tests()
+                workspace.remove_tree(work)
+                workspace.keep_feature(self.app, work, name)
+                if reply.status == "timeout":
+                    state["repair"] = _repair("Lần trước chạy quá thời gian nên bị dừng giữa chừng. Kiểm tra lại và làm nốt.", state["locked"])
+                    self.run.save()
+                    continue
+                state["unchecked"] = "code"
+                self.run.save()
+            locked, done = state["locked"], [x for x in self.done() if x != name]
+            results = self.checks(self.app, name, self.tests, done)
+            passed = self.record("checks", state, results, attempt=state["coder_calls"], locked=locked,
+                                 files_changed=len(workspace.feature_files(self.app, name)) + len(locked))
+            self.environment(state, results[-1])
+            state["unchecked"] = None
+            if passed and not locked:
+                workspace.keep_feature(self.app, self.saved, name)
+                state.update(status="done", repair="")
+                self.run.save()
+                return
+            last = results[-1]
+            text = "Mọi bước kiểm tra đã đạt." if passed else (
+                f"Bước `{last.name}` chưa đạt. Phần cuối của log:\n\n```\n{scrub(last.log)[-LOG_FOR_AGENT:]}\n```")
+            state["repair"] = _repair(text, locked)
+            self.run.save()
+        self.fail(state, f"Chức năng {name} chưa đạt sau {MAX_CODER} lần. Bản cuối nằm trong failed/{name}")
+
+    def fail(self, state, reason):
+        """Giữ bản hỏng để xem, đưa app về bản tốt gần nhất."""
+        name = state["name"]
+        if workspace.feature_files(self.app, name):  # agent kiểm thử lỗi thì chưa có code mới, giữ bản cũ
+            workspace.remove_tree(self.run.folder / "failed" / name)
+            workspace.keep_feature(self.app, self.run.folder / "failed" / name, name)
+        state["status"] = "failed"
+        self.show(self.done())
+        self.stop("failed", reason)
+
+    # ── Bản giao ────────────────────────────────────────────────────────
+
+    def release(self):
+        """Bỏ chức năng mẫu, thêm bài test vào app rồi kiểm tra lại toàn bộ."""
+        names = self.done()
+        self.show(names)
+        self.verify_tests()
+        workspace.remove_sample(self.app)
+        workspace.write_nav(self.app, [self.features[name] for name in names])
+        place_tests(self.app, self.tests, names)
+        print("Kiểm tra bản giao...", flush=True)
+        results = self.checks(self.app)
+        if not self.record("release", {"name": None}, results):
+            self.stop("paused", f"Từng chức năng đã đạt nhưng bản giao lỗi ở bước {results[-1].name}. Xem app-logs")
+        self.run.set("needs_review")
+
+
+def _repair(text, locked):
+    if locked:
+        text += ("\n\nBạn đã tạo hoặc sửa file ngoài phạm vi, factory đã khôi phục: " + ", ".join(locked[:20])
+                 + ". Code của chức năng không được dựa vào các file đó.")
+    return ("\n\nBạn đã làm việc này trước đó, code đang nằm trong thư mục hiện tại. " + text
+            + "\n\nTìm nguyên nhân rồi sửa code của chức năng. Không sửa test để che lỗi.")
