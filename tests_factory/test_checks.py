@@ -88,6 +88,22 @@ def test_tao_thu_muc_duoc_ghi_truoc_khi_chay(tmp_path, monkeypatch):
     assert checks.run_checks(app)[0].passed
 
 
+def test_thu_vien_vua_cai_thi_khong_cai_lai(tmp_path, monkeypatch):
+    app, ran = tmp_path / "app", []
+    app.mkdir()
+    monkeypatch.setattr(checks, "steps", lambda app: [checks.Step(n, [], ".", 1) for n in ("install", "install_e2e", "build_web")])
+    monkeypatch.setattr(checks, "_run_step", lambda app, step: ran.append(step.name) or checks.Check(step.name, True, 0.0, ""))
+    checks.run_checks(app, fresh=True)
+    assert ran == ["install", "install_e2e", "build_web"]  # chưa có thư viện thì vẫn phải cài
+    for folder in ("client", "e2e"):
+        (app / folder / "node_modules").mkdir(parents=True)
+        (app / folder / "node_modules/.package-lock.json").write_text("{}", encoding="utf-8")
+    ran.clear()
+    checks.run_checks(app)
+    checks.run_checks(app, fresh=True)
+    assert ran == ["install", "install_e2e", "build_web", "build_web"]
+
+
 def test_run_checks_qua_gio(tmp_path, monkeypatch):
     app = tmp_path / "app"
     app.mkdir()

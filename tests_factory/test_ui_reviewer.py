@@ -5,6 +5,7 @@ import pytest
 from factory import audit, cli, run_report, shots, state, ui_reviewer
 from factory.agents.mock import ROOT, MockEyes
 from factory.architect import _join
+from factory.checks import Check
 from factory.vision import SeeingGemini
 from src.runner.base import Reply, RunnerError
 
@@ -156,3 +157,20 @@ def test_lenh_fix_theo_nhan_xet_giao_dien(run, tmp_path, monkeypatch, capsys):
     assert cli.main(["fix", run.id, "--feature", "posts", "--ui-finding", "1", "--yes"]) == 2
     assert cli.main(["fix", run.id, "--feature", "comments", "--ui-finding", "1", "--yes"]) == 0
     assert fixes[0][0] == "comments" and "Đưa nút lên" in fixes[0][1]
+
+
+@pytest.mark.parametrize("ok", [True, False])
+def test_chup_sau_khi_don_bo_nho_dem(tmp_path, monkeypatch, ok):
+    """Thư viện để chụp đã bị dọn thì cài lại trước. Cài không được thì ảnh cũ vẫn còn."""
+    app, out, ran = tmp_path / "app", tmp_path / "shots", []
+    (app / "e2e").mkdir(parents=True)
+    out.mkdir()
+    (out / "cu.jpg").write_bytes(b"x")
+
+    def step(_, step):
+        ran.append(step.name)
+        return Check(step.name, ok, 0.1, "mất mạng")
+    monkeypatch.setattr(shots, "_run_step", step)
+    pictures, problem = shots.take(app, SPEC, out)
+    assert ran == (["install_e2e", "shots"] if ok else ["install_e2e"]) and pictures == [] and "mất mạng" in problem
+    assert (out / "cu.jpg").exists() != ok

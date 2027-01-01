@@ -12,15 +12,13 @@ File này cho biết **đang ở đâu, việc tiếp theo là gì**. Đọc fil
 | 0. Thử nghiệm | Biết Antigravity dùng được, an toàn và tốn bao nhiêu hạn mức | Xong |
 | 1. Bộ khung app | Một app mẫu có API, web, mobile, đăng nhập | Xong phần web; phần Android hoãn |
 | 2. Factory làm app CRUD | Gõ yêu cầu, nhận app quản lý công việc | Xong phần web, người dùng đã duyệt app; phần Android hoãn |
-| 3. Ổn định | Làm được nhiều app khác nhau, có số liệu | 3A, 3B xong phần web. 3C còn việc gọi Gemini thật. 3D chưa làm. Chờ người dùng duyệt app chi tiêu và app góp ý |
+| 3. Ổn định | Làm được nhiều app khác nhau, có số liệu | 3A, 3B xong phần web. 3C còn việc gọi Gemini thật. 3D xong bước 1, phần code của bước 2 cũng xong. Chờ người dùng duyệt app chi tiêu và app góp ý |
 | 4. Mạng xã hội | App mạng xã hội doanh nghiệp | Chưa làm, quyết định sau phase 3 |
 | 5. Vận hành | Người khác cài và dùng được theo tài liệu | Chưa làm |
 
 **Dùng factory:** bấm đúp `factory/mo-factory.cmd`, hoặc chạy `python -m factory.web` rồi mở http://127.0.0.1:3300. Mọi thao tác trên trang đều chạy đúng lệnh `python -m factory.cli` tương ứng.
 
-**Việc tiếp theo:** làm phase 3D, bắt đầu từ bước 1 (sửa 2 lỗi chặn). Xong 3D mới chọn làm phase 4 (mạng xã hội) hoặc sang phase 5.
-
-**Chưa làm cho tới khi xong bước 1 của 3D:** tạo app mới bằng model thật, và bấm "Dọn bộ nhớ đệm" cho app thật.
+**Việc tiếp theo:** người dùng xem lại và commit, dọn dung lượng nếu muốn, rồi làm bước 3 của phase 3D. Xong 3D mới chọn làm phase 4 (mạng xã hội) hoặc sang phase 5.
 
 **Đang hoãn:** việc 5, chạy trên Android. **Không mở máy ảo Android trên máy này:** ngày 30/12/2026 máy tính tự khởi động lại 2 lần khi mở máy ảo lần thứ hai trong cùng phiên Windows, cả khi Riot Vanguard đã tắt. Chưa rõ nguyên nhân, nghi driver ảo hóa AEHD. Muốn làm tiếp thì dùng điện thoại Android thật.
 
@@ -161,15 +159,18 @@ Danh sách ý tưởng đầy đủ nằm trong [lộ trình nâng cấp tiếp 
 
 *Bước 1. Sửa 2 lỗi chặn, không gọi model thật:*
 
-- [ ] App mới luôn hỏng ở bước `types_client`. TypeScript đọc cả bản web đã build (`dist`), mà thư viện icon mới làm một file ở đó tăng từ 37 KB lên 2,5 MB, nên bị tràn stack. Thêm `dist` vào `exclude` của `client/tsconfig.json`, giữ các mục `exclude` có sẵn của Expo
-- [ ] Nạp riêng từng icon thay vì cả thư viện `lucide-react-native`, để app nhẹ hơn
-- [ ] Test kiểm tra kiểu dữ liệu khi đã có `dist`. Test hiện tại kiểm tra trước khi build nên không bắt được lỗi trên
-- [ ] "Dọn bộ nhớ đệm" xóa `dist` nên app không mở được nữa. Giữ lại `dist`, sửa test đang yêu cầu xóa, thêm test dọn xong app vẫn mở được
+- [x] App mới luôn hỏng ở bước `types_client`. TypeScript đọc cả bản web đã build (`dist`), mà thư viện icon mới làm một file ở đó tăng từ 37 KB lên 2,5 MB, nên bị tràn stack. Thêm `dist` vào `exclude` của `client/tsconfig.json`, giữ các mục `exclude` có sẵn của Expo
+- [x] Nạp riêng từng icon thay vì cả thư viện `lucide-react-native`, để app nhẹ hơn
+- [x] Test kiểm tra kiểu dữ liệu khi đã có `dist`. Test hiện tại kiểm tra trước khi build nên không bắt được lỗi trên
+- [x] "Dọn bộ nhớ đệm" xóa `dist` nên app không mở được nữa. Giữ lại `dist`, sửa test đang yêu cầu xóa, thêm test dọn xong app vẫn mở được
+
+**Kết quả bước 1 ngày 31/12/2026:** app công việc chạy trọn luồng bằng mock và đạt ngay lần viết code đầu. Tổng file JS của bản web còn khoảng 1,3 MB, trước khi sửa là 3,7 MB. App đã tạo bằng bộ khung trước khi sửa, như `20261231-152843`, vẫn giữ cấu hình cũ nên phải tạo lại.
 
 *Bước 2. Kiểm tra lại và lưu mốc:*
 
-- [ ] Tạo app công việc và app góp ý bằng mock trên bộ khung mới, chạy trọn luồng tới lúc duyệt
-- [ ] Sửa lỗi nhỏ của trang factory: lần chạy bị ngắt vẫn ghi đang chạy nên không dọn hay xóa được, dấu trạng thái ở cột trái mất màu, biểu đồ vẽ sai số 0
+- [x] Tạo app công việc và app góp ý bằng mock trên bộ khung mới, chạy trọn luồng tới lúc chờ duyệt
+- [x] Sửa lỗi nhỏ của trang factory: lần chạy bị ngắt vẫn ghi đang chạy nên không dọn hay xóa được, dấu trạng thái ở cột trái mất màu, biểu đồ vẽ sai số 0
+- [x] Chụp lại màn hình sau khi dọn bộ nhớ đệm: tự cài lại thư viện chụp, cài không được thì giữ ảnh cũ
 - [ ] Người dùng xem lại và commit
 - [ ] Dọn dung lượng các lần chạy cũ (1.5), người dùng chọn lần nào được dọn
 
@@ -228,7 +229,7 @@ Phase này chưa có trong bản thiết kế đã duyệt, được thêm vì n
 
 - [x] Lệnh kiểm tra môi trường: thiếu phần mềm hoặc cài đặt nào thì báo cách sửa (`python -m factory.cli doctor`, và trang Hệ thống)
 - [ ] Hiện hạn mức còn lại trước khi chạy, cảnh báo khi có thể không đủ
-- [ ] Dọn các lần chạy cũ, luôn hỏi trước khi xóa. Đã có ở trang Hệ thống, còn lỗi ghi ở bước 1 của 3D
+- [ ] Dọn các lần chạy cũ, luôn hỏi trước khi xóa. Đã có ở trang Hệ thống, lần chạy bị ngắt cũng dọn được
 - [ ] Phiên bản Antigravity CLI đã thử, và cách kiểm tra lại khi CLI cập nhật
 - [ ] Hướng dẫn cài, dùng và xử lý lỗi thường gặp
 - [ ] Cập nhật README và `docs/ai_attribution.md`, phần do người làm để người dùng tự điền
@@ -271,7 +272,8 @@ Phase này chưa có trong bản thiết kế đã duyệt, được thêm vì n
 | 31/12/2026 | Làm cả 3 nhóm cải thiện trải nghiệm, trang factory lấy phong cách từ một template trên Refero | Người dùng |
 | 31/12/2026 | Chỉ dùng nền chàm đậm cho danh sách app và khung đầu trang, phần đọc giữ nền sáng như đã chọn trước đó | Claude Code đề xuất |
 | 31/12/2026 | Thấy trang khó hiểu, nhất là cột trái. Duyệt làm cả 3 phần: gọn cột trái, thêm trang chính, trang app theo 4 bước | Người dùng |
-| 31/12/2026 | Ghi phase 3D vào lộ trình. Nội dung và thứ tự do Claude Code đề xuất, chưa duyệt làm | Người dùng yêu cầu ghi |
+| 31/12/2026 | Ghi phase 3D vào lộ trình. Nội dung và thứ tự do Claude Code đề xuất | Người dùng yêu cầu ghi |
+| 31/12/2026 | Cho làm bước 1 rồi bước 2 của phase 3D | Người dùng |
 
 ## Câu hỏi còn mở
 

@@ -1,10 +1,17 @@
 import io
 import json
+import os
+import shutil
+import socket
+import subprocess
+import time
+import urllib.error
+import urllib.request
 import zipfile
 
 import pytest
 
-from factory import audit, cli, spec, state, system
+from factory import audit, cli, spec, state, system, workspace
 from factory.agents.mock import MockAnalyst
 
 
@@ -63,11 +70,11 @@ def test_storage_clean_va_delete_an_toan(runs, mock_run, real_run):
 
     # Dọn bộ nhớ đệm giữ nguyên mã nguồn và state.json
     cleaned = system.clean_cache(runs, [real_run.id])
-    assert cleaned["cleaned"] == [real_run.id] and cleaned["freed_bytes"] >= 7000
+    assert cleaned["cleaned"] == [real_run.id] and cleaned["freed_bytes"] >= 5000
     assert (real_run.folder / "app/api/src/main.ts").is_file()
     assert (real_run.folder / "state.json").is_file()
     assert not (real_run.folder / "app/client/node_modules").exists()
-    assert not (real_run.folder / "app/client/dist").exists()
+    assert (real_run.folder / "app/client/dist/index.html").is_file()  # app cần file này để mở
 
     # Tuyệt đối không xóa vĩnh viễn app thật đang dùng
     with pytest.raises(state.RunError, match="app thật"):
@@ -83,6 +90,58 @@ def test_storage_clean_va_delete_an_toan(runs, mock_run, real_run):
     assert set(deleted["deleted"]) == {mock_run.id, stopped_real.id}
     assert not mock_run.folder.exists() and not stopped_real.folder.exists()
     assert real_run.folder.is_dir()
+
+
+def test_lan_chay_bi_ngat_don_va_xoa_duoc(runs, mock_run, real_run):
+    for run in (mock_run, real_run):
+        (run.folder / "app/client/node_modules").mkdir(parents=True)
+        (run.folder / "app/client/node_modules/a.js").write_text("x", encoding="utf-8")
+        run.set("building")
+
+    def rows():
+        return {r["id"]: (r["status"], r["cleanable"], r["deletable"]) for r in system.storage_summary(runs)["runs"]}
+    with state.only_one(runs, mock_run.id):  # đang có chương trình làm app này
+        assert rows() == {mock_run.id: ("running", False, False), real_run.id: ("interrupted", True, False)}
+        # Trang đang chạy app khác thì app này vẫn được bảo vệ.
+        for action in (system.clean_cache, system.delete_runs):
+            with pytest.raises(state.RunError, match="đang chạy"):
+                action(runs, [mock_run.id], active_run_id=real_run.id)
+    assert rows()[mock_run.id] == ("interrupted", True, True)
+    with pytest.raises(state.RunError, match="app thật"):
+        system.delete_runs(runs, [real_run.id])
+    assert system.clean_cache(runs, [real_run.id])["cleaned"] == [real_run.id]
+    assert system.delete_runs(runs, [mock_run.id])["deleted"] == [mock_run.id] and not mock_run.folder.exists()
+
+
+def test_don_xong_app_van_mo_duoc(runs, real_run):
+    app = real_run.folder / "app"
+    shutil.copytree(workspace.TEMPLATE / "api", app / "api", ignore=shutil.ignore_patterns("data", ".test-data"))
+    for name in ("client/dist", "client/node_modules/a"):
+        (app / name).mkdir(parents=True)
+    (app / "client/dist/index.html").write_text("<p>trang chính</p>", encoding="utf-8")
+    (app / "client/node_modules/a/x.js").write_text("x", encoding="utf-8")
+    assert system.clean_cache(runs, [real_run.id])["cleaned"] == [real_run.id]
+
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    server = subprocess.Popen([shutil.which("node"), str(app / "api/src/main.ts")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              env=os.environ | {"PORT": str(port), "DATA_DIR": str(runs / "data")})
+    try:
+        for _ in range(60):
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as reply:
+                    assert reply.status == 200 and "trang chính" in reply.read().decode("utf-8")
+                break
+            except urllib.error.HTTPError as error:
+                pytest.fail(f"App trả lỗi {error.code}")
+            except OSError:
+                time.sleep(0.25)
+        else:
+            pytest.fail("App không mở được")
+    finally:
+        server.kill()
+        server.wait()
 
 
 def test_export_app_zip_sach(mock_run):

@@ -452,7 +452,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not r["cleanable"]:
                     raise RunError(f"App {r['name']} không có bộ nhớ đệm để dọn hoặc đang chạy")
             freed = sum(r["cache_bytes"] for r in picked)
-            text = f"Sẽ dọn thư viện cài sẵn và bản build tạm (node_modules, dist, .expo) của {len(picked)} lần chạy, giải phóng khoảng {_human_bytes(freed)}. Mã nguồn app, dữ liệu và nhật ký được giữ nguyên."
+            text = f"Sẽ dọn thư viện cài sẵn và file tạm (node_modules, .expo) của {len(picked)} lần chạy, giải phóng khoảng {_human_bytes(freed)}. App vẫn mở được; mã nguồn, dữ liệu và nhật ký được giữ nguyên."
             return {"text": text, "confirm": token, "bytes": freed, "count": len(picked)}
         for r in picked:
             if not r["deletable"]:

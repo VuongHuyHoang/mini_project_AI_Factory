@@ -64,6 +64,10 @@ def clean(app):
 def take(app, spec, out):
     """Chụp lại từ đầu vào out. Trả về (danh sách ảnh, lý do lỗi). Ảnh nào lỗi thì có trường error."""
     app, out = Path(app).resolve(), Path(out).resolve()
+    if not (app / "e2e/node_modules/.package-lock.json").is_file():  # đã bị dọn ở trang Hệ thống
+        check = _run_step(app, next(step for step in steps(app) if step.name == "install_e2e"))
+        if not check.passed:
+            return [], check.log[-1500:]
     workspace.remove_tree(out)
     out.mkdir(parents=True)
     plan = make_plan(spec, out)

@@ -26,17 +26,18 @@ class FakeAgent:
     tool = model = "fake"
 
     def __init__(self, *script):
-        self.script, self.calls, self.prompts, self.hidden = list(script), [], [], []
+        self.script, self.calls, self.prompts, self.hidden, self.contracts = list(script), [], [], [], []
 
     def quota(self):
         return [{"id": "tuan", "remaining": 0.9}]
 
     def run(self, prompt, workdir, timeout=600, hidden=()):
         workdir = Path(workdir)
-        role = "tester" if (workdir / "HOP_DONG.md").exists() else "coder"
+        role = "tester" if (workdir / "HUONG_DAN_TEST.md").exists() else "coder"
         name = re.search(("quy định của" if role == "tester" else "Thêm") + r" chức năng `(\w+)`", prompt)[1]
         self.calls.append((role, name))
         self.prompts.append(prompt)
+        self.contracts.append((workdir / "HOP_DONG.md").read_text(encoding="utf-8"))
         self.hidden.append([Path(p).name for p in hidden])
         files = tester.outputs(name) if role == "tester" else (f"api/src/features/{name}.ts", f"api/test/{name}.test.ts",
                                                                      f"client/src/parts/{name}.tsx" if name in ("comments", "votes") else f"client/app/(app)/{name}/index.tsx")
@@ -58,7 +59,7 @@ def go(tmp_path):
             run.approve()
         queue, test_queue, seen = list(results), list(tests), []
 
-        def checks(app, feature=None, tests=None, done=()):
+        def checks(app, feature=None, tests=None, done=(), fresh=False):
             seen.append((feature, tuple(done)))
             return queue.pop(0) if feature and queue else GOOD
 
@@ -97,7 +98,37 @@ def test_agent_khong_duoc_thay_bai_cua_nhau(go):
     go(agent)
     assert {"app", "saved", "tests", "failed", "work", "good", "sua-tay", "review.json"} <= set(agent.hidden[0])
     assert {"tests", "tests-work", "saved", "failed", "app-logs", "work", "good", "sua-tay", "review.json"} <= set(agent.hidden[1])
-    assert "A1 | api" in agent.prompts[1] and "A1 | api" not in agent.prompts[0]  # hợp đồng của agent kiểm thử nằm trong file
+    assert not any("A1 | api" in p for p in agent.prompts) and all("A1 | api" in c for c in agent.contracts)  # hợp đồng nằm trong file
+
+
+def test_hop_dong_trong_app_dung_chuc_nang_va_khong_con_o_ban_giao(go):
+    def tamper(workdir):
+        (workdir / "HOP_DONG.md").write_text("tự đổi quy định", encoding="utf-8")
+    agent = FakeAgent("ok", tamper)
+    run, _ = go(agent, spec=two_features())
+    assert run.data["status"] == "needs_review"
+    # Sửa hợp đồng thì bị khôi phục và phải làm lại, lần sau đọc lại bản đúng.
+    assert agent.calls == [("tester", "tasks"), ("coder", "tasks"), ("coder", "tasks"), ("tester", "events"), ("coder", "events")]
+    assert "HOP_DONG.md" in agent.prompts[2] and agent.contracts[2] == agent.contracts[1]
+    assert "/api/events" in agent.contracts[4] and "/api/events" not in agent.contracts[1]
+    assert not (run.folder / "app/HOP_DONG.md").exists() and not (run.folder / "saved/HOP_DONG.md").exists()
+
+
+def test_ban_giao_chi_dung_lai_thu_vien_vua_cai(go, tmp_path):
+    run, _ = go(FakeAgent())
+    seen = []
+
+    def checks(app, feature=None, tests=None, done=(), fresh=False):
+        seen.append((feature, fresh))
+        return GOOD
+
+    def build(run):
+        seen.clear()
+        orchestrator.build(run, FakeAgent(), checks=checks, check_tests=lambda *a: GOOD, install=lambda app: None)
+        return list(seen)
+    assert build(run) == [(None, False)]  # không vừa kiểm tra chức năng nào nên phải cài lại
+    orchestrator.start_fix(run, "tasks", "đổi chữ")
+    assert build(run) == [("tasks", False), (None, True)]
 
 
 def test_loi_roi_sua_duoc(go):
@@ -284,7 +315,7 @@ def test_bi_ngat_luc_kiem_tra_lan_thu_4_thi_khong_mat_code(go, tmp_path):
     results = [BAD, BAD, BAD]
     with pytest.raises(KeyboardInterrupt):
         orchestrator.build(run, FakeAgent(), install=lambda app: None, check_tests=None,
-                           checks=lambda app, *a: GOOD if not a else results.pop(0) if results else crash())
+                           checks=lambda app, *a, **k: GOOD if not a else results.pop(0) if results else crash())
     run = state.Run.load(tmp_path, run.id)
     assert feature(run)["coder_calls"] == 4
     again = FakeAgent()
@@ -311,7 +342,7 @@ def test_viet_lai_bai_test_thi_khong_con_bai_cu(go):
 
     class Lazy(FakeAgent):
         def run(self, prompt, workdir, timeout=600, hidden=()):
-            if (Path(workdir) / "HOP_DONG.md").exists():
+            if (Path(workdir) / "HUONG_DAN_TEST.md").exists():
                 seen.append((Path(workdir) / tester.outputs("tasks")[0]).exists())
             return super().run(prompt, workdir, timeout, hidden)
 
@@ -423,7 +454,7 @@ def test_huy_fix_sau_khi_ban_giao_loi(go, shipped):
     before = text(shipped, FEATURE_FILE)
     orchestrator.start_fix(shipped, "tasks", "Sửa")
 
-    def checks(app, feature=None, tests=None, done=()):
+    def checks(app, feature=None, tests=None, done=(), fresh=False):
         return GOOD if feature else BAD
 
     orchestrator.build(shipped, FakeAgent(), checks=checks, check_tests=None, install=lambda app: None)
@@ -472,7 +503,7 @@ def test_huy_fix_thi_dung_lai_database_cu(go, shipped):
         (folder / "api/src/features/tasks.ts").write_text("`CREATE TABLE moi (id)`", encoding="utf-8")
 
     orchestrator.start_fix(shipped, "tasks", "Sửa")
-    orchestrator.build(shipped, FakeAgent(table), checks=lambda app, feature=None, *a: GOOD if feature else BAD,
+    orchestrator.build(shipped, FakeAgent(table), checks=lambda app, feature=None, *a, **k: GOOD if feature else BAD,
                        check_tests=None, install=lambda app: None)
     assert shipped.data["data_fix"] == 1
     orchestrator.cancel_fix(shipped)

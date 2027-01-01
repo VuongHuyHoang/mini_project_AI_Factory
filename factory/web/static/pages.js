@@ -293,8 +293,10 @@ export function drawStats(ctx) {
         h("h2", null, "So sánh Token & Thời gian theo App"),
         h("div.chart-wrap", null, data.apps.map((a) => {
           const totalSec = Math.round((a.agent_seconds || 0) + (a.check_seconds || 0));
-          const pct = Math.max(4, Math.round((100 * (a.tokens || 0)) / maxTokens));
-          const secPct = Math.max(4, Math.round((100 * totalSec) / maxSec));
+          // Số nhỏ vẫn thấy được thanh, còn số 0 thì không vẽ gì.
+          const width = (value, max) => (value > 0 ? Math.max(4, Math.round((100 * value) / max)) : 0);
+          const pct = width(a.tokens, maxTokens);
+          const secPct = width(totalSec, maxSec);
           const fill = h("div.chart-bar-fill");
           fill.style.width = `${pct}%`;
           const fill2 = h("div.chart-bar-fill");
@@ -392,7 +394,7 @@ export function drawSystem(ctx) {
 
       h("section.card", null,
         h("div.card-head", null,
-          h("div", null, h("h2", null, "Quản lý dung lượng lưu trữ"), h("p.small.soft", null, "Dọn đệm chỉ xóa node_modules/dist/.expo (giữ nguyên code & nhật ký). Xóa vĩnh viễn chỉ áp dụng cho bản chạy thử hoặc đã dừng.")),
+          h("div", null, h("h2", null, "Quản lý dung lượng lưu trữ"), h("p.small.soft", null, "Dọn đệm chỉ xóa node_modules/.expo, app vẫn mở được. Xóa vĩnh viễn chỉ áp dụng cho bản chạy thử hoặc đã dừng.")),
           storage && h("div.row", null,
             h("button.chip-btn", { onclick: selectAllCleanable, disabled: !runs.some((r) => r.cleanable) }, "Chọn tất cả có thể dọn đệm"),
             h("button.chip-btn", { onclick: selectAllDeletable, disabled: !runs.some((r) => r.deletable) }, "Chọn bản chạy thử / đã dừng"),

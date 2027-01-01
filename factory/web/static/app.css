@@ -304,6 +304,9 @@ label { display: block; }
 }
 .sign { flex: none; display: inline-flex; }
 .sign svg { width: 16px; height: 16px; }
+.item .item-lead .sign:is(.needs_approval, .needs_review, .paused, .interrupted) svg { color: var(--wait); }
+.item .item-lead .sign.accepted svg { color: var(--ok); }
+.item .item-lead .sign.failed svg { color: var(--bad); }
 .sign.running svg { animation: turn 1.2s linear infinite; }
 
 .side-foot {

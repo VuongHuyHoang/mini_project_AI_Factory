@@ -270,23 +270,25 @@ def check_files(app, feature):
     return Check("files", not problems, 0.0, "\n".join(problems))
 
 
-def run_checks(app, feature=None, tests=None, done=()):
+def run_checks(app, feature=None, tests=None, done=(), fresh=False):
     """Chạy lần lượt, dừng ở bước lỗi đầu tiên. Log đầy đủ nằm trong thư mục <app>-logs cạnh app.
 
     tests là thư mục bài test của agent kiểm thử, chạy cho chức năng đang làm và các chức năng đã xong.
+    fresh nghĩa là thư viện vừa cài và chưa có agent nào chạy sau đó, nên không cài lại. Sau mỗi lần agent làm việc thì
+    phải cài lại, vì node_modules không nằm trong các file được khôi phục.
     """
     app = Path(app).resolve()
     if tests is None:
-        return _run_all(app, feature, [])
+        return _run_all(app, feature, [], fresh)
     features = [*done, feature]
     with acceptance(app, tests, features):
-        results = _run_all(app, feature, features)
+        results = _run_all(app, feature, features, fresh)
     for check in results:
         check.log = hide_source(check.log)
     return results
 
 
-def _run_all(app, feature, tested):
+def _run_all(app, feature, tested, fresh):
     logs = app.with_name(app.name + "-logs")
     logs.mkdir(exist_ok=True)
     results = []
@@ -298,7 +300,10 @@ def _run_all(app, feature, tested):
 
     if feature and not all(add(check(app, feature)) for check in (check_files, check_imports, check_own_tests)):
         return results
+    skip = ("install", "install_e2e") if fresh and installed(app) else ()
     for step in steps(app):
+        if step.name in skip:
+            continue
         if not add(_run_step(app, step)):
             break
         if step.name == "api_tests" and not all(add(replace(acceptance_api(app, x), name=f"acceptance_{x}")) for x in tested):

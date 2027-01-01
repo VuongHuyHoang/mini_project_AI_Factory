@@ -223,7 +223,7 @@ def cmd_revise(args):
     if run.data["agent"] == "real" and not args.yes:
         return preview(f"Sẽ gọi Gemini, dự phòng Groq, tối đa {DESIGN_CALLS} lần để sửa đặc tả.")
     note_mock(run.data["agent"])
-    with only_one(RUNS):
+    with only_one(RUNS, args.run_id):
         run = Run.load(RUNS, args.run_id)
         _guard(run, prepared)
         done = _analyse(run, run.data["request"], analyst_runners(run.data["agent"]), "revise", previous=run.data["shown_spec"], note=prepared.text)

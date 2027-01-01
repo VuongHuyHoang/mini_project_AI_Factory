@@ -15,7 +15,8 @@ MAX_CODER = 4   # 1 lần viết, 3 lần sửa
 CALLS_PER_FEATURE = MAX_TESTER + MAX_CODER
 TIMEOUT = 900
 LOG_FOR_AGENT = 6000
-PROMPT = "coder_v4"
+PROMPT = "coder_v5"
+CONTRACT = "HOP_DONG.md"  # có trong app khi agent lập trình làm việc, bị khóa như các file của bộ khung
 SAMPLE_NAV = {"name": workspace.SAMPLE, "title": "Ghi chú", "description": "Chức năng mẫu"}
 ENVIRONMENT = ("install", "install_e2e", "test_env")  # bước lỗi vì mạng hoặc máy, không phải vì bài của agent
 PAUSED = {"quota": "Hết hạn mức", "error": "Agent báo lỗi", "unsafe": "Không an toàn"}
@@ -87,6 +88,7 @@ class _Build:
         self.app, self.saved, self.tests = run.folder / "app", run.folder / "saved", run.folder / "tests"
         self.features = {f["name"]: f for f in linked(spec)}
         self.quota_read = False
+        self.fresh = False  # thư viện vừa được cài lại và chưa có agent nào chạy sau đó
 
     def done(self):
         return [f["name"] for f in self.run.data["features"] if f["status"] == "done"]
@@ -147,6 +149,7 @@ class _Build:
 
     def show(self, names):
         """Menu và tên app theo đặc tả, rồi đưa cả app về bản đã lưu."""
+        (self.saved / CONTRACT).unlink(missing_ok=True)  # của lần viết code trước
         workspace.set_app_name(self.saved, self.spec["app_name"])
         write_palette(self.saved, self.spec.get("color"), self.spec.get("style"))
         workspace.write_nav(self.saved, [SAMPLE_NAV, *(self.features[name] for name in names)])
@@ -163,6 +166,7 @@ class _Build:
             audit.write(self.run, "quota", tool=self.agent.tool, quota=self.agent.quota())
         counter = f"{role}_calls"
         state[counter] += 1
+        self.fresh = False
         self.run.count_call("antigravity")
         attempt = state[counter]
         label = {"tester": "Agent kiểm thử", "coder": "Agent lập trình"}[role]
@@ -243,9 +247,11 @@ class _Build:
             workspace.keep_feature(work, self.app, name)
         elif fix:
             workspace.keep_feature(self.run.folder / "good" / name, self.app, name)
+        for folder in (self.saved, self.app):  # đọc từ file để dòng lệnh gọi agent không quá dài
+            (folder / CONTRACT).write_text(contract(self.features[name]), encoding="utf-8", newline="\n")
         while state.get("unchecked") == "code" or state["coder_calls"] < MAX_CODER:
             if state.get("unchecked") != "code":
-                prompt = fill(PROMPT, name=name, contract=escape(contract(self.features[name])), repair=fix + state.get("repair", ""))
+                prompt = fill(PROMPT, name=name, repair=fix + state.get("repair", ""))
                 reply = self.call("coder", state, prompt, self.app, hidden, PROMPT)
                 state["locked"] = workspace.restore_locked(self.app, self.saved, name)
                 self.verify_tests()
@@ -264,6 +270,7 @@ class _Build:
             self.environment(state, results[-1])
             state["unchecked"] = None
             if passed and not locked:
+                self.fresh = True
                 workspace.keep_feature(self.app, self.saved, name)
                 state.update(status="done", repair="")
                 if fix:
@@ -316,7 +323,7 @@ class _Build:
         workspace.write_labels(self.app, [self.features[name] for name in names], sample=False)
         place_tests(self.app, self.tests, names)
         print("Kiểm tra bản giao...", flush=True)
-        results = self.checks(self.app)
+        results = self.checks(self.app, fresh=self.fresh)
         if not self.record("release", {"name": None}, results):
             self.stop("paused", f"Từng chức năng đã đạt nhưng bản giao lỗi ở bước {results[-1].name}. Xem app-logs")
         write_json(self.run.folder / "release.json", workspace.digests(self.app))

@@ -1,44 +1,43 @@
 // Bộ icon vector Lucide và minh họa/biểu đồ SVG chạy đồng bộ trên cả Web và Android.
-import {
-  AlertCircle,
-  ArrowLeft,
-  Calendar,
-  Check,
-  CheckSquare,
-  ChevronRight,
-  Clock,
-  Edit3,
-  FileText,
-  Filter,
-  Folder,
-  Heart,
-  Home,
-  Inbox,
-  Layers,
-  LayoutGrid,
-  LogOut,
-  MessageCircle,
-  MessageSquare,
-  Moon,
-  Plus,
-  RefreshCw,
-  Save,
-  Search,
-  Settings,
-  Shield,
-  Sparkles,
-  Star,
-  StickyNote,
-  Sun,
-  Tag,
-  ThumbsUp,
-  Trash2,
-  TrendingUp,
-  User,
-  Users,
-  Wallet,
-  X,
-} from "lucide-react-native";
+// Nạp từng icon theo đường dẫn riêng. Nạp từ gói chung thì bản web kéo theo cả bộ, nặng thêm khoảng 2,5 MB.
+import AlertCircle from "lucide-react-native/icons/alert-circle";
+import ArrowLeft from "lucide-react-native/icons/arrow-left";
+import Calendar from "lucide-react-native/icons/calendar";
+import Check from "lucide-react-native/icons/check";
+import CheckSquare from "lucide-react-native/icons/check-square";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import Clock from "lucide-react-native/icons/clock";
+import Edit3 from "lucide-react-native/icons/edit-3";
+import FileText from "lucide-react-native/icons/file-text";
+import Filter from "lucide-react-native/icons/filter";
+import Folder from "lucide-react-native/icons/folder";
+import Heart from "lucide-react-native/icons/heart";
+import Home from "lucide-react-native/icons/home";
+import Inbox from "lucide-react-native/icons/inbox";
+import Layers from "lucide-react-native/icons/layers";
+import LayoutGrid from "lucide-react-native/icons/layout-grid";
+import LogOut from "lucide-react-native/icons/log-out";
+import MessageCircle from "lucide-react-native/icons/message-circle";
+import MessageSquare from "lucide-react-native/icons/message-square";
+import Moon from "lucide-react-native/icons/moon";
+import Plus from "lucide-react-native/icons/plus";
+import RefreshCw from "lucide-react-native/icons/refresh-cw";
+import Save from "lucide-react-native/icons/save";
+import Search from "lucide-react-native/icons/search";
+import Settings from "lucide-react-native/icons/settings";
+import Shield from "lucide-react-native/icons/shield";
+import Sparkles from "lucide-react-native/icons/sparkles";
+import Star from "lucide-react-native/icons/star";
+import StickyNote from "lucide-react-native/icons/sticky-note";
+import Sun from "lucide-react-native/icons/sun";
+import Tag from "lucide-react-native/icons/tag";
+import ThumbsUp from "lucide-react-native/icons/thumbs-up";
+import Trash2 from "lucide-react-native/icons/trash-2";
+import TrendingUp from "lucide-react-native/icons/trending-up";
+import User from "lucide-react-native/icons/user";
+import Users from "lucide-react-native/icons/users";
+import Wallet from "lucide-react-native/icons/wallet";
+import X from "lucide-react-native/icons/x";
 import type { ComponentType } from "react";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 

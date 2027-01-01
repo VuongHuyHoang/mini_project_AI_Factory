@@ -58,7 +58,7 @@ class MockAgent:
 
     def run(self, prompt, workdir, timeout=600, hidden=()):
         workdir = Path(workdir)
-        testing = (workdir / "HOP_DONG.md").exists()
+        testing = (workdir / "HUONG_DAN_TEST.md").exists()
         # Hợp đồng của chức năng con nhắc cả tên chức năng cha, nên phải lấy tên ở đúng câu giao việc.
         name = re.search(("quy định của" if testing else "Thêm") + r" chức năng `([a-z0-9-]+)`", prompt)[1]
         if testing:

@@ -18,11 +18,11 @@ from factory.state import Run, RunError, running_id
 from src import config
 
 RUN_ID = r"\d{8}-\d{6}(?:-\d+)?"
-# Các thư mục tái tạo được bằng npm ci / expo export / playwright. Dọn không làm mất code app, dữ liệu hay nhật ký.
+# Các thư mục tự tạo lại khi factory làm việc tiếp. Dọn không làm mất code app, dữ liệu hay nhật ký.
+# Không có client/dist: app mở từ thư mục đó, và lệnh start không build lại.
 CACHE_DIRS = (
     "app/client/node_modules",
     "app/e2e/node_modules",
-    "app/client/dist",
     "app/client/.expo",
     "app/e2e/test-results",
     "app/api/.test-data",
@@ -210,10 +210,15 @@ def _name_of(run):
     return (run.data.get("shown_spec") or {}).get("app_name") or (run.data.get("request") or "Yêu cầu bị chặn")[:60]
 
 
+def _busy_ids(runs_root, active_run_id=None):
+    """Các lần chạy đang có chương trình làm. Trạng thái building mà không nằm ở đây là lần chạy bị ngắt."""
+    return {active_run_id, running_id(Path(runs_root))} - {None}
+
+
 def storage_summary(runs_root, active_run_id=None):
     """Thống kê dung lượng các lần chạy trong ai-factory-runs, tách phần mã nguồn và bộ nhớ đệm tái tạo được."""
     runs_root = Path(runs_root)
-    busy = active_run_id or running_id(runs_root)
+    busy = _busy_ids(runs_root, active_run_id)
     found = []
     if runs_root.is_dir():
         for folder in sorted(runs_root.glob("2*"), reverse=True):
@@ -226,13 +231,14 @@ def storage_summary(runs_root, active_run_id=None):
 
     def measure(run):
         source, cache = _split_bytes(run.folder)
-        is_busy = run.id == busy or run.data["status"] == "building"
+        is_busy = run.id in busy
+        status = "running" if is_busy else "interrupted" if run.data["status"] == "building" else run.data["status"]
         mock = run.data["agent"] == "mock"
         return {
             "id": run.id,
             "name": scrub(_name_of(run)),
             "mock": mock,
-            "status": run.data["status"],
+            "status": status,
             "total_bytes": source + cache,
             "cache_bytes": cache,
             "source_bytes": source,
@@ -258,20 +264,20 @@ def storage_summary(runs_root, active_run_id=None):
 def _validate_ids(runs_root, run_ids, active_run_id=None):
     if not isinstance(run_ids, list) or not run_ids:
         raise RunError("Hãy chọn ít nhất một mục")
-    busy = active_run_id or running_id(runs_root)
+    busy = _busy_ids(runs_root, active_run_id)
     runs = []
     for run_id in dict.fromkeys(run_ids):
         if not isinstance(run_id, str) or not re.fullmatch(RUN_ID, run_id):
             raise RunError("Mã lần chạy không hợp lệ")
         run = Run.load(runs_root, run_id)
-        if run.id == busy or run.data["status"] == "building":
+        if run.id in busy:
             raise RunError(f"App {run.id} đang chạy nên không thao tác được")
         runs.append(run)
     return runs
 
 
 def clean_cache(runs_root, run_ids, active_run_id=None):
-    """Xóa thư mục tái tạo được (node_modules, dist, .expo...) của các lần chạy được chọn. Giữ nguyên mã nguồn & dữ liệu."""
+    """Xóa thư mục tái tạo được (node_modules, .expo...) của các lần chạy được chọn. Giữ mã nguồn, dữ liệu và bản web để app vẫn mở được."""
     runs = _validate_ids(runs_root, run_ids, active_run_id)
     cleaned, freed = [], 0
     for run in runs:

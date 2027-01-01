@@ -93,6 +93,25 @@ def test_test_luon_dat_thi_khong_chung_minh_duoc_gi(app, work):
     assert name == "test_red" and "A5" in log and "A1" not in log
 
 
+def test_kiem_tra_kieu_khong_doc_ban_web_da_build(app):
+    """Code đã đóng gói lồng rất sâu, TypeScript đọc vào thì tràn stack và agent không sửa được."""
+    bundle = app / "client/dist/_expo/static/js/web/sau.js"
+    bundle.parent.mkdir(parents=True, exist_ok=True)
+    bundle.write_text("var a=" + "(" * 20_000 + "1" + ")" * 20_000 + ";", encoding="utf-8")
+    try:
+        result = checks._run_step(app, next(s for s in checks.steps(app) if s.name == "types_client"))
+    finally:
+        bundle.unlink()
+    assert result.passed, result.log[-600:]
+
+
+def test_ban_web_khong_dong_goi_ca_bo_icon(app):
+    result = checks._run_step(app, next(s for s in checks.steps(app) if s.name == "build_web"))
+    assert result.passed, result.log[-600:]
+    size = sum(p.stat().st_size for p in (app / "client/dist").rglob("*.js"))
+    assert size < 2_000_000, f"Bản web nặng {size} byte"
+
+
 def test_acceptance_don_sach_ke_ca_khi_co_loi(tmp_path):
     app, tests = tmp_path / "app", tmp_path / "tests"
     shutil.copytree(MOCK / "tests", tests / "tasks")

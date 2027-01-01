@@ -58,3 +58,11 @@ Gọi 14 lần. Bộ B đã dùng một lần nên kết quả này chỉ để 
 | `ui_reviewer_v1` | Chưa có | Xem ảnh chụp cỡ máy tính và điện thoại, chỉ báo điều thấy được trong ảnh, mỗi phát hiện trỏ tới một ảnh |
 
 **Chưa kiểm chứng bằng model thật:** cả hai prompt, và việc `gemini-3.5-flash-lite` có nhận ảnh hay không.
+
+## Phase 3D: gọn prompt của agent lập trình, ngày 31/12/2026
+
+| Prompt | Trước | Sau |
+|---|---|---|
+| `coder_v4` thành `v5` | Hợp đồng nằm trong dòng lệnh, chức năng lớn có thể vượt giới hạn 32.000 ký tự của Windows | Hợp đồng nằm trong file `HOP_DONG.md` ở thư mục app, prompt nhắc đọc hết file này. File bị khóa, agent sửa thì factory khôi phục và yêu cầu làm lại. Bản giao không có file này |
+
+**Chưa kiểm chứng bằng model thật:** agent có đọc hết `HOP_DONG.md` trước khi viết hay không.
