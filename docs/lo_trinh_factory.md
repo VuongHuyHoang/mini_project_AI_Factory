@@ -12,13 +12,13 @@ File này cho biết **đang ở đâu, việc tiếp theo là gì**. Đọc fil
 | 0. Thử nghiệm | Biết Antigravity dùng được, an toàn và tốn bao nhiêu hạn mức | Xong |
 | 1. Bộ khung app | Một app mẫu có API, web, mobile, đăng nhập | Xong phần web; phần Android hoãn |
 | 2. Factory làm app CRUD | Gõ yêu cầu, nhận app quản lý công việc | Xong phần web, người dùng đã duyệt app; phần Android hoãn |
-| 3. Ổn định | Làm được nhiều app khác nhau, có số liệu | 3A, 3B xong phần web. 3C còn việc gọi Gemini thật. 3D xong bước 1, phần code của bước 2 cũng xong. Chờ người dùng duyệt app chi tiêu và app góp ý |
+| 3. Ổn định | Làm được nhiều app khác nhau, có số liệu | 3A, 3B xong phần web. 3C đã gọi Gemini thật với 1 app. 3D xong phần code cả 4 bước, còn việc dọn dung lượng. Bước 4 đã thử sửa có test chứng minh bằng model thật 1 lần, chưa thử hỏi lại và đợi hạn mức. Chờ người dùng duyệt app chi tiêu và app góp ý |
 | 4. Mạng xã hội | App mạng xã hội doanh nghiệp | Chưa làm, quyết định sau phase 3 |
 | 5. Vận hành | Người khác cài và dùng được theo tài liệu | Chưa làm |
 
 **Dùng factory:** bấm đúp `factory/mo-factory.cmd`, hoặc chạy `python -m factory.web` rồi mở http://127.0.0.1:3300. Mọi thao tác trên trang đều chạy đúng lệnh `python -m factory.cli` tương ứng.
 
-**Việc tiếp theo:** người dùng xem lại và commit, dọn dung lượng nếu muốn, rồi làm bước 3 của phase 3D. Xong 3D mới chọn làm phase 4 (mạng xã hội) hoặc sang phase 5.
+**Việc tiếp theo:** người dùng dùng thử và duyệt lại app thiết bị. Phần hỏi lại sẽ được thử khi tạo app thật tiếp theo. Sau đó chọn làm phase 4 (mạng xã hội) hoặc sang phase 5.
 
 **Đang hoãn:** việc 5, chạy trên Android. **Không mở máy ảo Android trên máy này:** ngày 30/12/2026 máy tính tự khởi động lại 2 lần khi mở máy ảo lần thứ hai trong cùng phiên Windows, cả khi Riot Vanguard đã tắt. Chưa rõ nguyên nhân, nghi driver ảo hóa AEHD. Muốn làm tiếp thì dùng điện thoại Android thật.
 
@@ -151,7 +151,7 @@ Chưa có AI factory ở phase này. Mục tiêu là có một nền tốt để
 - [x] Trang dễ dùng hơn: tiến độ và thời gian còn lại, báo khi xong, danh sách việc cần thử, ảnh cạnh nhận xét, so đặc tả với bản trước, chữ dễ hiểu, hạn mức còn lại, đổi tên, ẩn và tìm app
 - [x] Bố cục trang dễ hiểu hơn: trang chính ghi việc cần làm, cột trái chỉ có app thật, mỗi app đi theo 4 bước
 - [x] Danh sách dài trong app sinh ra tự có ô tìm kiếm và nút xem thêm
-- [ ] Gọi Gemini thật để soát giao diện, tối đa 2 lần gọi mỗi app, chờ người dùng cho phép
+- [x] Gọi Gemini thật để soát giao diện (đã chạy với app thiết bị ngày 01/01/2027), tối đa 2 lần gọi mỗi app, chờ người dùng cho phép
 
 **3D, sửa lỗi và chạy chắc hơn (đề xuất):**
 
@@ -171,20 +171,31 @@ Danh sách ý tưởng đầy đủ nằm trong [lộ trình nâng cấp tiếp 
 - [x] Tạo app công việc và app góp ý bằng mock trên bộ khung mới, chạy trọn luồng tới lúc chờ duyệt
 - [x] Sửa lỗi nhỏ của trang factory: lần chạy bị ngắt vẫn ghi đang chạy nên không dọn hay xóa được, dấu trạng thái ở cột trái mất màu, biểu đồ vẽ sai số 0
 - [x] Chụp lại màn hình sau khi dọn bộ nhớ đệm: tự cài lại thư viện chụp, cài không được thì giữ ảnh cũ
-- [ ] Người dùng xem lại và commit
+- [x] Người dùng xem lại và commit, ngày 01/01/2027
 - [ ] Dọn dung lượng các lần chạy cũ (1.5), người dùng chọn lần nào được dọn
 
 *Bước 3. Gọn prompt rồi chạy thật:*
 
-- [ ] Agent lập trình đọc hợp đồng từ file `HOP_DONG.md` thay vì nhận qua dòng lệnh (1.2)
-- [ ] Bỏ `npm ci` thừa chỉ ở lần kiểm tra bản giao (1.1). Sau mỗi lần agent làm việc vẫn phải chạy, vì nó xóa thay đổi agent lỡ làm trong `node_modules`, mà kiểm tra lockfile không phát hiện được
-- [ ] Tạo 1 app thật trên bộ khung mới (1.4). Báo số lần gọi và chờ người dùng cho phép
+- [x] Agent lập trình đọc hợp đồng từ file `HOP_DONG.md` thay vì nhận qua dòng lệnh (1.2)
+- [x] Bỏ `npm ci` thừa chỉ ở lần kiểm tra bản giao (1.1). Sau mỗi lần agent làm việc vẫn phải chạy, vì nó xóa thay đổi agent lỡ làm trong `node_modules`, mà kiểm tra lockfile không phát hiện được
+- [x] Tạo 1 app thật trên bộ khung mới (1.4). Báo số lần gọi và chờ người dùng cho phép
+
+**Kết quả phần code của bước 3 ngày 01/01/2027:** app góp ý chạy bằng mock bị ngắt giữa chừng rồi chạy tiếp tới lúc chờ duyệt, cả 3 chức năng đạt ngay lần viết code đầu. Lần kiểm tra bản giao không cài lại thư viện, trong khi mỗi lần cài ở các bước trước mất 41 đến 55 giây. Bản giao không còn file `HOP_DONG.md`.
+
+**Kết quả app thật ngày 01/01/2027:** app thiết bị văn phòng, lần chạy `20270101-150853`, 1 chức năng, đạt ngay lần viết code đầu. Gọi model 5 lần: soạn đặc tả 1, viết test 1, viết code 1, review code 1, xem ảnh 1. Agent kiểm thử chạy 104 giây, agent lập trình 172 giây, tổng 145.148 token. Review code không có phát hiện, xem ảnh có 2 nhận xét về chữ bị cắt trên điện thoại. App có thêm ô "Tổng giá tiền" vì `HUONG_DAN_AGENT.md` bảo thêm `SummaryBar`, trong khi đặc tả ghi không làm thống kê tổng chi phí. Agent review không báo. Mới là một mẫu. Người dùng đã duyệt app ngày 01/01/2027.
 
 *Bước 4. Quy trình chắc hơn:*
 
-- [ ] Sửa lỗi phải có test chứng minh: test hỏng trước khi sửa, đạt sau khi sửa. Hiện agent không đổi gì vẫn được ghi là đã sửa
-- [ ] Tự chạy tiếp khi hạn mức hồi lại
-- [ ] AI hỏi lại tối đa 3 câu trước khi viết đặc tả
+- [x] Sửa lỗi phải có test chứng minh: test hỏng trước khi sửa, đạt sau khi sửa. Không viết được test hoặc agent không đổi gì thì giữ bản cũ và báo lý do. Yêu cầu chỉ về hình thức thì dùng `--no-proof`, kết quả ghi là "đã đổi, không có test chứng minh"
+- [x] Tự chạy tiếp khi hạn mức hồi lại (`--wait`, trên trang bật sẵn). Đợi tối đa 3 lần, không đợi quá 6 giờ. Chỉ đợi được khi factory còn mở
+- [x] AI hỏi lại tối đa 3 câu trước khi viết đặc tả. Không hỏi được thì bỏ qua, không cản việc tạo app
+- [x] Thử sửa có test chứng minh bằng model thật, người dùng cho phép ngày 01/01/2027
+- [ ] Thử hỏi lại bằng model thật, chờ người dùng cho phép
+- [ ] Xem việc đợi hạn mức khi gặp lúc hết hạn mức thật
+
+**Kết quả phần code của bước 4 ngày 01/01/2027:** app công việc chạy bằng mock qua đủ các bước: hỏi lại, trả lời, viết app, sửa. Lần sửa thứ nhất có test chứng minh nên ghi "đã sửa". Lần thứ hai gửi lại đúng yêu cầu đó, test đạt ngay nên factory giữ bản cũ và không gọi agent lập trình. Việc đợi hạn mức mới thử bằng đồng hồ giả. Chưa biết thông báo thật của Antigravity khi hết hạn mức, nên factory xem thêm số hạn mức còn lại.
+
+**Kết quả sửa bằng model thật ngày 01/01/2027:** app thiết bị, lần chạy `20270101-150853`, yêu cầu bỏ ô "Tổng giá tiền" nằm ngoài đặc tả. Agent kiểm thử viết 1 test trên trình duyệt, test hỏng với bản cũ và đạt với bản mới. Agent lập trình đạt ngay lần đầu, chỉ bỏ ô đó. Gọi model 4 lần: viết test 1 (43 giây), sửa code 1 (64 giây), review code 1, xem ảnh 1. Hai lần gọi Antigravity dùng 77.720 token, khoảng 0,3% hạn mức tuần. Mới là một mẫu. App đang chờ người dùng duyệt lại.
 
 **3D xong khi:**
 
@@ -274,6 +285,11 @@ Phase này chưa có trong bản thiết kế đã duyệt, được thêm vì n
 | 31/12/2026 | Thấy trang khó hiểu, nhất là cột trái. Duyệt làm cả 3 phần: gọn cột trái, thêm trang chính, trang app theo 4 bước | Người dùng |
 | 31/12/2026 | Ghi phase 3D vào lộ trình. Nội dung và thứ tự do Claude Code đề xuất | Người dùng yêu cầu ghi |
 | 31/12/2026 | Cho làm bước 1 rồi bước 2 của phase 3D | Người dùng |
+| 01/01/2027 | Cho làm bước 3 của phase 3D | Người dùng |
+| 01/01/2027 | Duyệt đặc tả app thiết bị và cho chạy model thật | Người dùng |
+| 01/01/2027 | Duyệt app thiết bị | Người dùng |
+| 01/01/2027 | Cho làm bước 4 của phase 3D | Người dùng |
+| 01/01/2027 | Cho chạy model thật để bỏ ô "Tổng giá tiền" trong app thiết bị | Người dùng |
 
 ## Câu hỏi còn mở
 

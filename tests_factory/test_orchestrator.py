@@ -1,5 +1,6 @@
 import copy
 import json
+import itertools
 import re
 from pathlib import Path
 
@@ -21,11 +22,15 @@ def two_features():
     return spec
 
 
+NUMBERS = itertools.count(1)
+
+
 class FakeAgent:
     """Ghi file thật vào nơi làm việc. script là danh sách trạng thái hoặc hàm chạy với thư mục."""
     tool = model = "fake"
 
     def __init__(self, *script):
+        self.number = next(NUMBERS)  # mỗi agent viết code khác nhau
         self.script, self.calls, self.prompts, self.hidden, self.contracts = list(script), [], [], [], []
 
     def quota(self):
@@ -43,7 +48,7 @@ class FakeAgent:
                                                                      f"client/src/parts/{name}.tsx" if name in ("comments", "votes") else f"client/app/(app)/{name}/index.tsx")
         for file in files:
             (workdir / file).parent.mkdir(parents=True, exist_ok=True)
-            (workdir / file).write_text(f"{role} {name} lần {len(self.calls)}", encoding="utf-8")
+            (workdir / file).write_text(f"{role} {name} lần {len(self.calls)}, agent {self.number}", encoding="utf-8")
         step = self.script.pop(0) if self.script else "ok"
         if callable(step):
             step = step(workdir) or "ok"
@@ -52,12 +57,12 @@ class FakeAgent:
 
 @pytest.fixture
 def go(tmp_path):
-    def start(agent, *results, spec=SPEC, tests=(), run=None, install=lambda app: None):
+    def start(agent, *results, spec=SPEC, tests=(), proofs=(), run=None, install=lambda app: None):
         if run is None:
             run = state.Run.create(tmp_path, "mock", "x")
             run.set_spec(spec)
             run.approve()
-        queue, test_queue, seen = list(results), list(tests), []
+        queue, test_queue, proof_queue, seen = list(results), list(tests), list(proofs), []
 
         def checks(app, feature=None, tests=None, done=(), fresh=False):
             seen.append((feature, tuple(done)))
@@ -66,7 +71,11 @@ def go(tmp_path):
         def check_tests(app, folder, feature):
             return test_queue.pop(0) if test_queue else [Check("test_red", True, 1.0, "")]
 
-        orchestrator.build(run, agent, checks=checks, check_tests=check_tests, install=install)
+        def check_proof(app, folder, feature, proof):
+            assert (Path(app) / f"api/src/features/{feature['name']}.ts").is_file()  # chạy trên code hiện tại
+            return proof_queue.pop(0) if proof_queue else [Check("proof_red", True, 1.0, "")]
+
+        orchestrator.build(run, agent, checks=checks, check_tests=check_tests, check_proof=check_proof, install=install)
         return state.Run.load(tmp_path, run.id), seen
     return start
 
@@ -292,7 +301,7 @@ def test_cai_thu_vien_loi_thi_tam_dung_roi_kiem_tra_lai_code_da_co(go):
     again = FakeAgent()
     run, _ = go(again, run=run)
     assert run.data["status"] == "needs_review" and again.calls == []
-    assert text(run, "app/api/src/features/tasks.ts") == "coder tasks lần 2"
+    assert text(run, "app/api/src/features/tasks.ts") .startswith("coder tasks lần 2")
 
 
 def test_moi_truong_loi_khi_kiem_tra_bai_test(go):
@@ -403,7 +412,8 @@ def test_fix_dat(go, shipped):
     assert all("Nút lưu cần" in p and "&lt;/yeu_cau_sua>" in p for p in agent.prompts)  # lần sửa sau vẫn nhớ yêu cầu
     assert text(run, FEATURE_FILE) != before and text(run, "tests/tasks/api.test.ts") == tests
     assert text(run, "app/api/src/features/events.ts") == text(shipped, "app/api/src/features/events.ts")
-    assert [x["decision"] for x in audit.read(run) if x["step"] == "fix"] == ["requested", "fixed"]
+    assert [x["decision"] for x in audit.read(run) if x["step"] == "fix"] == ["requested", "changed"]  # không có test chứng minh thì không ghi đã sửa
+    assert "không có test chứng minh" in run.data["reason"]
 
 
 def test_fix_bat_dau_tu_code_dang_tot(go, shipped):
@@ -530,6 +540,107 @@ def test_fix_khi_bai_test_da_bi_doi(go, shipped):
     with pytest.raises(state.RunError):
         orchestrator.start_fix(shipped, "tasks", "Sửa")
     assert shipped.data["status"] == "needs_review" and not shipped.data.get("fix")
+
+
+# ── Test chứng minh cho yêu cầu sửa ─────────────────────────────────────
+
+def proof(folder):
+    """Agent kiểm thử viết một test chứng minh. Bài test chính trong nơi làm việc chỉ để đọc."""
+    (folder / "api/test/tasks-sua-001.test.ts").write_text('test("S1: trả 200", x)', encoding="utf-8")
+
+
+def decisions(run):
+    return [x["decision"] for x in audit.read(run) if x["step"] == "fix"]
+
+
+def test_sua_co_test_chung_minh(go, shipped, tmp_path):
+    orchestrator.start_fix(shipped, "tasks", "Sai tổng", proof=True)
+    agent = FakeAgent(proof)
+    run, _ = go(agent, BAD, GOOD, run=shipped)
+    assert agent.calls == [("tester", "tasks"), ("coder", "tasks"), ("coder", "tasks")]
+    assert "Sai tổng" in agent.prompts[0] and all("- S1: trả 200" in p for p in agent.prompts[1:])
+    assert decisions(run) == ["requested", "fixed"] and "S1: trả 200" in run.data["reason"]
+    # Test được giữ lại để lỗi không quay lại, và được khóa như bài test chính.
+    assert "S1" in text(run, "tests/tasks/sua-001.api.test.ts") and "S1" in text(run, "app/api/test/dac-ta-tasks-sua-001.test.ts")
+    assert run.tests_changed() == []
+    (run.folder / "tests/tasks/sua-001.api.test.ts").unlink()
+    assert run.tests_changed() == ["tasks"]
+
+
+def test_moi_yeu_cau_co_mot_test_rieng(go, shipped):
+    def second(folder):
+        (folder / "e2e/tasks-sua-002.spec.ts").write_text('test("S1: nút mới", x)', encoding="utf-8")
+    for write in (proof, second):
+        orchestrator.start_fix(shipped, "tasks", "Sửa", proof=True)
+        shipped, _ = go(FakeAgent(write), run=shipped)
+    assert {p.name for p in (shipped.folder / "tests/tasks").iterdir()} == {"api.test.ts", "web.spec.ts", "sua-001.api.test.ts", "sua-002.web.spec.ts"}
+    assert (shipped.folder / "app/e2e/dac-ta-tasks-sua-002.spec.ts").is_file()
+
+
+@pytest.mark.parametrize("failed,calls,word", [("proof_none", 1, "không viết test chứng minh: xong"), ("proof_red", 2, "đạt ngay với code hiện tại"), ("test_types_api", 2, "sau 2 lần viết")])
+def test_khong_chung_minh_duoc_thi_khong_sua(go, shipped, failed, calls, word):
+    before, tests = text(shipped, FEATURE_FILE), shipped.tests_hash("tasks")
+    orchestrator.start_fix(shipped, "tasks", "Sửa", proof=True)
+    agent, bad = FakeAgent(proof, proof), [Check(failed, False, 1.0, "x")]
+    run, seen = go(agent, proofs=[bad, bad], run=shipped)
+    assert agent.calls == [("tester", "tasks")] * calls and decisions(run) == ["requested", "kept_old"]
+    assert run.data["status"] == "needs_review" and word in run.data["reason"] and "Chưa sửa" in run.data["reason"]
+    assert text(run, FEATURE_FILE) == before and run.tests_hash("tasks") == tests and seen == [(None, ())]
+
+
+@pytest.mark.parametrize("with_proof", [True, False])
+def test_agent_khong_doi_gi_thi_khong_ghi_da_sua(go, shipped, with_proof):
+    before = text(shipped, FEATURE_FILE)
+
+    class Idle(FakeAgent):
+        def run(self, prompt, workdir, *args, **more):
+            if (Path(workdir) / "HUONG_DAN_TEST.md").exists():
+                return super().run(prompt, workdir, *args, **more)
+            self.calls.append(("coder", "tasks"))
+            return AgentResult("ok", "Yêu cầu trái với hợp đồng")
+
+    orchestrator.start_fix(shipped, "tasks", "Sửa", proof=with_proof)
+    agent = Idle(proof)
+    run, seen = go(agent, run=shipped)
+    assert agent.calls[-1] == ("coder", "tasks") and len(agent.calls) == 1 + with_proof and seen == [(None, ())]
+    assert decisions(run) == ["requested", "kept_old"] and "không đổi gì" in run.data["reason"] and "trái với hợp đồng" in run.data["reason"]
+    assert text(run, FEATURE_FILE) == before and run.tests_changed() == [] and not checks_left(run)
+
+
+def checks_left(run):
+    return list((run.folder / "tests/tasks").glob("sua-*"))
+
+
+def test_sua_khong_dat_hoac_bi_huy_thi_bo_test_chung_minh(go, shipped):
+    tests = shipped.tests_hash("tasks")
+    orchestrator.start_fix(shipped, "tasks", "Sửa", proof=True)
+    run, _ = go(FakeAgent(proof), BAD, BAD, BAD, BAD, run=shipped)
+    assert decisions(run)[-1] == "kept_old" and run.tests_hash("tasks") == tests and not checks_left(run)
+    orchestrator.start_fix(run, "tasks", "Sửa", proof=True)
+    run, _ = go(FakeAgent(proof, "quota"), run=run)
+    assert run.data["status"] == "paused" and run.data["fix"]["proof"] == "ready" and checks_left(run)
+    orchestrator.cancel_fix(run)
+    assert run.tests_hash("tasks") == tests == feature(run)["tests_hash"] and not checks_left(run)
+
+
+def test_ngat_khi_dang_viet_test_chung_minh_thi_lam_tiep(go, shipped):
+    orchestrator.start_fix(shipped, "tasks", "Sửa", proof=True)
+    run, _ = go(FakeAgent("quota"), run=shipped)
+    assert run.data["status"] == "paused" and feature(run)["tester_calls"] == 0
+    (run.folder / "tests/tasks/sua-001.api.test.ts").write_text("cất dở", encoding="utf-8")
+    agent = FakeAgent(proof)
+    run, _ = go(agent, run=run)
+    assert agent.calls == [("tester", "tasks"), ("coder", "tasks")] and decisions(run)[-1] == "fixed"
+
+
+@pytest.mark.parametrize("status,left,cause", [("quota", 0.5, "quota"), ("error", 0.0, "quota"), ("error", 0.5, "error")])
+def test_ghi_nguyen_nhan_tam_dung(go, status, left, cause):
+    agent = FakeAgent(status)
+    agent.quota = lambda: [{"id": "gemini-5h", "remaining": left, "reset": None}]
+    run, _ = go(agent)
+    assert run.data["status"] == "paused" and run.data["paused_by"] == cause
+    run, _ = go(FakeAgent(), run=run)
+    assert run.data["paused_by"] is None
 
 
 # ── Chức năng gắn vào chức năng khác ────────────────────────────────────

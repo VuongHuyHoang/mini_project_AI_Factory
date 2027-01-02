@@ -2,6 +2,7 @@
 
 export const STATE = {
   running: "Đang làm",
+  needs_answers: "Chờ bạn trả lời",
   needs_approval: "Chờ bạn duyệt mô tả",
   needs_review: "Chờ bạn dùng thử",
   paused: "Tạm dừng, chạy tiếp được",
@@ -12,6 +13,7 @@ export const STATE = {
 };
 
 export const TODO = {
+  needs_answers: ["AI cần hỏi thêm vài điều trước khi viết mô tả app.", "Trả lời"],
   needs_approval: ["AI đã viết xong mô tả app. Bạn đọc và duyệt thì factory mới viết code.", "Đọc mô tả"],
   needs_review: ["App đã viết xong và đạt mọi bài test. Bạn mở ra dùng thử rồi duyệt.", "Dùng thử"],
   paused: ["Factory đang tạm dừng app này. Phần đã xong vẫn còn.", "Xem và chạy tiếp"],
@@ -30,6 +32,7 @@ export const STEPS = {
 export const LOG_STEPS = {
   ...STEPS,
   guard: "Kiểm tra yêu cầu",
+  ask: "Hỏi lại bạn",
   analyst: "Phân tích yêu cầu",
   architect: "Chọn quan hệ",
   revise: "Sửa mô tả app",
@@ -47,7 +50,7 @@ export const LOG_STEPS = {
 
 export const RESULTS = {
   pass: "Đạt", fail: "Chưa đạt", ok: "Xong", error: "Lỗi", approved: "Đã duyệt", accepted: "Đã duyệt",
-  requested: "Đã nhận", fixed: "Đã sửa", kept_old: "Giữ bản cũ", cancelled: "Đã bỏ", blocked: "Bị chặn",
+  requested: "Đã nhận", fixed: "Đã sửa, có test chứng minh", changed: "Đã đổi, không có test chứng minh", kept_old: "Giữ bản cũ", cancelled: "Đã bỏ", blocked: "Bị chặn",
   not_reviewed: "Không có kết quả", timeout: "Quá thời gian", quota: "Hết hạn mức", unsafe: "Không an toàn",
   updated: "Đã cập nhật",
 };
@@ -190,6 +193,18 @@ export function isCollapsed() {
 export function setCollapsed(flag) {
   document.body.classList.toggle("collapsed", flag);
   try { localStorage.setItem("factory-side-collapsed", flag ? "1" : "0"); } catch { /* ignore */ }
+}
+
+// ── Tự chạy tiếp khi hạn mức hồi ────────────────────────────────────────
+
+export function waitOn() {
+  try { return localStorage.getItem("factory-wait") !== "0"; } catch { return true; }
+}
+
+export function waitChoice() {
+  return h("label.check", null,
+    h("input", { type: "checkbox", checked: waitOn(), onchange: (e) => { try { localStorage.setItem("factory-wait", e.target.checked ? "1" : "0"); } catch { /* ignore */ } } }),
+    h("span", null, "Hết hạn mức thì đợi rồi tự chạy tiếp, nếu cửa sổ factory còn mở"));
 }
 
 // ── Lưu nháp vào sessionStorage (không mất khi F5) ──────────────────────

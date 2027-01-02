@@ -1,7 +1,7 @@
 // Bộ điều phối trang Web Factory: SSE thời gian thực (dự phòng polling), điều hướng, cột trái thu gọn, phím tắt và giữ nguyên con trỏ/vị trí cuộn.
 import {
   applyTheme, bare, clearDraft, cycleTheme, getTheme, h, icon, isCollapsed, isRun,
-  PARTS, percent, QUOTA_SHORT, setCollapsed, STATE, THEME_META, TODO,
+  PARTS, percent, QUOTA_SHORT, setCollapsed, STATE, THEME_META, TODO, waitOn,
 } from "./dom.js";
 import { confirmDialog, paletteDialog } from "./dialogs.js";
 import { drawGuide, drawHome, drawList, drawNew, drawStats, drawSystem, labelOf, signOf } from "./pages.js";
@@ -110,6 +110,7 @@ async function act(work) {
 }
 
 async function launch(command, options, title, yes, draftKey) {
+  if (["approve", "resume", "fix"].includes(command) && !options["cancel-fix"] && !ctx.run.mock && waitOn()) options = { ...options, wait: true };
   const id = command === "new" ? null : ctx.run.id;
   const name = ctx.run?.name, version = ctx.run?.version, from = location.hash;
   let seen;
@@ -316,13 +317,13 @@ function drawSide() {
   const fill = weekly !== undefined ? h("span.quota-fill" + (weekly < 0.15 ? ".low" : weekly < 0.35 ? ".mid" : "")) : null;
   if (fill) fill.style.width = `${Math.round(weekly * 100)}%`;
 
-  sideFoot.replaceChildren(
+  sideFoot.replaceChildren(...[
     weekly !== undefined && h("a.quota-mini", { href: "#stats", style: { textDecoration: "none", color: "inherit" }, title: "Xem chi tiết hạn mức" },
       h("div.row", { style: { justifyContent: "space-between" } }, h("span.soft", null, `Hạn mức ${QUOTA_SHORT["gemini-weekly"]}`), h("b.num", null, percent(weekly))),
       h("div.quota-track", null, fill)),
     h("button.theme-btn", { onclick: toggleTheme, title: THEME_META[theme].label },
       icon(THEME_META[theme].icon), h("span.theme-label", null, THEME_META[theme].label)),
-  );
+  ].filter(Boolean));
   if (typing) search.focus();
 }
 

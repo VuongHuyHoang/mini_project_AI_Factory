@@ -37,7 +37,7 @@ def render(report):
         f"- Yêu cầu, đã che dữ liệu nhạy cảm: {cell(state['request'] or 'không lưu vì bị chặn')}",
         f"- Trạng thái: **{STATUS[state['status']]}**" + (f". {cell(state['reason'])}" if state["reason"] else ""),
         f"- Phiên bản đặc tả: {state['spec_version']}",
-        f"- Số lần gọi Gemini/Groq: {state['calls']['analyst']}" + (" (giả)" if mock else ""),
+        f"- Số lần gọi Gemini/Groq: {state['calls']['analyst'] + state['calls'].get('ask', 0)}" + (" (giả)" if mock else ""),
         f"- Số lần gọi Antigravity: {state['calls']['antigravity']}" + (" (giả)" if mock else ""),
         f"- Số lần gọi Gemini/Groq để review: {state['calls'].get('review', 0) + state['calls'].get('review_ui', 0)}" + (" (giả)" if mock else ""),
         "- Chưa thử trên Android", "",

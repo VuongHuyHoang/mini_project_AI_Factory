@@ -7,7 +7,7 @@ import json
 import re
 import sys
 
-from factory import analyst, architect, audit, process, reviewer, run_report, shots, stats, system, ui_reviewer
+from factory import analyst, architect, audit, process, questioner, reviewer, run_report, shots, stats, system, ui_reviewer, waiting
 from factory.agents.antigravity import AntigravityAgent
 from factory.agents.mock import MockAgent, MockAnalyst, MockEyes, MockReviewer
 from factory.orchestrator import CALLS_PER_FEATURE, MAX_CODER, MAX_TESTER, build, cancel_fix, start_fix
@@ -87,6 +87,24 @@ def preview(text, agent="real"):
 # ── Đặc tả ──────────────────────────────────────────────────────────────
 
 DESIGN_CALLS = analyst.MAX_CALLS + architect.MAX_CALLS
+
+
+def _ask(run, runners):
+    """Hỏi lại người dùng nếu yêu cầu còn thiếu. Trả về True nếu có câu hỏi, khi đó chưa viết đặc tả."""
+    questions, result = questioner.ask(run.data["request"], runners, on_call=lambda runner: run.count_call("ask"))
+    audit.write(run, "ask", tool=result.tool, model=result.model, prompt_version=questioner.PROMPT, attempt=result.retries + 1,
+                status="error" if result.reason else "ok", seconds=result.seconds, usage=result.usage,
+                reason="; ".join(dict.fromkeys([*result.failures, result.reason])).strip("; ") or f"{len(questions)} câu hỏi")
+    if not questions:
+        return False
+    run.data["questions"] = questions
+    run.set("needs_answers")
+    print(questioner.describe(run.id, questions))
+    return True
+
+
+def _request(run):
+    return questioner.with_answers(run.data["request"], run.data.get("questions"), run.data.get("answers"))
 
 
 def _analyse(run, request, runners, step, **more):
@@ -198,16 +216,59 @@ def cmd_new(args):
         print(f"Dừng: {prepared.reason}")
         return 1
     if args.agent == "real" and not args.yes:
-        return preview(f"Yêu cầu hợp lệ. Sẽ gọi Gemini, dự phòng Groq, tối đa {DESIGN_CALLS} lần.")
+        most = DESIGN_CALLS + (0 if args.no_ask else questioner.MAX_CALLS)
+        return preview(f"Yêu cầu hợp lệ. Sẽ gọi Gemini, dự phòng Groq, tối đa {most} lần."
+                       + ("" if args.no_ask else " Yêu cầu còn thiếu thì AI hỏi lại tối đa 3 câu trước khi viết đặc tả."))
     note_mock(args.agent)
     with only_one(RUNS):
         runners = analyst_runners(args.agent)
         run = Run.create(RUNS, args.agent, prepared.text)
         _guard(run, prepared)
+        if not args.no_ask and _ask(run, runners):
+            return 0
         if _analyse(run, prepared.text, runners, "analyst"):
             return 0
         run.set("stopped", audit.read(run)[-1]["reason"] or "")
         return 1
+
+
+def _answers(args, count):
+    """Câu trả lời theo thứ tự câu hỏi, rỗng là để AI tự quyết định."""
+    found = args.answer
+    if args.answers_json is not None:
+        try:
+            found = json.loads(args.answers_json)
+        except ValueError:
+            found = None
+    if not isinstance(found, list) or len(found) != count or not all(isinstance(x, str) for x in found):
+        raise RunError(f"Cần đúng {count} câu trả lời, câu nào không muốn trả lời thì để trống")
+    found = [" ".join(x.split()) for x in found]
+    if any(len(x) > questioner.MAX_ANSWER for x in found):
+        raise RunError(f"Mỗi câu trả lời tối đa {questioner.MAX_ANSWER} ký tự")
+    return found
+
+
+def cmd_answer(args):
+    run = Run.load(RUNS, args.run_id)
+    need(run, "answer", "needs_answers")
+    prepared = [analyst.prepare(x) if x else analyst.Prepared("", None) for x in _answers(args, len(run.data["questions"]))]
+    blocked = next((p for p in prepared if p.text is None), None)
+    if blocked:
+        _guard(run, blocked)
+        print(f"Dừng: {blocked.reason}")
+        return 1
+    if run.data["agent"] == "real" and not args.yes:
+        return preview(f"Sẽ gọi Gemini, dự phòng Groq, tối đa {DESIGN_CALLS} lần để viết đặc tả.")
+    note_mock(run.data["agent"])
+    with only_one(RUNS, args.run_id):
+        run = Run.load(RUNS, args.run_id)
+        need(run, "answer", "needs_answers")
+        runners = analyst_runners(run.data["agent"])
+        for item in prepared:
+            _guard(run, item)
+        run.data["answers"] = [p.text for p in prepared]
+        run.save()
+        return 0 if _analyse(run, _request(run), runners, "analyst") else 1
 
 
 def cmd_revise(args):
@@ -226,7 +287,7 @@ def cmd_revise(args):
     with only_one(RUNS, args.run_id):
         run = Run.load(RUNS, args.run_id)
         _guard(run, prepared)
-        done = _analyse(run, run.data["request"], analyst_runners(run.data["agent"]), "revise", previous=run.data["shown_spec"], note=prepared.text)
+        done = _analyse(run, _request(run), analyst_runners(run.data["agent"]), "revise", previous=run.data["shown_spec"], note=prepared.text)
         return 0 if done else 1
 
 
@@ -244,8 +305,16 @@ def _no_fix(run):
 
 # ── Viết code ───────────────────────────────────────────────────────────
 
-def _build(run, call_agent=True):
-    build(run, coding_agent(run) if call_agent else None)
+WAIT_NOTE = f" Hết hạn mức thì đợi hồi rồi tự chạy tiếp, tối đa {waiting.MAX_WAITS} lần đợi."
+
+
+def _build(run, call_agent=True, wait=False):
+    agent = coding_agent(run) if call_agent else None
+    build(run, agent)
+    for _ in range(waiting.MAX_WAITS if wait else 0):
+        if run.data["status"] != "paused" or run.data.get("paused_by") != "quota" or not waiting.wait(run, agent):
+            break
+        build(run, agent)
     status = run.data["status"]
     print(f"\nTrạng thái: {STATUS[status]}. {run.data['reason']}")
     note_mock(run.data["agent"])
@@ -269,22 +338,23 @@ def cmd_approve(args):
         print(describe(run.spec()))
         todo = run.todo()
         return preview(f"Phải làm {len(todo)} chức năng: {', '.join(todo) or 'không có'}. "
-                       f"Sẽ gọi Antigravity tối đa {len(todo) * CALLS_PER_FEATURE} lần, sau đó gọi Gemini tối đa {review_calls(len(run.spec()['features']))} lần để review.", run.data["agent"])
+                       f"Sẽ gọi Antigravity tối đa {len(todo) * CALLS_PER_FEATURE} lần, sau đó gọi Gemini tối đa {review_calls(len(run.spec()['features']))} lần để review." + WAIT_NOTE * args.wait, run.data["agent"])
     with only_one(RUNS, args.run_id):
         run = Run.load(RUNS, args.run_id)
         need(run, "approve", "needs_approval")
         coding_agent(run)  # chưa sẵn sàng thì dừng trước khi đổi trạng thái
         run.approve()
         audit.write(run, "approve", decision="approved")
-        return _build(run)
+        return _build(run, wait=args.wait)
 
 
 def _calls_left(run, redo_tests):
     """Số lần gọi tối đa khi chạy tiếp."""
+    fix = run.data.get("fix") or {}
     total = 0
     for f in run.unfinished(redo_tests):
         fresh = redo_tests or f["status"] == "failed"
-        if redo_tests or not f.get("tests_hash"):
+        if redo_tests or not f.get("tests_hash") or fix.get("proof") == "needed" and fix["feature"] == f["name"]:
             total += MAX_TESTER - (0 if fresh else f["tester_calls"])
         total += MAX_CODER - (0 if fresh else f["coder_calls"])
     return total
@@ -307,14 +377,14 @@ def cmd_resume(args):
         _no_fix(run)
     if not args.yes:
         return preview(f"{run.data['reason']}\nSẽ gọi Antigravity thêm tối đa {_calls_left(run, args.redo_tests)} lần, "
-                       f"sau đó gọi Gemini tối đa {review_calls(len(run.data['features']))} lần để review.", run.data["agent"])
+                       f"sau đó gọi Gemini tối đa {review_calls(len(run.data['features']))} lần để review." + WAIT_NOTE * args.wait, run.data["agent"])
     with only_one(RUNS, args.run_id):
         run = Run.load(RUNS, args.run_id)
         need(run, "resume", "paused", "building", "failed")
         coding_agent(run)
         if args.redo_tests or run.data["status"] == "failed":
             run.retry(args.redo_tests)
-        return _build(run)
+        return _build(run, wait=args.wait)
 
 
 def cmd_fix(args):
@@ -334,19 +404,19 @@ def cmd_fix(args):
         _guard(run, prepared)
         print(f"Dừng: {prepared.reason}")
         return 1
+    proof = not args.no_proof and args.ui_finding is None  # nhận xét khi xem ảnh là về hình thức, test không đo được
     if not args.yes:
-        return preview(f"Sửa chức năng {args.feature}. Sẽ gọi Antigravity tối đa {MAX_CODER} lần. Nếu không đạt thì giữ bản cũ. "
-                       f"Xong thì gọi Gemini tối đa {review_calls(len(run.data['features']))} lần để review phần chưa review.", run.data["agent"])
+        how = ("Viết test chứng minh lỗi trước, test hỏng với code hiện tại thì mới sửa" if proof else
+               "Không viết test chứng minh, nên bạn cần tự xem kết quả")
+        return preview(f"Sửa chức năng {args.feature}. {how}. Sẽ gọi Antigravity tối đa {MAX_CODER + MAX_TESTER * proof} lần. Nếu không đạt thì giữ bản cũ. "
+                       f"Xong thì gọi Gemini tối đa {review_calls(len(run.data['features']))} lần để review phần chưa review." + WAIT_NOTE * args.wait, run.data["agent"])
     with only_one(RUNS, args.run_id):
         run = Run.load(RUNS, args.run_id)
         need(run, "fix", "needs_review", "accepted")
         coding_agent(run)
         _guard(run, prepared)
-        start_fix(run, args.feature, prepared.text)
-        code = _build(run)
-        if code == 0:
-            print("Test chỉ xác nhận phần cũ không hỏng. Bạn cần tự xem điều đã yêu cầu sửa.")
-        return code
+        start_fix(run, args.feature, prepared.text, proof=proof)
+        return _build(run, wait=args.wait)
 
 
 # ── Dùng thử và duyệt ───────────────────────────────────────────────────
@@ -394,7 +464,7 @@ def cmd_status(args):
     run = Run.load(RUNS, args.run_id)
     note_mock(run.data["agent"])
     print(f"{run.id}: {STATUS[run.data['status']]}. {run.data['reason']}")
-    print(f"Đã gọi: Gemini/Groq {run.data['calls']['analyst']} lần, Antigravity {run.data['calls']['antigravity']} lần")
+    print(f"Đã gọi: Gemini/Groq {run.data['calls']['analyst'] + run.data['calls'].get('ask', 0)} lần, Antigravity {run.data['calls']['antigravity']} lần")
     for f in run.data["features"]:
         print(f"- {f['name']}: {f['status']}, viết test {f['tester_calls']} lần, viết code {f['coder_calls']} lần")
     if run.data["status"] in ("needs_review", "accepted"):
@@ -451,30 +521,38 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m factory.cli", description="Tạo app từ một câu yêu cầu")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    def add(name, handler, text, yes=False, run_id=True):
+    def add(name, handler, text, yes=False, run_id=True, wait=False):
         command = commands.add_parser(name, help=text)
         command.set_defaults(handler=handler)
         if run_id:
             command.add_argument("run_id")
         if yes:
             command.add_argument("--yes", action="store_true", help="đồng ý gọi model thật")
+        if wait:
+            command.add_argument("--wait", action="store_true", help="hết hạn mức thì đợi hồi rồi tự chạy tiếp")
         return command
 
     new = add("new", cmd_new, "tạo đặc tả từ yêu cầu", yes=True, run_id=False)
     new.add_argument("--request", required=True)
     new.add_argument("--agent", choices=("real", "mock"), default="real", help="mock chạy cả luồng bằng bài soạn sẵn")
+    new.add_argument("--no-ask", action="store_true", help="viết đặc tả luôn, không hỏi lại")
+    answer = add("answer", cmd_answer, "trả lời câu hỏi của AI để viết đặc tả", yes=True)
+    replies = answer.add_mutually_exclusive_group(required=True)
+    replies.add_argument("--answer", action="append", help="một câu trả lời, viết lại tùy chọn này cho từng câu hỏi")
+    replies.add_argument("--answers-json", help="mọi câu trả lời dạng JSON")
     add("revise", cmd_revise, "yêu cầu sửa đặc tả", yes=True).add_argument("--note", required=True)
     add("color", cmd_color, "đổi màu của app khi đang duyệt đặc tả, không gọi model").add_argument("name", choices=PALETTES)
     add("style", cmd_style, "đổi phong cách hình khối của app khi đang duyệt đặc tả, không gọi model").add_argument("name", choices=STYLES)
     add("tweak", cmd_tweak, "sửa tên và nhãn hiển thị của đặc tả khi đang chờ duyệt, không gọi model").add_argument("--patch-json", required=True)
     add("doctor", cmd_doctor, "kiểm tra môi trường, phần mềm và cấu hình an toàn", run_id=False)
     add("shots", cmd_shots, "chụp các màn hình của app đã đạt, không gọi model")
-    add("approve", cmd_approve, "duyệt đặc tả và bắt đầu viết code", yes=True)
-    resume = add("resume", cmd_resume, "chạy tiếp từ chỗ dừng", yes=True)
+    add("approve", cmd_approve, "duyệt đặc tả và bắt đầu viết code", yes=True, wait=True)
+    resume = add("resume", cmd_resume, "chạy tiếp từ chỗ dừng", yes=True, wait=True)
     resume.add_argument("--redo-tests", action="store_true", help="viết lại cả bài test của chức năng chưa đạt")
     resume.add_argument("--cancel-fix", action="store_true", help="bỏ việc sửa đang làm dở, giữ bản cũ, không gọi agent")
-    fix = add("fix", cmd_fix, "yêu cầu sửa code của app đã đạt, không đổi đặc tả", yes=True)
+    fix = add("fix", cmd_fix, "yêu cầu sửa code của app đã đạt, không đổi đặc tả", yes=True, wait=True)
     fix.add_argument("--feature", required=True)
+    fix.add_argument("--no-proof", action="store_true", help="không viết test chứng minh, dùng cho yêu cầu chỉ về hình thức")
     what = fix.add_mutually_exclusive_group(required=True)
     what.add_argument("--note", help="điều cần sửa")
     what.add_argument("--ui-finding", help="số thứ tự nhận xét của agent soát giao diện, ví dụ 1,3")

@@ -1,7 +1,7 @@
 // Màn hình chi tiết một app: Sticky Bar, Hero 4 bước, Đặc tả (có xem trước màu + lịch sử + sửa nhanh 0 lượt), Viết app, Dùng thử (3 sub-tab) và Duyệt.
 import {
   copyText, draft, duration, getDraft, h, icon, LOG_STEPS, LOOK, PARTS,
-  percent, QUOTA, RESULTS, setDraft, SEVERITY, STATE, STEPS,
+  percent, QUOTA, RESULTS, setDraft, SEVERITY, STATE, STEPS, waitChoice,
 } from "./dom.js";
 import { photoDialog, renameDialog, tweakDialog } from "./dialogs.js";
 
@@ -10,12 +10,13 @@ const ORDER = Object.keys(PARTS);
 export function here(ctx) {
   const { run, state } = ctx;
   const job = state.job?.run_id === run.id && state.job.running ? state.job.command : "";
-  if (run.state === "running") return run.progress ? "line" : { revise: "spec", new: "spec", shots: "try", review: "try" }[job] ?? "line";
-  return { needs_approval: "spec", needs_review: "try", accepted: "done", stopped: run.line.features.length ? "line" : "spec" }[run.state] ?? "line";
+  if (run.state === "running") return run.progress ? "line" : { revise: "spec", new: "spec", answer: "spec", shots: "try", review: "try" }[job] ?? "line";
+  return { needs_answers: "spec", needs_approval: "spec", needs_review: "try", accepted: "done", stopped: run.line.features.length ? "line" : "spec" }[run.state] ?? "line";
 }
 
 export function progressBar(p) {
   if (!p) return null;
+  if (p.waiting) return h("div.progress", null, h("p.step", null, `Hết hạn mức, đợi tới ${p.waiting} rồi tự chạy tiếp`), h("p.small.soft", null, "Hãy để cửa sổ factory mở. Bấm Dừng nếu không muốn đợi, phần đã xong vẫn còn."));
   const bar = h("span");
   bar.style.width = `${p.percent}%`;
   const time = [p.elapsed !== null && `Đã chạy ${p.elapsed} phút`, p.left !== null ? `còn khoảng ${p.left} phút` : "chưa đủ số liệu để ước tính"].filter(Boolean).join(", ");
@@ -74,6 +75,11 @@ function nextAction(ctx) {
           }, "Dừng"),
         ].filter(Boolean),
       };
+    case "needs_answers":
+      return {
+        text: `AI hỏi thêm ${run.questions.length} câu trước khi viết mô tả app. Câu nào không quan trọng thì để AI tự quyết.${wait}`,
+        buttons: [button("Gửi và viết mô tả", () => sendAnswers(ctx), true)],
+      };
     case "needs_approval":
       return {
         text: `Đọc mô tả bên dưới. Có thể sửa nhanh tên/nhãn không tốn lượt, hoặc duyệt để factory viết app.${wait}`,
@@ -127,7 +133,7 @@ function stepsNav(ctx, shown) {
   const finished = features.filter((f) => f.status === "done").length;
   const { done, total } = triedCount(run);
   const words = {
-    spec: now > 0 ? "Đã duyệt" : { running: "AI đang viết", needs_approval: "Chờ bạn duyệt" }[run.state] ?? "Đã dừng",
+    spec: now > 0 ? "Đã duyệt" : { running: "AI đang viết", needs_answers: "Chờ bạn trả lời", needs_approval: "Chờ bạn duyệt" }[run.state] ?? "Đã dừng",
     line: now > 1 ? `Xong ${features.length} chức năng` : now < 1 ? "Chưa tới" : run.fix ? "Đang sửa" : run.state === "running" ? `Xong ${finished}/${features.length}` : STATE[run.state],
     try: now < 2 ? "Chưa tới" : `Đã thử ${done}/${total}`,
     done: run.state === "accepted" ? "Đã duyệt" : now < 2 ? "Chưa tới" : "Chờ duyệt",
@@ -164,7 +170,7 @@ function stage(ctx, shown) {
         h("div.row", null,
           h(`span.pill.${run.state}`, null, icon(LOOK[run.state] ?? "wait"), STATE[run.state] ?? run.state),
           run.mock && h("span.pill", null, "Bản chạy thử (mock)"),
-          h("span.small.soft.num", null, `v${run.version}`)),
+          run.version > 0 && h("span.small.soft.num", null, `v${run.version}`)),
         h("h1", null, run.name)),
       h("div.row", null,
         h("button.ghost", { onclick: () => renameDialog(ctx.ask, run, (id, name) => ctx.act(() => ctx.call("/api/mark", { run_id: id, name }))) }, icon("edit"), "Đổi tên"),
@@ -178,6 +184,7 @@ function stage(ctx, shown) {
     progressBar(run.progress),
     mine && mine.lines.length > 0 && h("div.ticker", null, mine.lines.slice(-3).join("\n")),
     h("div.act", null, h("p.now", null, action.text), h("div.row", null, action.buttons)),
+    !run.mock && ["needs_approval", "paused", "interrupted", "failed"].includes(run.state) && waitChoice(),
   );
 }
 
@@ -196,9 +203,46 @@ function jobFailed(ctx) {
   const job = ctx.state.job;
   const { run } = ctx;
   if (job?.run_id !== run.id || job.running || job.stopped || !job.code || ["failed", "paused"].includes(run.state)) return null;
-  const what = { revise: "Chưa sửa được mô tả app, bên dưới vẫn là bản cũ.", fix: "Bản sửa không dùng được.", new: "Chưa viết được mô tả app." }[job.command] ?? "Lệnh vừa chạy bị lỗi.";
+  const what = { revise: "Chưa sửa được mô tả app, bên dưới vẫn là bản cũ.", fix: "Bản sửa không dùng được.", new: "Chưa viết được mô tả app.", answer: "Chưa viết được mô tả app, câu trả lời của bạn vẫn còn." }[job.command] ?? "Lệnh vừa chạy bị lỗi.";
   return h("section.alert", { "aria-label": "Việc vừa chạy bị lỗi" }, h("p", null, `${what} ${job.lines.slice(-2).join(" ").trim()}`));
 }
+
+// ── AI hỏi lại trước khi viết mô tả ─────────────────────────────────────
+
+const OTHER = "\0khác";
+const answerKey = (run, i) => `tra-loi-${run.id}-${i}`;
+
+function sendAnswers(ctx) {
+  const { run } = ctx;
+  const answers = run.questions.map((_, i) => {
+    const picked = getDraft(answerKey(run, i), "");
+    return picked === OTHER ? getDraft(`${answerKey(run, i)}-chu`, "").trim() : picked;
+  });
+  return ctx.launch("answer", { "answers-json": JSON.stringify(answers) }, "Gửi câu trả lời và viết mô tả app?", "Gửi");
+}
+
+function questionsPanel(ctx) {
+  const { run } = ctx;
+  return [h("section.card", null,
+    h("h2", null, "AI hỏi thêm"),
+    run.questions.map((q, i) => {
+      const key = answerKey(run, i), now = getDraft(key, "");
+      const box = draft("input", `${key}-chu`, { type: "text", maxLength: 500, "aria-label": `Câu trả lời khác cho: ${q.question}`, placeholder: "Viết câu trả lời của bạn", hidden: now !== OTHER });
+      const pick = (value, title) => h("label.check", null,
+        h("input", {
+          type: "radio", name: key, checked: now === value,
+          onchange: () => { setDraft(key, value); box.hidden = value !== OTHER; if (!box.hidden) box.focus(); },
+        }), h("span", null, title));
+      return h("fieldset.ask", null,
+        h("legend", null, `${i + 1}. ${q.question}`),
+        q.options.map((x) => pick(x, x)), pick(OTHER, "Ý khác"), box, pick("", "Để AI tự quyết"));
+    }),
+    h("p.small.soft", null, "Chỉ dùng thông tin giả. Câu trả lời được kiểm tra dữ liệu nhạy cảm như yêu cầu ban đầu."))];
+}
+
+const answeredCard = (run) => run.questions.some((q) => q.answer !== null) && h("section.card", null,
+  h("h2", null, "Bạn đã trả lời"),
+  h("ul.bullets", null, run.questions.map((q) => h("li", null, `${q.question} `, h("b", null, q.answer || "AI tự quyết")))));
 
 // ── Bước 1: Đặc tả (màu + xem trước mini + lịch sử + sửa nhanh 0 lượt) ──
 
@@ -269,6 +313,7 @@ function historyBlock(ctx) {
 function specPanel(ctx) {
   const { run, state } = ctx;
   const spec = run.spec, choosing = run.state === "needs_approval";
+  if (run.state === "needs_answers") return questionsPanel(ctx);
   if (!spec) return [h("section.card", null, h("p.soft", null, "Chưa có mô tả app."))];
 
   const activePalette = state.palettes.find((p) => p.name === spec.color) ?? state.palettes[0];
@@ -339,6 +384,7 @@ function specPanel(ctx) {
       f.ui_notes.length > 0 && h("div", null, h("p.small", null, h("b", null, "Hình thức (không kiểm tra tự động):")), h("ul.bullets", null, f.ui_notes.map((x) => h("li", null, x)))),
     )),
 
+    answeredCard(run),
     infoCard("AI tự giả định, hãy kiểm tra", spec.assumptions),
     infoCard("Sẽ không làm trong bản này", spec.out_of_scope),
 
@@ -529,10 +575,14 @@ function reviewSubPanel(ctx) {
       h("label.field", null,
         h("span", null, "Mô tả chỗ cần sửa"),
         draft("textarea", noteKey, { maxLength: 4000, placeholder: "Ví dụ: danh sách hiện thêm số tiền và ngày tạo..." }),
-        h("span.small.soft", null, "Nếu bản sửa không đạt bài test, factory tự giữ lại bản cũ.")),
+        h("span.small.soft", null, "Factory viết một bài test cho thấy lỗi có thật, rồi mới sửa. Không viết được test hoặc bản sửa không đạt thì giữ bản cũ và báo bạn lý do.")),
+      h("label.check", null,
+        h("input", { type: "checkbox", checked: getDraft(`hinh-thuc-${run.id}`, false), onchange: (e) => setDraft(`hinh-thuc-${run.id}`, e.target.checked) }),
+        h("span", null, "Chỉ là chỉnh hình thức, không cần test chứng minh. Bạn tự xem kết quả.")),
+      !run.mock && waitChoice(),
       h("div.row", null, h("button.primary", {
         disabled: ctx.working(),
-        onclick: () => ctx.sendNote(noteKey, "fix", (note) => ({ feature: getDraft(`feature-${run.id}`, code[0].feature), note }), "Giao AI sửa?", "Sửa"),
+        onclick: () => ctx.sendNote(noteKey, "fix", (note) => ({ feature: getDraft(`feature-${run.id}`, code[0].feature), note, "no-proof": getDraft(`hinh-thuc-${run.id}`, false) }), "Giao AI sửa?", "Sửa"),
       }, "Gửi yêu cầu sửa"))),
   ];
 }

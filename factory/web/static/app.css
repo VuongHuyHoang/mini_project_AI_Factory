@@ -192,6 +192,11 @@ textarea { min-height: 96px; resize: vertical; display: block; }
 label { display: block; }
 .field { display: grid; gap: 6px; max-width: 660px; }
 .field > span:first-child, legend { font-weight: 600; }
+.check { display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; padding: 5px 0; cursor: pointer; max-width: 660px; }
+.check input { width: 17px; height: 17px; margin: 3px 0 0; }
+.ask { border: 0; margin: 0; padding: 0; max-width: 660px; }
+.ask + .ask { margin-top: 18px; }
+.ask input[type=text] { margin: 2px 0 6px 30px; width: calc(100% - 30px); }
 
 /* Nhãn trạng thái mềm (Pill badges) */
 .pill {
@@ -208,7 +213,7 @@ label { display: block; }
   color: var(--soft);
 }
 .pill.run, .pill.running { background: var(--run-bg); color: var(--run); }
-.pill.wait, .pill.needs_approval, .pill.needs_review, .pill.paused, .pill.interrupted { background: var(--wait-bg); color: var(--wait); }
+.pill.wait, .pill.needs_answers, .pill.needs_approval, .pill.needs_review, .pill.paused, .pill.interrupted { background: var(--wait-bg); color: var(--wait); }
 .pill.ok, .pill.accepted { background: var(--ok-bg); color: var(--ok); }
 .pill.bad, .pill.failed { background: var(--bad-bg); color: var(--bad); }
 .pill.accent { background: var(--main-soft); color: var(--main); }
@@ -304,7 +309,7 @@ label { display: block; }
 }
 .sign { flex: none; display: inline-flex; }
 .sign svg { width: 16px; height: 16px; }
-.item .item-lead .sign:is(.needs_approval, .needs_review, .paused, .interrupted) svg { color: var(--wait); }
+.item .item-lead .sign:is(.needs_answers, .needs_approval, .needs_review, .paused, .interrupted) svg { color: var(--wait); }
 .item .item-lead .sign.accepted svg { color: var(--ok); }
 .item .item-lead .sign.failed svg { color: var(--bad); }
 .sign.running svg { animation: turn 1.2s linear infinite; }

@@ -142,6 +142,72 @@ def test_bai_test_giao_dien_rong_hoac_nam_trong_chu_thich(app, work):
     assert name == "test_red_ui" and all(f"A{i}" in log for i in range(9, 17))
 
 
+# ── Test chứng minh ─────────────────────────────────────────────────────
+
+API_PROOF = """import assert from "node:assert/strict";
+import { test } from "node:test";
+import { withApp } from "./helper.ts";
+
+test("S1: tiêu đề rỗng trả STATUS", () => withApp(async ({ call, signUp }) => {
+  const { token } = await signUp("an");
+  assert.equal((await call("POST", "/api/tasks", { title: "" }, token)).status, STATUS);
+}));
+"""
+UI_PROOF = """import { expect, test } from "@playwright/test";
+import { signUp } from "./helper.ts";
+
+test("S1: có phần tử TESTID", async ({ page }) => {
+  await signUp(page);
+  await page.goto("/tasks");
+  await expect(page.getByTestId("TESTID")).toBeVisible();
+});
+"""
+
+
+@pytest.fixture
+def made(app, tmp_path):
+    """App có sẵn chức năng tasks, như lúc người dùng yêu cầu sửa. Xong thì gỡ ra, vì các test khác dùng chung app."""
+    base = tmp_path / "made"
+    shutil.copytree(MOCK / "tests", base / "tests/tasks")
+    workspace.keep_feature(MOCK / "app", app, "tasks")
+    workspace.write_nav(app, [FEATURE])
+    yield base
+    workspace.remove_feature(app, "tasks")
+
+
+def proof_of(app, made, tmp_path, api=None, ui=None):
+    folder = tmp_path / "w"
+    tester.prepare_proof_folder(folder, FEATURE, made / "tests")
+    for text, path in zip((api, ui), tester.proof_outputs("tasks", "sua-001")):
+        if text:
+            (folder / path).write_text(text, encoding="utf-8")
+    results = tester.check_proof(app, folder, FEATURE, "sua-001")
+    assert not list(app.rglob("dac-ta-*"))
+    return folder, results
+
+
+def test_chung_minh_bang_api(app, made, tmp_path):
+    folder, results = proof_of(app, made, tmp_path, API_PROOF.replace("STATUS", "418"))
+    assert [c.name for c in results][-1] == "proof_red" and results[-1].passed, results[-1].log
+    assert tester.proof_titles(folder, "tasks", "sua-001") == ["S1: tiêu đề rỗng trả 418"]
+    _, results = proof_of(app, made, tmp_path, API_PROOF.replace("STATUS", "400"))  # đã đúng sẵn
+    assert not results[-1].passed and "S1" in results[-1].log
+
+
+def test_chung_minh_bang_giao_dien(app, made, tmp_path):
+    _, results = proof_of(app, made, tmp_path, ui=UI_PROOF.replace("TESTID", "tasks-tong"))
+    assert results[-1].name == "proof_red" and results[-1].passed, results[-1].log
+    _, results = proof_of(app, made, tmp_path, ui=UI_PROOF.replace("TESTID", "tasks-add"))
+    assert results[-1].name == "proof_red" and not results[-1].passed
+
+
+def test_chung_minh_sai_dang(app, made, tmp_path):
+    for api, step in ((None, "proof_none"), ("import fs from 'node:fs'", "test_imports"), (API_PROOF.replace("S1: ", ""), "proof_titles"),
+                      (API_PROOF.replace("STATUS", '"x" + 1 as number'), "test_types_api")):
+        _, results = proof_of(app, made, tmp_path / step, api)
+        assert (results[-1].name, results[-1].passed) == (step, False)
+
+
 def test_describe_van_duoc_nhan(app, work):
     path = work / tester.outputs("tasks")[0]
     text = path.read_text(encoding="utf-8")

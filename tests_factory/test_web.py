@@ -51,6 +51,48 @@ def web(runs):
     site.server_close()
 
 
+# ── Hỏi lại, đợi hạn mức, test chứng minh ──────────────────────────────
+
+def test_cau_hoi_hien_tren_trang(web, runs):
+    asked = state.Run.create(runs, "mock", "App, hỏi lại tôi")
+    asked.data["questions"] = [{"question": "Ai xem được?", "options": ["Tôi", "Mọi người"]}]
+    asked.set("needs_answers")
+    found = web("GET", f"/api/runs/{asked.id}")[1]
+    assert found["state"] == "needs_answers" and found["questions"] == [{"question": "Ai xem được?", "options": ["Tôi", "Mọi người"], "answer": None}]
+    status, seen = web("POST", "/api/preview", {"command": "answer", "run_id": asked.id, "options": {"answers-json": '["Tôi"]'}})
+    assert status == 200 and "không gọi model" in seen["text"]
+    asked.data["answers"] = [""]
+    asked.save()
+    assert web("GET", f"/api/runs/{asked.id}")[1]["questions"][0]["answer"] == ""
+
+
+def test_dang_doi_han_muc(run, runs):
+    run.approve()
+    run.data["waiting_until"] = "2027-01-05T10:30:00+07:00"
+    run.set("paused", "Hết hạn mức")
+    job = {"running": True, "run_id": run.id, "command": "approve", "started": time.time()}
+    found = view.detail(run.id, job, None)
+    assert found["state"] == "running" and ":30" in found["progress"]["waiting"]
+    assert all(c["state"] != "now" for f in found["line"]["features"] for c in f["cells"].values())
+    assert view.detail(run.id, None, None)["state"] == "paused"  # bị tắt khi đang đợi
+    with state.only_one(runs, run.id):
+        assert view.detail(run.id, None, None)["state"] == "running"
+
+
+def test_buoc_dang_lam_khi_can_test_chung_minh(run):
+    run.approve()
+    run.data.update(prepared=True, fix={"feature": "tasks", "note": "x", "proof": "needed"})
+    run.data["features"][0].update(tests_hash="x")
+    audit.write(run, "tester", feature="tasks", status="ok", seconds=5)
+    audit.write(run, "fix", feature="tasks", decision="requested")
+    cells = lambda: view._line(run, audit.read(run), "running")["features"][0]["cells"]
+    assert cells()["tester"]["state"] == "now"
+    run.data["fix"]["proof"] = "ready"
+    assert cells()["coder"]["state"] == "now" and cells()["tester"]["seconds"] == 5
+    audit.write(run, "tester", feature="tasks", status="ok", seconds=7)
+    assert cells()["tester"]["seconds"] == 7
+
+
 # ── Chặn truy cập ───────────────────────────────────────────────────────
 
 def test_chi_nhan_yeu_cau_tu_trang_cua_minh(web, run):

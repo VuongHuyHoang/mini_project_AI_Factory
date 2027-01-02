@@ -44,7 +44,8 @@ def test_blocked_thi_khong_goi_model(factory, monkeypatch, request_text):
 def test_goi_that_can_yes(factory, monkeypatch):
     monkeypatch.setattr(cli, "analyst_runners", lambda agent: pytest.fail("không được gọi model"))
     code, out = factory("new", "--request", "App quản lý công việc")
-    assert code == 0 and "6" in out and "--yes" in out and factory.runs() == []
+    assert code == 0 and "tối đa 8 lần" in out and "--yes" in out and factory.runs() == []
+    assert "tối đa 6 lần" in factory("new", "--request", "App quản lý công việc", "--no-ask")[1]
 
 
 def test_agent_phan_tich_loi(factory, monkeypatch):
@@ -58,6 +59,88 @@ def test_agent_phan_tich_loi(factory, monkeypatch):
     code, out = factory("new", "--request", "App", "--yes")
     [run] = factory.runs()
     assert code == 1 and "HTTP 429" in out and run.data["status"] == "stopped" and run.data["calls"]["analyst"] == 1
+    assert run.data["calls"]["ask"] == 1  # không hỏi được thì vẫn viết đặc tả
+
+
+# ── Hỏi lại trước khi viết đặc tả ───────────────────────────────────────
+
+@pytest.fixture
+def asked(factory):
+    code, out = factory("new", "--request", "App quản lý công việc, hãy hỏi lại tôi", "--agent", "mock")
+    [run] = factory.runs()
+    assert code == 0 and run.data["status"] == "needs_answers" and run.data["calls"]["analyst"] == 0
+    assert out.count("--answer") == 2 and "ai xem được" in out
+    return run
+
+
+def test_yeu_cau_du_ro_thi_khong_hoi(factory):
+    run = new(factory)[2]
+    line = next(x for x in cli.audit.read(run) if x["step"] == "ask")
+    assert run.data["status"] == "needs_approval" and line["status"] == "ok" and line["reason"] == "0 câu hỏi"
+    assert factory("new", "--request", "App, hãy hỏi lại tôi", "--agent", "mock", "--no-ask")[0] == 0
+    assert "ask" not in factory.runs()[-1].data["calls"]
+
+
+def test_tra_loi_duoc_dua_vao_yeu_cau(factory, asked, monkeypatch):
+    prompts = []
+
+    class Spy(cli.MockAnalyst):
+        def generate(self, prompt):
+            prompts.append(prompt)
+            return super().generate(prompt)
+
+    monkeypatch.setattr(cli, "analyst_runners", lambda agent: [Spy()])
+    code, _ = factory("answer", asked.id, "--answer", "Mọi người", "--answer", "", "--yes")
+    run = factory.runs()[0]
+    assert code == 0 and run.data["status"] == "needs_approval" and run.data["answers"] == ["Mọi người", ""]
+    assert "ai xem được dữ liệu? Mọi người" in prompts[0] and "tự quyết định" in prompts[0]
+    prompts.clear()
+    factory("revise", run.id, "--note", "Thêm hạn chót")  # sửa đặc tả vẫn nhớ câu trả lời
+    assert "ai xem được dữ liệu? Mọi người" in prompts[0]
+    assert factory("answer", run.id, "--answer", "a", "--answer", "b")[0] == 2
+
+
+@pytest.mark.parametrize("answers", ['["a"]', '["a", 1]', "x", '{"a": 1}', '["a", "' + "b" * 501 + '"]'])
+def test_tra_loi_sai_dang(factory, asked, answers):
+    assert factory("answer", asked.id, "--answers-json", answers, "--yes")[0] == 2
+    assert factory.runs()[0].data == asked.data
+
+
+def test_tra_loi_bi_chan(factory, asked):
+    code, out = factory("answer", asked.id, "--answer", "mật khẩu của tôi là Abc12345!", "--answer", "", "--yes")
+    assert code == 1 and "Abc12345" not in out and factory.runs()[0].data == asked.data
+
+
+# ── Đợi hạn mức hồi ─────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("more,paused,again,builds", [
+    (["--wait"], 1, True, 2), ([], 1, True, 1), (["--wait"], 99, True, 4), (["--wait"], 1, False, 1)])
+def test_doi_han_muc_roi_tu_chay_tiep(factory, monkeypatch, more, paused, again, builds):
+    done = []
+
+    def build(run, agent):
+        done.append(1)
+        for feature in run.data["features"]:
+            feature["status"] = "done"
+        run.data["paused_by"] = "quota" if len(done) <= paused else None
+        run.set("paused" if len(done) <= paused else "needs_review", "")
+
+    monkeypatch.setattr(cli, "build", build)
+    monkeypatch.setattr(cli, "_review", lambda run: None)
+    monkeypatch.setattr(cli.waiting, "wait", lambda run, agent: again)
+    run = new(factory)[2]
+    assert "tự chạy tiếp" in factory("approve", run.id, "--wait")[1]
+    code, _ = factory("approve", run.id, "--yes", *more)
+    assert len(done) == builds and code == (0 if factory.runs()[0].data["status"] == "needs_review" else 1)
+
+
+def test_loi_khac_thi_khong_doi(factory, monkeypatch):
+    def build(run, agent):
+        run.data["paused_by"] = "error"
+        run.set("paused", "Lỗi mạng")
+    monkeypatch.setattr(cli, "build", build)
+    monkeypatch.setattr(cli.waiting, "wait", lambda *a: pytest.fail("không phải hết hạn mức"))
+    assert factory("approve", new(factory)[2].id, "--yes", "--wait")[0] == 1
 
 
 def test_revise_ra_dac_ta_moi(factory):
@@ -230,8 +313,8 @@ def shipped(built, monkeypatch):
     for feature in built.data["features"]:
         feature["status"] = "done"
     built.set("needs_review")
-    built.fixes = []
-    monkeypatch.setattr(cli, "start_fix", lambda run, name, note: built.fixes.append((name, note)) or [])
+    built.fixes, built.proofs = [], []
+    monkeypatch.setattr(cli, "start_fix", lambda run, name, note, proof=False: built.fixes.append((name, note)) or built.proofs.append(proof))
     return built
 
 
@@ -245,10 +328,14 @@ def test_fix_blocked_thi_khong_goi_agent(factory, shipped, note):
 
 def test_fix(factory, shipped):
     code, out = factory("fix", shipped.id, "--feature", "tasks", "--note", "Nút to hơn")
-    assert code == 0 and "tối đa 4 lần" in out and "--yes" in out and shipped.fixes == []
+    assert code == 0 and "tối đa 6 lần" in out and "test chứng minh" in out and "--yes" in out and shipped.fixes == []
     code, out = factory("fix", shipped.id, "--feature", "tasks", "--note", "Nút to hơn", "--yes")
     assert code == 0 and shipped.fixes == [("tasks", "Nút to hơn")] and factory.calls == ["mock"]
-    assert "phần cũ không hỏng" in out
+    assert shipped.proofs == [True]
+    code, out = factory("fix", shipped.id, "--feature", "tasks", "--note", "Nút to hơn", "--no-proof")
+    assert "tối đa 4 lần" in out and "tự xem" in out
+    factory("fix", shipped.id, "--feature", "tasks", "--note", "Nút to hơn", "--no-proof", "--yes")
+    assert shipped.proofs == [True, False]
     assert factory("fix", shipped.id, "--feature", "khac", "--note", "x")[0] == 2
 
 

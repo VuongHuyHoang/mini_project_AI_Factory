@@ -6,6 +6,7 @@ CHECKS = {
     "api_tests": "test phần máy chủ", "build_web": "đóng gói trang web", "e2e": "test trên trình duyệt", "test_env": "chuẩn bị máy để test",
     "files": "kiểm tra file được phép sửa", "imports": "kiểm tra thư viện được dùng", "test_files": "tìm file bài test", "test_imports": "kiểm tra thư viện của bài test",
     "test_coverage": "đối chiếu bài test với yêu cầu", "test_types_api": "kiểm tra cú pháp bài test", "test_types_web": "kiểm tra cú pháp bài test", "test_red": "thử bài test phần máy chủ", "test_red_ui": "thử bài test giao diện",
+    "proof_none": "viết test chứng minh", "proof_titles": "kiểm tra tên test chứng minh", "proof_red": "thử test chứng minh trên bản hiện tại",
     "timeout": "chờ agent, đã quá giờ",
 }
 

@@ -65,4 +65,22 @@ Gọi 14 lần. Bộ B đã dùng một lần nên kết quả này chỉ để 
 |---|---|---|
 | `coder_v4` thành `v5` | Hợp đồng nằm trong dòng lệnh, chức năng lớn có thể vượt giới hạn 32.000 ký tự của Windows | Hợp đồng nằm trong file `HOP_DONG.md` ở thư mục app, prompt nhắc đọc hết file này. File bị khóa, agent sửa thì factory khôi phục và yêu cầu làm lại. Bản giao không có file này |
 
-**Chưa kiểm chứng bằng model thật:** agent có đọc hết `HOP_DONG.md` trước khi viết hay không.
+**Chạy bằng model thật ngày 01/01/2027**, app thiết bị, lần chạy `20270101-150853`. Mới là một mẫu:
+
+- `coder_v5`: đạt ngay lần đầu. Tên trường và quy định chỉ có trong `HOP_DONG.md`, code làm đúng nên agent đã đọc file này.
+- `analyst_v5`: có chọn màu. Tự đặt 3 loại thiết bị mà không ghi vào phần giả định.
+- `reviewer_v3`: không có phát hiện. Không báo ô "Tổng giá tiền" nằm ngoài đặc tả. Ô này do `HUONG_DAN_AGENT.md` bảo thêm `SummaryBar`.
+- `ui_reviewer_v1`: `gemini-3.5-flash-lite` nhận được ảnh. 2 nhận xét đều thấy được trong ảnh: tên dài bị cắt trong ô nhập và tên app bị cắt trên điện thoại. Cả hai thuộc bộ khung chung.
+
+## Phase 3D: sửa có chứng minh và hỏi lại, ngày 01/01/2027
+
+| Prompt | Trước | Sau |
+|---|---|---|
+| `proof_v1` | Chưa có. Yêu cầu sửa gửi thẳng cho agent lập trình | Agent kiểm thử viết 1 đến 3 test `S1:` cho điều người dùng yêu cầu. Test phải hỏng với code hiện tại. Không đo được hoặc trái hợp đồng thì không tạo file và nêu lý do |
+| `questioner_v1` | Chưa có. Thiếu thông tin thì agent phân tích tự giả định | Hỏi 0 đến 3 câu, chỉ hỏi điều làm đổi dữ liệu hoặc quyền, mỗi câu có 2 đến 4 gợi ý trả lời |
+
+`coder_v5` không đổi. Khi sửa, phần yêu cầu có thêm tên các test chứng minh đang báo lỗi.
+
+**Chạy `proof_v1` bằng model thật ngày 01/01/2027**, app thiết bị, lần chạy `20270101-150853`. Mới là một mẫu: viết đúng 1 test, chỉ tạo file cần dùng, tên test nói rõ kết quả cần có, test hỏng với bản cũ ngay lần viết đầu. Chưa thử trường hợp agent phải từ chối viết test.
+
+**Chưa kiểm chứng bằng model thật:** `questioner_v1`.

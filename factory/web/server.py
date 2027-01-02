@@ -37,8 +37,8 @@ MAX_BODY = 100_000
 RUN_ID = r"\d{8}-\d{6}(?:-\d+)?"
 
 # Lệnh được phép gọi từ web: các tham số của nó. Tham số chữ luôn viết --tên=giá trị để không bị hiểu thành tùy chọn khác.
-LONG = {"new": ("request", "agent"), "revise": ("note",), "approve": (), "resume": ("redo-tests", "cancel-fix"),
-        "fix": ("feature", "note", "finding", "ui-finding"), "review": (), "shots": ()}
+LONG = {"new": ("request", "agent", "no-ask"), "revise": ("note",), "answer": ("answers-json",), "approve": ("wait",), "resume": ("redo-tests", "cancel-fix", "wait"),
+        "fix": ("feature", "note", "finding", "ui-finding", "no-proof", "wait"), "review": (), "shots": ()}
 SHORT = {"accept": (), "color": ("name",), "style": ("name",), "report": (), "tweak": ("patch-json",)}
 FREE = ("shots",)  # không gọi model và không có --yes
 ENV = {"PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
@@ -408,7 +408,7 @@ class Handler(BaseHTTPRequestHandler):
         args = command(name, run_id, options)
         confirm = seal(name, run_id, options)
         mock = options.get("agent") == "mock" if name == "new" else Run.load(RUNS, run_id).data["agent"] == "mock"
-        if mock and name in ("new", "revise"):
+        if mock and name in ("new", "answer", "revise"):
             return {"text": "Chạy thử bằng bài soạn sẵn, không gọi model và không tốn lượt.", "confirm": confirm}
         if options.get("cancel-fix"):
             return {"text": "Bỏ việc sửa đang làm dở và giữ bản cũ. Không gọi model.", "confirm": confirm}

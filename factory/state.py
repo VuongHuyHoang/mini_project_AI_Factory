@@ -9,11 +9,12 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-from factory.checks import TEST_FILES
+from factory.checks import TEST_FILES, proof_files
 from factory.spec import linked, spec_hash
 
 RUNS = Path.home() / "ai-factory-runs"
 STATUS = {
+    "needs_answers": "chờ người dùng trả lời câu hỏi",
     "needs_approval": "chờ duyệt đặc tả", "building": "đang làm", "paused": "tạm dừng", "failed": "chưa đạt",
     "needs_review": "chờ người dùng dùng thử và duyệt", "accepted": "đã duyệt", "stopped": "đã dừng",
 }
@@ -97,7 +98,7 @@ class Run:
 
     def count_call(self, kind):
         """Gọi trước khi gọi model, để bị ngắt giữa chừng vẫn được tính."""
-        self.data["calls"][kind] += 1
+        self.data["calls"][kind] = self.data["calls"].get(kind, 0) + 1
         self.save()
 
     # ── Đặc tả ──────────────────────────────────────────────────────────
@@ -169,8 +170,9 @@ class Run:
 
     def tests_hash(self, name):
         """Mã hash của bài test đã cất, None nếu thiếu file."""
+        folder = self.folder / "tests" / name
         try:
-            return hashlib.sha256(b"\0".join((self.folder / "tests" / name / file).read_bytes() for file in TEST_FILES)).hexdigest()
+            return hashlib.sha256(b"\0".join((folder / file).read_bytes() for file in (*TEST_FILES, *proof_files(folder)))).hexdigest()
         except OSError:
             return None
 

@@ -50,5 +50,5 @@ def describe(run_id, name, options):
         return text
     text += f" Dựa trên các app trước, {count} chức năng dùng khoảng " + ", ".join(f"{_percent(need[q])} của {NAMES[q]}" for q in need) + "."
     if any(need[q] > left[q] for q in need):
-        text += " Có thể không đủ. Hết hạn mức thì factory tạm dừng, chạy tiếp được sau."
+        text += " Có thể không đủ." + ("" if options.get("wait") else " Hết hạn mức thì factory tạm dừng, chạy tiếp được sau.")
     return text

@@ -152,11 +152,11 @@ def test_lenh_fix_theo_nhan_xet_giao_dien(run, tmp_path, monkeypatch, capsys):
     run.save()
     ui_reviewer.review_run(run, lambda: Eyes([FOUND]))
     fixes = []
-    monkeypatch.setattr(cli, "start_fix", lambda run, name, note: fixes.append((name, note)))
-    monkeypatch.setattr(cli, "_build", lambda run: 0)
+    monkeypatch.setattr(cli, "start_fix", lambda run, name, note, proof: fixes.append((name, note, proof)))
+    monkeypatch.setattr(cli, "_build", lambda run, wait: 0)
     assert cli.main(["fix", run.id, "--feature", "posts", "--ui-finding", "1", "--yes"]) == 2
     assert cli.main(["fix", run.id, "--feature", "comments", "--ui-finding", "1", "--yes"]) == 0
-    assert fixes[0][0] == "comments" and "Đưa nút lên" in fixes[0][1]
+    assert fixes[0][0] == "comments" and "Đưa nút lên" in fixes[0][1] and fixes[0][2] is False
 
 
 @pytest.mark.parametrize("ok", [True, False])

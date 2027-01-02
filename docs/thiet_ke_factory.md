@@ -213,10 +213,11 @@ tests_factory/        test của factory, chạy bằng mock
 
 | Lệnh | Tác dụng |
 |---|---|
-| `python -m factory.cli new --request "..."` | Tạo lần chạy mới, dừng lại chờ duyệt đặc tả |
+| `python -m factory.cli new --request "..."` | Tạo lần chạy mới, dừng lại chờ duyệt đặc tả. Yêu cầu còn thiếu thì AI hỏi lại tối đa 3 câu, `--no-ask` để bỏ qua |
+| `python -m factory.cli answer <run_id> --answer "..."` | Trả lời câu hỏi của AI, mỗi câu một `--answer`, để trống là AI tự quyết định |
 | `python -m factory.cli approve <run_id>` | Duyệt đặc tả và bắt đầu viết code |
 | `python -m factory.cli revise <run_id> --note "..."` | Yêu cầu sửa đặc tả |
-| `python -m factory.cli fix <run_id> --feature <tên> --note "..."` | Sửa code của app đã đạt, không đổi đặc tả. Dùng `--finding 1,3` để chọn phát hiện của agent review |
+| `python -m factory.cli fix <run_id> --feature <tên> --note "..."` | Sửa code của app đã đạt, không đổi đặc tả. Viết test chứng minh lỗi trước khi sửa, `--no-proof` nếu chỉ là hình thức. Dùng `--finding 1,3` để chọn phát hiện của agent review |
 | `python -m factory.cli resume <run_id>` | Chạy tiếp từ chỗ dừng. `--cancel-fix` để bỏ việc sửa đang dở |
 | `python -m factory.cli status <run_id>` | Xem tiến độ |
 | `python -m factory.cli start <run_id>` | Mở app để xem thử |
@@ -226,7 +227,7 @@ tests_factory/        test của factory, chạy bằng mock
 | `python -m factory.cli review <run_id>` | Cho agent review đọc lại app đã đạt |
 | `python -m factory.review_eval bo_a` | Chấm agent review trên code có lỗi cài sẵn |
 
-Lệnh có gọi model thật (`new`, `approve`, `revise`, `resume`) cần thêm `--yes`. Không có thì chỉ báo số lần gọi tối đa.
+Lệnh có gọi model thật (`new`, `answer`, `approve`, `revise`, `resume`, `fix`) cần thêm `--yes`. Không có thì chỉ báo số lần gọi tối đa.
 
 Tùy chọn `--agent mock` chạy cả luồng mà không cần tài khoản. Kết quả mock luôn được ghi rõ là mock.
 
@@ -238,7 +239,8 @@ Tùy chọn `--agent mock` chạy cả luồng mà không cần tài khoản. K�
 | Đặc tả vẫn sai sau 2 lần retry | Dừng, báo lỗi |
 | Build hoặc test lỗi | Gửi phần log liên quan cho agent lập trình, tối đa 3 lần cho mỗi chức năng |
 | Vẫn lỗi sau 3 lần | Giữ bản chạy được gần nhất, báo chức năng lỗi. Người dùng xem code hay test sai |
-| Hết hạn mức | Lưu trạng thái `paused`, chạy tiếp bằng `resume`. Không tính là lần sửa lỗi |
+| Hết hạn mức | Lưu trạng thái `paused`, chạy tiếp bằng `resume`. Không tính là lần sửa lỗi. Có `--wait` thì đợi tới giờ hồi rồi tự chạy tiếp, tối đa 3 lần, không đợi quá 6 giờ |
+| Không viết được test chứng minh, hoặc agent không đổi gì khi sửa | Giữ bản cũ, báo lý do, không ghi là đã sửa |
 | Agent chạy quá thời gian | Dừng tiến trình, tính là một lần lỗi |
 | Cài thư viện lỗi, không build hay mở trình duyệt được khi thử bài test | Lưu `paused`, không tính là lỗi của agent. Chạy tiếp thì kiểm tra lại code đã có trước khi gọi agent |
 | `spec.json` hoặc bài test đã cất bị sửa | Dừng, không gọi agent tiếp, nói rõ cách làm tiếp |

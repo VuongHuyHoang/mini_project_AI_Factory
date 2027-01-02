@@ -2,7 +2,7 @@
 import json
 import re
 
-from factory import audit, shots, tester, workspace
+from factory import audit, shots, tester, waiting, workspace
 from factory.checks import Check, install, place_tests, run_checks
 from factory.palettes import write_palette
 from factory.prompt import escape, fill
@@ -26,20 +26,21 @@ class _Stop(Exception):
     """Trạng thái đã được ghi, dừng lại ở đây."""
 
 
-def build(run, agent, *, checks=run_checks, check_tests=tester.check_tests, install=install):
+def build(run, agent, *, checks=run_checks, check_tests=tester.check_tests, check_proof=tester.check_proof, install=install):
     """Làm tới khi needs_review, paused hoặc failed. Gọi lại để chạy tiếp từ chỗ dừng."""
     spec = run.approved_spec()
+    run.data["paused_by"] = run.data["waiting_until"] = None
     run.set("building")
     try:
-        _Build(run, agent, spec, checks, check_tests, install).go()
+        _Build(run, agent, spec, checks, check_tests, check_proof, install).go()
     except _Stop:
         pass
 
 
 # ── Sửa code của app đã đạt, không đổi đặc tả ───────────────────────────
 
-def start_fix(run, name, note):
-    """Cất bản đang tốt rồi cho chức năng làm lại phần code."""
+def start_fix(run, name, note, proof=False):
+    """Cất bản đang tốt rồi cho chức năng làm lại phần code. proof: viết test chứng minh trước khi sửa."""
     run.approved_spec()
     if run.tests_changed():
         raise RunError(f"Bài test đã cất của {', '.join(run.tests_changed())} bị thay đổi nên không sửa được")
@@ -50,6 +51,9 @@ def start_fix(run, name, note):
     state = next(f for f in run.data["features"] if f["name"] == name)
     state.update(status="pending", coder_calls=0, repair="", unchecked=None, locked=[])
     run.data["fix"] = {"feature": name, "note": note, "data_fix": run.data.get("data_fix", 0)}
+    if proof:
+        state["tester_calls"] = 0
+        run.data["fix"] |= {"proof": "needed", "proof_name": tester.next_proof(run.folder / "tests", name), "tests_hash": state["tests_hash"]}
     run.set("building")
 
 
@@ -58,7 +62,7 @@ def cancel_fix(run):
     name = run.data["fix"]["feature"]
     _restore_good(run, name)
     audit.write(run, "fix", feature=name, decision="cancelled")
-    run.data["kept_old"] = f"Đã bỏ việc sửa {name}, giữ bản cũ"
+    run.data["outcome"] = f"Đã bỏ việc sửa {name}, giữ bản cũ"
     run.set("building")
 
 
@@ -67,7 +71,11 @@ def _restore_good(run, name):
     workspace.keep_feature(run.folder / "good" / name, run.folder / "saved", name)
     state = next(f for f in run.data["features"] if f["name"] == name)
     state.update(status="done", repair="", unchecked=None)
-    run.data["data_fix"] = run.data["fix"].get("data_fix", 0)
+    fix = run.data["fix"]
+    if fix.get("proof"):  # bản cũ không đạt test này
+        tester.drop_proof(run.folder / "tests", name, fix["proof_name"])
+        state["tests_hash"] = fix["tests_hash"]
+    run.data["data_fix"] = fix.get("data_fix", 0)
     run.data["fix"] = None
 
 
@@ -82,9 +90,9 @@ def _tables(folder, name):
 
 
 class _Build:
-    def __init__(self, run, agent, spec, checks, check_tests, install):
+    def __init__(self, run, agent, spec, checks, check_tests, check_proof, install):
         self.run, self.agent, self.spec = run, agent, spec
-        self.checks, self.check_tests, self.install = checks, check_tests, install
+        self.checks, self.check_tests, self.check_proof, self.install = checks, check_tests, check_proof, install
         self.app, self.saved, self.tests = run.folder / "app", run.folder / "saved", run.folder / "tests"
         self.features = {f["name"]: f for f in linked(spec)}
         self.quota_read = False
@@ -105,6 +113,8 @@ class _Build:
             self.show(self.done() + [state["name"]])
             if not state.get("tests_hash"):
                 self.write_tests(state)
+            if self.needs_proof(state["name"]) and not self.write_proof(state):
+                continue
             self.write_code(state)
         self.release()
 
@@ -140,6 +150,9 @@ class _Build:
                 self.stop("paused", f"Bộ khung lỗi ở bước {results[-1].name}, chưa gọi agent")
             self.run.data["prepared"] = True
             self.run.save()
+        fix = self.run.data.get("fix") or {}
+        if fix.get("proof") == "needed":  # bị ngắt khi đang cất test chứng minh
+            tester.drop_proof(self.tests, fix["feature"], fix["proof_name"])
         self.verify_tests()
         # Bỏ chức năng làm dở, đã đổi đặc tả hoặc không còn trong đặc tả.
         found = {path.stem for path in [*(self.saved / "api/src/features").glob("*.ts"), *(self.saved / "client/src/parts").glob("*.tsx")]}
@@ -178,10 +191,12 @@ class _Build:
             self.run.data["calls"]["antigravity"] -= 1
             self.stop("paused", str(error))
         audit.write(self.run, role, feature=state["name"], tool=self.agent.tool, model=self.agent.model, prompt_version=version,
-                    attempt=attempt, status=reply.status, seconds=reply.seconds, usage=reply.usage, quota=self.agent.quota(),
+                    attempt=attempt, status=reply.status, seconds=reply.seconds, usage=reply.usage, quota=(quota := self.agent.quota()),
                     reason=None if reply.status == "ok" else reply.text)
         if reply.status in PAUSED:
             state[counter] -= 1
+            # Thông báo lỗi có thể không nói tới hạn mức, nên xem cả số còn lại.
+            self.run.data["paused_by"] = "quota" if reply.status == "error" and waiting.empty(quota) else reply.status
             self.stop("paused", f"{PAUSED[reply.status]}: {reply.text}")
         return reply
 
@@ -234,6 +249,56 @@ class _Build:
             self.run.save()
         self.fail(state, f"Chức năng {name}: bài test của agent kiểm thử chưa đạt yêu cầu")
 
+    # ── Test chứng minh cho yêu cầu sửa ─────────────────────────────────
+
+    def needs_proof(self, name):
+        fix = self.run.data.get("fix") or {}
+        return fix.get("feature") == name and fix.get("proof") == "needed"
+
+    def write_proof(self, state):
+        """Trả về True nếu đã có test hỏng với code hiện tại. Không có thì giữ bản cũ và không gọi agent lập trình."""
+        name, fix, problem = state["name"], self.run.data["fix"], None
+        feature, folder, proof = self.features[name], self.run.folder / "tests-work" / name, fix["proof_name"]
+        hidden = [self.run.folder / x for x in ("app", "saved", "tests", "failed", "work", "app-logs", "good", "sua-tay", "review.json", "ui-review.json", "shots")]
+        if not state["tester_calls"]:
+            workspace.remove_tree(folder)
+        workspace.keep_feature(self.run.folder / "good" / name, self.app, name)
+        while state.get("unchecked") == "tests" or state["tester_calls"] < MAX_TESTER:
+            if state.get("unchecked") != "tests":
+                tester.prepare_proof_folder(folder, feature, self.tests)
+                reply = self.call("tester", state, tester.build_proof_prompt(feature, proof, fix["note"], problem), folder, hidden, tester.PROOF_PROMPT)
+                if reply.status == "timeout":
+                    problem = Check("timeout", False, reply.seconds, "Lần trước chạy quá thời gian, hãy làm gọn hơn")
+                    continue
+                fix["reply"] = scrub(reply.text)[:300]
+                state["unchecked"] = "tests"
+                self.run.save()
+            self.environment(state, self.install(self.app))
+            results = self.check_proof(self.app, folder, feature, proof)
+            passed = self.record("test_checks", state, results, attempt=state["tester_calls"])
+            self.environment(state, results[-1])
+            state["unchecked"] = None
+            if passed:
+                fix["titles"] = tester.proof_titles(folder, name, proof)
+                tester.collect_proof(folder, self.tests, name, proof)
+                fix["proof"], state["tests_hash"] = "ready", self.run.tests_hash(name)
+                self.run.save()
+                return True
+            problem = results[-1]
+            self.run.save()
+            if problem.name == "proof_none":
+                return self.keep_old(state, f"Chưa sửa {name}, giữ bản cũ. Agent kiểm thử không viết test chứng minh: {fix['reply']}")
+        if problem.name == "proof_red":
+            return self.keep_old(state, f"Chưa sửa {name}, giữ bản cũ. Test viết theo yêu cầu đạt ngay với code hiện tại, nên chưa thấy lỗi này trong app")
+        return self.keep_old(state, f"Chưa sửa {name}, giữ bản cũ. Test chứng minh chưa dùng được sau {MAX_TESTER} lần viết")
+
+    def keep_old(self, state, reason):
+        _restore_good(self.run, state["name"])
+        audit.write(self.run, "fix", feature=state["name"], decision="kept_old", reason=reason)
+        self.run.data["outcome"] = reason
+        self.run.save()
+        return False
+
     # ── Agent lập trình ─────────────────────────────────────────────────
 
     def write_code(self, state):
@@ -261,6 +326,9 @@ class _Build:
                     state["repair"] = _repair("Lần trước chạy quá thời gian nên bị dừng giữa chừng. Kiểm tra lại và làm nốt.", state["locked"])
                     self.run.save()
                     continue
+                if fix and _code(self.app, name) == _code(self.run.folder / "good" / name, name):
+                    self.keep_old(state, f"Chưa sửa {name}, giữ bản cũ. Agent lập trình không đổi gì trong code: {scrub(reply.text)[:300]}")
+                    return
                 state["unchecked"] = "code"
                 self.run.save()
             locked, done = state["locked"], [x for x in self.done() if x != name]
@@ -276,7 +344,10 @@ class _Build:
                 if fix:
                     if _tables(self.saved, name) != _tables(self.run.folder / "good" / name, name):
                         self.run.data["data_fix"] = self.run.data.get("data_fix", 0) + 1
-                    audit.write(self.run, "fix", feature=name, decision="fixed")
+                    titles = self.run.data["fix"].get("titles")
+                    audit.write(self.run, "fix", feature=name, decision="fixed" if titles else "changed", reason="; ".join(titles or []) or None)
+                    self.run.data["outcome"] = (f"Đã sửa {name}, có test chứng minh: {'; '.join(titles)}" if titles else
+                                                f"Đã đổi code của {name} nhưng không có test chứng minh, bạn cần tự xem")
                 self.run.save()
                 return
             last = results[-1]
@@ -293,7 +364,9 @@ class _Build:
             return ""
         return ("\n\nChức năng đã có sẵn trong thư mục hiện tại và đã đạt mọi bài test. Người dùng yêu cầu sửa điều sau. "
                 "Chỉ đổi những gì yêu cầu này cần. Khi yêu cầu trái với hợp đồng thì theo hợp đồng.\n\n"
-                f"<yeu_cau_sua>\n{escape(fix['note'])}\n</yeu_cau_sua>")
+                f"<yeu_cau_sua>\n{escape(fix['note'])}\n</yeu_cau_sua>"
+                + "".join(["\n\nFactory sẽ kiểm tra việc sửa bằng các test sau, hiện đang báo lỗi:\n",
+                           *(f"\n- {escape(title)}" for title in fix["titles"])] if fix.get("titles") else []))
 
     def fail(self, state, reason):
         """Giữ bản hỏng để xem, đưa app về bản tốt gần nhất."""
@@ -302,10 +375,7 @@ class _Build:
             workspace.remove_tree(self.run.folder / "failed" / name)
             workspace.keep_feature(self.app, self.run.folder / "failed" / name, name)
         if self.fixing(name):
-            _restore_good(self.run, name)
-            audit.write(self.run, "fix", feature=name, decision="kept_old", reason=reason)
-            self.run.data["kept_old"] = f"Bản sửa của {name} chưa đạt sau {MAX_CODER} lần, đã giữ bản cũ. Bản sửa nằm trong failed/{name}"
-            self.run.save()
+            self.keep_old(state, f"Bản sửa của {name} chưa đạt sau {MAX_CODER} lần, đã giữ bản cũ. Bản sửa nằm trong failed/{name}")
             return
         state["status"] = "failed"
         self.show(self.done())
@@ -328,7 +398,7 @@ class _Build:
             self.stop("paused", f"Từng chức năng đã đạt nhưng bản giao lỗi ở bước {results[-1].name}. Xem app-logs")
         write_json(self.run.folder / "release.json", workspace.digests(self.app))
         self.run.data["fix"] = None
-        self.run.set("needs_review", self.run.data.pop("kept_old", ""))
+        self.run.set("needs_review", self.run.data.pop("outcome", ""))
 
 
 def _repair(text, locked):

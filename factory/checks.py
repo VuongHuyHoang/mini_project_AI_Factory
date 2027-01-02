@@ -182,27 +182,48 @@ def _places(feature):
     return f"api/test/dac-ta-{feature}.test.ts", f"e2e/dac-ta-{feature}.spec.ts"
 
 
-def place_tests(app, tests, features):
+def proof_files(folder):
+    """Tên các file test chứng minh đã cất của một chức năng, ví dụ sua-001.api.test.ts."""
+    return sorted(path.name for path in Path(folder).glob("sua-*.ts"))
+
+
+def proof_place(feature, file):
+    """Chỗ đặt một file test chứng minh trong app. Tên có dac-ta- như bài test chính nên được chạy và dọn như nhau."""
+    number, _, kind = file.partition(".")
+    return f"e2e/dac-ta-{feature}-{number}.spec.ts" if kind.startswith("web") else f"api/test/dac-ta-{feature}-{number}.test.ts"
+
+
+def _pairs(tests, features):
     for feature in features:
-        for source, target in zip(TEST_FILES, _places(feature)):
-            shutil.copyfile(Path(tests) / feature / source, Path(app) / target)
+        folder = Path(tests) / feature
+        yield from ((folder / source, target) for source, target in zip(TEST_FILES, _places(feature)))
+        yield from ((folder / file, proof_place(feature, file)) for file in proof_files(folder))
+
+
+def place_tests(app, tests, features):
+    for source, target in _pairs(tests, features):
+        shutil.copyfile(source, Path(app) / target)
 
 
 @contextmanager
-def acceptance(app, tests, features):
-    """Đặt bài test vào app, xong thì xóa mọi dấu vết để agent lập trình không thấy ở lần sau."""
-    app = Path(app)
+def placed(app, pairs):
+    """Đặt các file test vào app, xong thì xóa mọi dấu vết để agent lập trình không thấy ở lần sau."""
+    app, pairs = Path(app), list(pairs)
     try:
-        place_tests(app, tests, features)
+        for source, target in pairs:
+            shutil.copyfile(source, app / target)
         yield
     finally:
-        for feature in features:
-            for target in _places(feature):
-                (app / target).unlink(missing_ok=True)
+        for _, target in pairs:
+            (app / target).unlink(missing_ok=True)
         shutil.rmtree(app / "e2e/test-results", ignore_errors=True)
         log = app.with_name(f"{app.name}-logs") / "e2e.log"
         if log.is_file():
             log.write_text(hide_source(log.read_text(encoding="utf-8")), encoding="utf-8")
+
+
+def acceptance(app, tests, features):
+    return placed(app, _pairs(tests, features))
 
 
 def acceptance_api(app, feature):
@@ -210,7 +231,11 @@ def acceptance_api(app, feature):
     return _one_api_test(app, "acceptance_api", f"dac-ta-{feature}.test.ts")
 
 
-def failed_ui_tests(app, feature):
+def proof_api(app, place):
+    return _one_api_test(app, "proof_red", Path(place).name)
+
+
+def failed_ui_tests(app, place):
     """Build web rồi chạy bài test giao diện. Trả về (tên các test không đạt, số giây).
 
     Không chạy được test nào thì trả về Check của lỗi môi trường thay cho danh sách.
@@ -221,7 +246,7 @@ def failed_ui_tests(app, feature):
     if not built.passed:
         return replace(built, name="test_env"), built.seconds
     # Test chờ phần tử không có, nên rút ngắn thời gian chờ.
-    run = _run_step(app, replace(e2e, args=[*e2e.args, Path(_places(feature)[1]).name, "--reporter=json", "--timeout=10000"]))
+    run = _run_step(app, replace(e2e, args=[*e2e.args, Path(place).name, "--reporter=json", "--timeout=10000"]))
     seconds = round(built.seconds + run.seconds, 1)
     start = re.search(r"^\{", run.log, re.M)
     try:

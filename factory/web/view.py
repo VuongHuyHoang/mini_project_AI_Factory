@@ -1,8 +1,10 @@
 """Dữ liệu cho trang web, đọc từ thư mục của lần chạy. Chỉ đọc (trừ đổi tên/ẩn), có cache nhẹ theo mtime."""
 import json
+import time
+from datetime import datetime
 from statistics import median
 
-from factory import audit, reviewer, stats, ui_reviewer
+from factory import audit, reviewer, stats, ui_reviewer, waiting
 from factory.palettes import DEFAULT, DEFAULT_STYLE, PALETTES, STYLES
 from factory.report import scrub
 from factory.spec import KINDS, linked
@@ -89,6 +91,8 @@ def _state(run, job):
         return "running"
     if status == "building":
         return "running" if running_id(RUNS) == run.id else "interrupted"
+    if run.data.get("waiting_until") and running_id(RUNS) == run.id:  # đang đợi hạn mức ở cửa sổ khác
+        return "running"
     return status
 
 
@@ -96,6 +100,8 @@ def _progress(run, log, line, state, job):
     mine = job if job and job["running"] and job["run_id"] == run.id else None
     if state != "running" or not run.data["features"] or mine and mine["command"] not in BUILDING:
         return None
+    if run.data.get("waiting_until"):
+        return {"waiting": waiting.clock(datetime.fromisoformat(run.data["waiting_until"]).timestamp(), time.time())}
     return progress(run, line, log, mine and mine["started"], typical(RUNS, run.data["agent"]))
 
 
@@ -190,16 +196,22 @@ def _cell(entries, titles=None):
 def _line(run, log, state):
     """Bảng dây chuyền: mỗi chức năng một dòng, mỗi bước một ô."""
     named = titles(run)
-    version, rows, busy = run.data["spec_version"], [], state == "running"
-    fix = (run.data.get("fix") or {}).get("feature")
+    version, rows, busy = run.data["spec_version"], [], state == "running" and not run.data.get("waiting_until")
+    going = run.data.get("fix") or {}
+    fix = going.get("feature")
     fixes = [(i, x) for i, x in enumerate(log) if x["step"] == "fix"]
-    asked = max((i for i, x in fixes if x["decision"] == "requested"), default=0) if fix or fixes and fixes[-1][1]["decision"] == "fixed" else 0
+    asked = max((i for i, x in fixes if x["decision"] == "requested"), default=0) if fix or fixes and fixes[-1][1]["decision"] in ("fixed", "changed") else 0
     since, changed = log[asked:], log[asked]["feature"] if asked else None
     for f in run.data["features"]:
         mine = [x for x in log if x["feature"] == f["name"] and (f["status"] == "done" or x["spec_version"] == version)]
-        cells = {step: _cell([x for x in mine if x["step"] == step and (changed != f["name"] or step in STEPS[:2] or x in since)], named) for step in STEPS}
+        cells = {}
+        for step in STEPS:
+            entries = [x for x in mine if x["step"] == step]
+            if changed == f["name"]:  # sửa không cần test chứng minh thì vẫn là bài test cũ
+                entries = [x for x in entries if x in since] or (entries if step in STEPS[:2] else [])
+            cells[step] = _cell(entries, named)
         if busy and f["status"] == "pending" and run.data.get("prepared"):
-            now = {"tests": "test_checks", "code": "checks"}.get(f.get("unchecked")) or ("coder" if f.get("tests_hash") else "tester")
+            now = {"tests": "test_checks", "code": "checks"}.get(f.get("unchecked")) or ("coder" if f.get("tests_hash") and not (fix == f["name"] and going.get("proof") == "needed") else "tester")
             cells[now] = cells[now] | {"state": "now"}
             busy = False  # chỉ chức năng đầu tiên chưa xong là đang làm
         rows.append({"name": f["name"], "title": named.get(f["name"], f["name"]), "status": f["status"], "fixing": fix == f["name"], "cells": cells})
@@ -254,7 +266,8 @@ def detail(run_id, job, trial):
         "changes": guide.changes(run.data.get("previous_spec"), spec) if state == "needs_approval" else [],
         "tries": guide.tries(spec) if ready else [],
         "hidden": marks(run).get("hidden") is True, "renamed": marks(run).get("name", ""),
-        "calls": {"spec": calls["analyst"], "code": calls["antigravity"], "review": calls.get("review", 0) + calls.get("review_ui", 0)},
+        "questions": [{**q, "answer": a} for q, a in zip(run.data.get("questions") or [], run.data.get("answers") or [None] * 3)],
+        "calls": {"spec": calls["analyst"] + calls.get("ask", 0), "code": calls["antigravity"], "review": calls.get("review", 0) + calls.get("review_ui", 0)},
         "seconds": round(sum(map(seconds, log))), "quota": _quota(log),
         "reviews": _reviews(run) if ready else None,
         "fix": scrub(run.data["fix"]) if run.data.get("fix") else None,
@@ -320,7 +333,7 @@ def dashboard_stats():
             "id": r.id, "name": names_by_id[r.id], "status": r.data["status"],
             "status_text": STATUS[r.data["status"]],
             "features": len(r.data["features"]),
-            "calls_spec": calls["analyst"], "calls_code": calls["antigravity"],
+            "calls_spec": calls["analyst"] + calls.get("ask", 0), "calls_code": calls["antigravity"],
             "calls_review": calls.get("review", 0) + calls.get("review_ui", 0),
             "agent_seconds": round(sum(x["agent_seconds"] for x in r_rows), 1),
             "check_seconds": round(sum(x["check_seconds"] for x in r_rows), 1),

@@ -198,7 +198,7 @@ export function drawNew(ctx) {
     const request = getDraft("request", "").trim();
     if (!request) { ctx.say("Hãy viết yêu cầu trước."); return document.getElementById("request")?.focus(); }
     const agent = getDraft("mode", "real");
-    await ctx.launch("new", { request, agent }, "Viết mô tả cho app mới?", agent === "real" ? "Gọi model" : "Chạy thử", "request");
+    await ctx.launch("new", { request, agent, "no-ask": getDraft("no-ask", false) }, "Viết mô tả cho app mới?", agent === "real" ? "Gọi model" : "Chạy thử", "request");
   };
 
   const applySample = (tpl) => () => {
@@ -250,6 +250,9 @@ export function drawNew(ctx) {
           h("legend", { style: { marginBottom: "8px" } }, "Chế độ chạy"),
           choice("real", "Model thật (Gemini / Groq)", "Tạo app đúng theo yêu cầu của bạn. Luôn báo số lần gọi tối đa trước khi chạy."),
           choice("mock", "Chạy thử (Mock)", "Dùng bài soạn sẵn để xem quy trình factory hoạt động, hoàn toàn không tốn lượt.")),
+        h("label.check", null,
+          h("input", { type: "checkbox", checked: !getDraft("no-ask", false), onchange: (e) => setDraft("no-ask", !e.target.checked) }),
+          h("span", null, "Yêu cầu còn thiếu thì AI hỏi lại tối đa 3 câu trước khi viết mô tả")),
         h("div.row", null,
           h("button.primary", { onclick: submit, disabled: ctx.working() }, icon("plus"), "Viết mô tả app"),
           ctx.working() && h("span.soft.small", null, "Đang có việc khác chạy, đợi xong rồi tạo.")),

@@ -95,10 +95,10 @@ class AntigravityAgent:
         return finish(status, error, done.stderr, usage)
 
     def quota(self):
-        """Phần hạn mức còn lại, ví dụ [{"id": "gemini-weekly", "remaining": 0.98}]. None nếu không đọc được."""
+        """Phần hạn mức còn lại và giờ hồi, ví dụ [{"id": "gemini-weekly", "remaining": 0.98, "reset": "2027-01-05T03:13:51Z"}]. None nếu không đọc được."""
         try:
             groups = read_quota(self.command)["command"]["data"]["groups"]
-            return [{"id": b["id"], "remaining": b["remaining_fraction"]} for g in groups for b in g["buckets"]]
+            return [{"id": b["id"], "remaining": b["remaining_fraction"], "reset": b.get("reset_time")} for g in groups for b in g["buckets"]]
         except (TypeError, KeyError):
             return None
 
