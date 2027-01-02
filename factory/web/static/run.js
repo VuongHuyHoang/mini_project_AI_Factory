@@ -1,4 +1,5 @@
-// Màn hình chi tiết một app: Sticky Bar, Hero 4 bước, Đặc tả (có xem trước màu + lịch sử + sửa nhanh 0 lượt), Viết app, Dùng thử (3 sub-tab) và Duyệt.
+// Nội dung từng bước của một app: Mô tả, Viết app, Dùng thử, Duyệt. Khung trượt và trang cũ cùng dùng.
+// ctx.drawer: đang ở khung trượt, nút việc chính đã nằm cố định ở đáy khung.
 import {
   copyText, draft, duration, getDraft, h, icon, LOG_STEPS, LOOK, PARTS,
   percent, QUOTA, RESULTS, setDraft, SEVERITY, STATE, STEPS, waitChoice,
@@ -43,6 +44,7 @@ const triedKey = (run) => `da-thu|${run.id}|${run.version}`;
 function triedSet(run) {
   try { return new Set(JSON.parse(localStorage.getItem(triedKey(run)) ?? "[]")); } catch { return new Set(); }
 }
+export const triedSize = (run) => triedSet(run).size;
 export function triedCount(run) {
   const marked = triedSet(run);
   const all = run.tries.flatMap((g) => g.items.map((x) => `${g.feature}|${x}`));
@@ -51,7 +53,7 @@ export function triedCount(run) {
 
 // ── Nút hành động chính (dùng ở Hero và Sticky Bar) ──────────────────────
 
-function nextAction(ctx) {
+export function nextAction(ctx) {
   const { run, state } = ctx;
   const mine = state.job?.run_id === run.id ? state.job : null;
   const off = ctx.working();
@@ -98,6 +100,12 @@ function nextAction(ctx) {
       };
     case "needs_review": {
       const { done, total } = triedCount(run), all = total > 0 && done === total;
+      if (ctx.drawer) {
+        return {
+          text: `${reason}${all ? `Bạn đã thử hết ${total} việc. Đúng ý thì duyệt app.` : "App đã viết xong và đạt mọi bài test. Mở app rồi thử theo danh sách bên dưới."}${wait}`,
+          buttons: [...openButtons(ctx, run.id, !all), button("Duyệt app", () => ctx.accept(), all)],
+        };
+      }
       if (all) {
         return {
           text: `${reason}Bạn đã thử hết ${total} việc. Đúng ý thì duyệt app.${wait}`,
@@ -126,7 +134,7 @@ function stageTone(state) {
   return "s-wait";
 }
 
-function stepsNav(ctx, shown) {
+export function stepsNav(ctx, shown) {
   const { run } = ctx;
   const now = ORDER.indexOf(here(ctx));
   const { features } = run.line;
@@ -169,7 +177,7 @@ function stage(ctx, shown) {
       h("div.top-title", null,
         h("div.row", null,
           h(`span.pill.${run.state}`, null, icon(LOOK[run.state] ?? "wait"), STATE[run.state] ?? run.state),
-          run.mock && h("span.pill", null, "Bản chạy thử (mock)"),
+          run.mock && h("span.pill", null, "Chạy thử"),
           run.version > 0 && h("span.small.soft.num", null, `v${run.version}`)),
         h("h1", null, run.name)),
       h("div.row", null,
@@ -199,7 +207,7 @@ function stickyBar(ctx) {
   );
 }
 
-function jobFailed(ctx) {
+export function jobFailed(ctx) {
   const job = ctx.state.job;
   const { run } = ctx;
   if (job?.run_id !== run.id || job.running || job.stopped || !job.code || ["failed", "paused"].includes(run.state)) return null;
@@ -259,7 +267,7 @@ function palettePreview(p, styleObj, appName, dark, onToggleDark) {
       h("div.row", null,
         h("button.quiet.small", {
           type: "button",
-          style: { color: c.muted, minHeight: "26px", padding: "0 8px" },
+          style: { color: c.muted },
           onclick: onToggleDark,
         }, dark ? "Nền sáng" : "Nền tối"),
         h("span.pp-btn", { style: { background: c.accent, color: dark ? "#0A1014" : "#FFFFFF", borderRadius: `${btnRad}px` } }, "+ Thêm mới"))),
@@ -389,7 +397,7 @@ function specPanel(ctx) {
     infoCard("Sẽ không làm trong bản này", spec.out_of_scope),
 
     !["running", "stopped"].includes(run.state) && !run.fix && h("section.card", null,
-      h("h2", null, "Yêu cầu AI sửa đặc tả"),
+      h("h2", null, "Yêu cầu AI sửa mô tả"),
       h("label.field", null,
         h("span", null, "Bạn muốn thêm chức năng, đổi trường hay đổi quyền gì?"),
         draft("textarea", `revise-${run.id}`, { maxLength: 4000, placeholder: "Ví dụ: thêm trường ghi chú không bắt buộc, hoặc cho lọc theo trạng thái..." }),
@@ -620,26 +628,30 @@ function tryPanel(ctx) {
   };
 
   let body;
+  const checks = () => [
+    credentialsCard(ctx),
+    h("section.card", null,
+      h("div.card-head", null,
+        h("h2", null, "Việc cần thử"),
+        h("span.pill." + (done === total ? "ok" : "wait") + ".num", null, `Đã thử ${done}/${total}`)),
+      run.tries.map((g) => h("section.tries", null,
+        h("h3", null, g.title),
+        h("ul", null, g.items.map((text) => {
+          const key = `${g.feature}|${text}`;
+          return h("li", null,
+            h("label", null, h("input", { type: "checkbox", checked: marked.has(key), onchange: toggle(key) }), h("span", null, text)),
+            !run.fix && h("button.quiet.small", { onclick: reportWrong(g.feature, text), "aria-label": `Báo sai: ${text}` }, "Báo sai"));
+        })))),
+    ),
+  ];
+  if (ctx.drawer) return [...checks(), ...shotsSubPanel(ctx), ...reviewSubPanel(ctx)];
   if (ctx.tryTab === "shots") {
     body = shotsSubPanel(ctx);
   } else if (ctx.tryTab === "reviews") {
     body = reviewSubPanel(ctx);
   } else {
     body = [
-      credentialsCard(ctx),
-      h("section.card", null,
-        h("div.card-head", null,
-          h("h2", null, `Danh sách việc cần thử`),
-          h("span.pill." + (done === total ? "ok" : "wait") + ".num", null, `Đã xong ${done}/${total}`)),
-        run.tries.map((g) => h("section.tries", null,
-          h("h3", null, g.title),
-          h("ul", null, g.items.map((text) => {
-            const key = `${g.feature}|${text}`;
-            return h("li", null,
-              h("label", null, h("input", { type: "checkbox", checked: marked.has(key), onchange: toggle(key) }), h("span", null, text)),
-              !run.fix && h("button.quiet.small", { onclick: reportWrong(g.feature, text), "aria-label": `Báo sai: ${text}` }, "Báo sai"));
-          })))),
-      ),
+      ...checks(),
       run.state === "needs_review" && !run.fix && h("section.card", null,
         h("h2", null, "Kết luận sau khi dùng thử"),
         h("ul", null,
@@ -682,7 +694,7 @@ function donePanel(ctx) {
         ? "App đã sẵn sàng sử dụng hoặc đóng gói bàn giao. Sau khi duyệt bạn vẫn có thể quay lại bước Dùng thử để yêu cầu sửa hoặc bước Mô tả app để thêm chức năng."
         : "Duyệt nghĩa là bạn hài lòng với bản này. Duyệt xong bạn vẫn mở dùng thử, tải ZIP hoặc yêu cầu sửa tiếp được."),
       h("div.row", null,
-        run.state === "needs_review" && h("button.primary", { onclick: () => ctx.accept(), disabled: ctx.working() }, "Duyệt app"),
+        run.state === "needs_review" && !ctx.drawer && h("button.primary", { onclick: () => ctx.accept(), disabled: ctx.working() }, "Duyệt app"),
         run.app && h("a.button", { href: `/api/export/${run.id}` }, icon("download"), "Tải gói mã nguồn (.zip)"),
         run.app && h("button", { onclick: () => ctx.openFolder(run.id) }, icon("folder"), "Mở thư mục app"),
         h("button.quiet", { onclick: () => copyText(run.folder, "đường dẫn thư mục", ctx.say) }, icon("copy"), "Sao chép đường dẫn"),
@@ -701,7 +713,7 @@ function cellBox(data) {
     data.times > 0 && h("span.small.num", null, [data.times > 1 && `${data.times} lần`, duration(data.seconds), failed && `lỗi ở ${failed[0]}`].filter(Boolean).join(", ")));
 }
 
-function techPanel(ctx) {
+export function techPanel(ctx) {
   const { run, state } = ctx;
   const openBtn = h("button.tech", {
     "aria-expanded": String(ctx.techOpen),
@@ -718,9 +730,9 @@ function techPanel(ctx) {
   return [
     openBtn,
     h("div.panel", null,
-      mine && h("section.card", null, h("h2", null, mine.running ? "Console trực tiếp" : mine.stopped ? "Việc vừa dừng" : "Việc vừa chạy"), h("pre.console", { tabIndex: 0, id: "console" }, mine.lines.join("\n") || "Đang bắt đầu...")),
+      mine && h("section.card", null, h("h2", null, mine.running ? "Đang chạy" : mine.stopped ? "Việc vừa dừng" : "Việc vừa chạy"), h("pre.console", { tabIndex: 0, id: "console" }, mine.lines.join("\n") || "Đang bắt đầu...")),
       features.length > 0 && h("section.card", null,
-        h("h2", null, "Ma trận dây chuyền từng chức năng"),
+        h("h2", null, "Từng bước của mỗi chức năng"),
         h("div.scroll", null, h("table.line", null,
           h("thead", null, h("tr", null, h("th", { scope: "col" }, "Chức năng"), Object.values(STEPS).map((x) => h("th", { scope: "col" }, x)))),
           h("tbody", null, features.map((f) => h("tr", null, h("th", { scope: "row" }, f.title), Object.keys(STEPS).map((s) => h("td", null, cellBox(f.cells[s]))))))))),
@@ -737,7 +749,7 @@ function techPanel(ctx) {
           quota.map((q) => fact(QUOTA[q.id], `còn ${percent(q.after)}, lúc đầu ${percent(q.before)}`)))),
       h("section.card", null,
         h("div.card-head", null,
-          h("h2", null, "Nhật ký audit"),
+          h("h2", null, "Nhật ký"),
           h("button", { onclick: () => ctx.quick(run.id, "report", {}, "Đã ghi báo cáo vào reports/factory") }, "Ghi báo cáo (.md/.json)")),
         h("dl.facts", null, h("div", null, h("dt", null, "Yêu cầu gốc (đã che)"), h("dd.prose", null, run.request ?? "Không lưu vì bị chặn")), h("div", null, h("dt", null, "Thư mục"), h("dd.prose", null, run.folder))),
         run.log.length > 0 && h("div.scroll", null, h("table.log", null,
@@ -755,7 +767,7 @@ function techPanel(ctx) {
   ];
 }
 
-const PANELS = { spec: specPanel, line: linePanel, try: tryPanel, done: donePanel };
+export const PANELS = { spec: specPanel, line: linePanel, try: tryPanel, done: donePanel };
 
 export function drawRun(ctx) {
   const shown = ctx.route().tab ?? here(ctx);

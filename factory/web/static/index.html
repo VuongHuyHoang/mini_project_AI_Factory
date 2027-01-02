@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI Factory</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/parts.css">
+<link rel="stylesheet" href="/board.css">
+<link rel="stylesheet" href="/robot.css">
 </head>
 <body>
-<nav id="side" aria-label="Điều hướng và danh sách app"></nav>
+<aside id="crew" aria-label="Các agent"></aside>
 <main id="main" tabindex="-1"></main>
+<div id="overlay" aria-hidden="true"></div>
+<div id="player" hidden></div>
+<dialog id="drawer" aria-labelledby="drawer-title"></dialog>
 <dialog id="ask" aria-labelledby="ask-title"></dialog>
 <dialog id="photo" aria-label="Ảnh chụp màn hình"></dialog>
 <dialog id="palette" aria-label="Tìm nhanh và lệnh"></dialog>
-<div id="toast" role="status" aria-live="polite"></div>
-<script src="/app.js" type="module"></script>
+<div id="toast" role="status" aria-live="polite" popover="manual"></div>
+<p id="live" class="hide" role="status" aria-live="polite"></p>
+<script src="/main.js" type="module"></script>
 </body>
 </html>

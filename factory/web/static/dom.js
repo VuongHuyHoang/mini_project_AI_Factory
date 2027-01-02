@@ -122,6 +122,14 @@ const ICONS = {
   clone: "M6.5 6.5h8v8h-8zM3.5 11.5v-8h8",
   clean: "M4 14.5h10M6.5 14.5l1-6.5h3l1 6.5M9 3v5",
   trash: "M4 5h10M6.5 5V3.5h5V5M5.5 5l.6 9.5h5.8l.6-9.5",
+  more: "M4 9h.01M9 9h.01M14 9h.01",
+  close: "M4.5 4.5l9 9M13.5 4.5l-9 9",
+  wide: "M10.5 3.5h4v4M14.5 3.5l-5 5M7.5 14.5h-4v-4M3.5 14.5l5-5",
+  replay: "M3 9a6 6 0 1 0 2-4.5M3 3v3.500h3.500",
+  pause: "M6.5 4.500v9M11.5 4.500v9",
+  spec: "M4.500 2.500h6l3 3v10h-9zM7 9h4M7 12h4",
+  line: "M6 5.500L2.500 9 6 12.500M12 5.500L15.500 9 12 12.500",
+  try: "M3.500 2.500l11 5-4.800 1.700L8 14z",
   compare: "M3 4.5h5v9H3zM10 4.5h5v9h-5z",
 };
 
@@ -134,7 +142,7 @@ export function icon(name) {
     d: ICONS[name] ?? ICONS.none,
     fill: "none",
     stroke: "currentColor",
-    "stroke-width": name === "wait" ? 7 : 1.9,
+    "stroke-width": name === "wait" ? 7 : name === "more" ? 3 : 1.9,
     "stroke-linecap": "round",
     "stroke-linejoin": "round",
   })) path.setAttribute(k, v);

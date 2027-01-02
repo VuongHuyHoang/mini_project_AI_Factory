@@ -133,6 +133,22 @@ export function photoDialog(photo, list, index, allShots, photoUrl) {
   render(index);
 }
 
+/** Nút ba chấm mở một danh sách việc. items là hàm, gọi lúc mở để luôn đúng với trạng thái mới nhất. */
+export function menuButton(label, items) {
+  const list = h("div.menu", { popover: "auto" });
+  const button = h("button.icon-btn", { "aria-label": label, title: label }, icon("more"));
+  button.popoverTargetElement = list;
+  list.addEventListener("beforetoggle", (e) => {
+    if (e.newState !== "open") return;
+    list.replaceChildren(...items().filter(Boolean));
+    const box = button.getBoundingClientRect();
+    list.style.top = `${box.bottom + 6}px`;
+    list.style.right = `${Math.max(8, document.documentElement.clientWidth - box.right)}px`;
+  });
+  list.addEventListener("click", (e) => { if (e.target.closest("a, button")) list.hidePopover(); });
+  return [button, list];
+}
+
 /** Hộp tìm nhanh và lệnh toàn cục (Ctrl+K). */
 export function paletteDialog(el, ctx) {
   let active = 0;
@@ -142,14 +158,14 @@ export function paletteDialog(el, ctx) {
   function entries() {
     const q = bare(input.value.trim());
     const actions = [
-      { kind: "Lệnh", title: "Tạo app mới", hint: "#new", run: () => { location.hash = "#new"; } },
-      { kind: "Lệnh", title: "Về Trang chính", hint: "#", run: () => { location.hash = "#"; } },
-      { kind: "Lệnh", title: "Xem Thống kê & Hạn mức", hint: "#stats", run: () => { location.hash = "#stats"; } },
-      { kind: "Lệnh", title: "Kiểm tra Hệ thống & Dọn ổ đĩa", hint: "#system", run: () => { location.hash = "#system"; } },
-      { kind: "Lệnh", title: "Đọc lại hạn mức Antigravity", hint: "Quota", run: () => ctx.readQuota() },
-      { kind: "Lệnh", title: `Đổi giao diện (${THEME_META[getTheme()].label})`, hint: "Theme", run: () => ctx.toggleTheme() },
-      { kind: "Lệnh", title: "Thu gọn / Mở rộng cột trái", hint: "Sidebar", run: () => ctx.toggleSide() },
-      { kind: "Lệnh", title: "Xem Hướng dẫn & Phím tắt", hint: "#guide", run: () => { location.hash = "#guide"; } },
+      { kind: "Lệnh", title: "Tạo app mới", hint: "Mới", run: () => { location.hash = "#new"; } },
+      { kind: "Lệnh", title: "Về trang chính", hint: "Trang", run: () => { location.hash = "#"; } },
+      { kind: "Lệnh", title: "Xem thống kê và hạn mức", hint: "Trang", run: () => { location.hash = "#stats"; } },
+      { kind: "Lệnh", title: "Kiểm tra máy và dọn dung lượng", hint: "Trang", run: () => { location.hash = "#system"; } },
+      { kind: "Lệnh", title: "Đọc lại hạn mức Antigravity", hint: "Hạn mức", run: () => ctx.readQuota() },
+      { kind: "Lệnh", title: `Đổi giao diện (${THEME_META[getTheme()].label})`, hint: "Sáng, tối", run: () => ctx.toggleTheme() },
+      { kind: "Lệnh", title: "Thu gọn / Mở rộng cột trái", hint: "Cột trái", run: () => ctx.toggleSide() },
+      { kind: "Lệnh", title: "Xem hướng dẫn và phím tắt", hint: "Trang", run: () => { location.hash = "#guide"; } },
     ];
     const apps = (ctx.state?.runs ?? []).map((r) => ({
       kind: r.mock ? "Chạy thử" : r.hidden ? "Đã ẩn" : "App",

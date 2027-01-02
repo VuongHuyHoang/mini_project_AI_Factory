@@ -26,7 +26,7 @@ const entryRow = (r, list, text, ...buttons) => h(
 );
 
 const howTo = () => h("ol.how", null, [
-  ["Mô tả app", "AI viết đặc tả chi tiết. Bạn đọc, chỉnh sửa trực tiếp hoặc yêu cầu AI sửa, rồi duyệt."],
+  ["Mô tả app", "AI viết mô tả chi tiết. Bạn đọc, chỉnh sửa trực tiếp hoặc yêu cầu AI sửa, rồi duyệt."],
   ["Viết app", "AI tự viết bài test ẩn, viết code và tự kiểm tra tới khi đạt 100%."],
   ["Dùng thử", "Mở app thử theo checklist có sẵn, xem ảnh chụp và góp ý giao diện/code."],
   ["Duyệt & Xuất", "Đúng ý thì duyệt, mở thư mục hoặc tải gói ZIP bàn giao."],
@@ -48,7 +48,7 @@ export function drawHome(ctx) {
       h("div.card.new", null,
         h("span.eyebrow", null, "Bắt đầu với AI Factory"),
         h("h1", null, "Tạo app đầu tiên của bạn"),
-        h("p.prose.soft", null, "Viết một câu mô tả app bạn muốn. Factory sẽ phân tích đặc tả cho bạn duyệt, tự viết bài test ẩn, viết code full-stack và kiểm thử hoàn chỉnh."),
+        h("p.prose.soft", null, "Viết một câu mô tả app bạn muốn. Factory sẽ viết mô tả cho bạn duyệt, tự viết bài test ẩn, viết code full-stack và kiểm thử hoàn chỉnh."),
         howTo(),
         h("div.row", null,
           h("a.button.primary", { href: "#new" }, icon("plus"), "Tạo app mới"),
@@ -114,17 +114,12 @@ export function drawHome(ctx) {
 
 // ── Danh sách phụ (Chạy thử / Đã dừng, đã ẩn) ───────────────────────────
 
-export function drawList(ctx, id) {
+function drawList(ctx, id) {
   const list = ctx.sorted()[id];
-  const [title, text] = id === "demo"
-    ? ["Bản chạy thử", "Các bản này dùng bài soạn sẵn để xem factory hoạt động, không phải app theo yêu cầu của bạn."]
-    : ["Đã dừng, đã ẩn", "Yêu cầu đã dừng và app bạn đã ẩn. Không có gì tự bị xóa; muốn dọn hoặc xóa vĩnh viễn bản chạy thử/đã dừng, mở mục Hệ thống."];
+  const text = id === "demo"
+    ? "Các bản này dùng bài soạn sẵn để xem factory hoạt động, không phải app theo yêu cầu của bạn."
+    : "Yêu cầu đã dừng và app bạn đã ẩn. Không có gì tự bị xóa. Muốn lấy lại chỗ trên ổ đĩa thì bấm Dọn dung lượng.";
   return [
-    h("a.back", { href: "#" }, "‹ Trang chính"),
-    h("div.card-head", { style: { marginBottom: "14px" } },
-      h("h1", null, title),
-      list.length > 0 && h("a.button", { href: "#system" }, icon("clean"), "Dọn dẹp / Quản lý dung lượng"),
-    ),
     h("div.panel", null,
       h("section.card", null,
         h("p.soft.prose", null, text),
@@ -141,7 +136,7 @@ export function drawList(ctx, id) {
 
 // ── Hướng dẫn & Phím tắt ────────────────────────────────────────────────
 
-export function drawGuide() {
+function drawGuide(ctx) {
   const shortcuts = [
     ["Ctrl + K", "Mở hộp tìm nhanh mọi app và gọi lệnh nhanh"],
     ["Phím 1 – 4", "Chuyển nhanh giữa 4 bước khi đang xem một app"],
@@ -149,8 +144,6 @@ export function drawGuide() {
     ["Esc", "Đóng hộp thoại đang mở"],
   ];
   return [
-    h("a.back", { href: "#" }, "‹ Trang chính"),
-    h("h1", { style: { marginBottom: "14px" } }, "Hướng dẫn sử dụng"),
     h("div.panel", null,
       h("section.card", null, h("h2", null, "Bốn bước để có một app"), howTo()),
       h("section.card", null,
@@ -180,7 +173,7 @@ export function drawGuide() {
 
 // ── Tạo app mới ─────────────────────────────────────────────────────────
 
-export function drawNew(ctx) {
+function drawNew(ctx) {
   const mode = getDraft("mode", "real");
   const currentReq = getDraft("request", "");
   const warnText = sensitiveHint(currentReq);
@@ -198,7 +191,7 @@ export function drawNew(ctx) {
     const request = getDraft("request", "").trim();
     if (!request) { ctx.say("Hãy viết yêu cầu trước."); return document.getElementById("request")?.focus(); }
     const agent = getDraft("mode", "real");
-    await ctx.launch("new", { request, agent, "no-ask": getDraft("no-ask", false) }, "Viết mô tả cho app mới?", agent === "real" ? "Gọi model" : "Chạy thử", "request");
+    await ctx.launch("new", { request, agent, "no-ask": getDraft("no-ask", false) }, "Viết mô tả cho app mới?", agent === "real" ? "Gọi AI" : "Chạy thử", "request");
   };
 
   const applySample = (tpl) => () => {
@@ -222,11 +215,8 @@ export function drawNew(ctx) {
     : null;
 
   return [
-    h("a.back", { href: "#" }, "‹ Trang chính"),
     h("div.new", null,
       h("div.head", null,
-        h("span.eyebrow", null, "Bước 1 / 4"),
-        h("h1", null, "Bạn muốn tạo app gì?"),
         h("p.soft.prose", null, "Factory viết mô tả chi tiết trước để bạn rà soát và chỉnh sửa. Chỉ sau khi bạn duyệt thì mới bắt đầu viết code.")),
       h("section.card", null,
         h("div.block", null,
@@ -248,8 +238,8 @@ export function drawNew(ctx) {
         warnEl,
         h("fieldset.choices", null,
           h("legend", { style: { marginBottom: "8px" } }, "Chế độ chạy"),
-          choice("real", "Model thật (Gemini / Groq)", "Tạo app đúng theo yêu cầu của bạn. Luôn báo số lần gọi tối đa trước khi chạy."),
-          choice("mock", "Chạy thử (Mock)", "Dùng bài soạn sẵn để xem quy trình factory hoạt động, hoàn toàn không tốn lượt.")),
+          choice("real", "Làm app thật", "AI làm đúng theo yêu cầu của bạn. Trang luôn báo số lần gọi tối đa trước khi chạy."),
+          choice("mock", "Chạy thử", "Dùng bài soạn sẵn để xem factory hoạt động, không tốn lượt gọi AI.")),
         h("label.check", null,
           h("input", { type: "checkbox", checked: !getDraft("no-ask", false), onchange: (e) => setDraft("no-ask", !e.target.checked) }),
           h("span", null, "Yêu cầu còn thiếu thì AI hỏi lại tối đa 3 câu trước khi viết mô tả")),
@@ -263,10 +253,10 @@ export function drawNew(ctx) {
 
 // ── Trang Thống kê & Hạn mức (#stats) ───────────────────────────────────
 
-export function drawStats(ctx) {
+function drawStats(ctx) {
   const data = ctx.statsData;
   if (!data) {
-    return [h("a.back", { href: "#" }, "‹ Trang chính"), h("h1", null, "Thống kê & Hạn mức"), h("p.soft", { style: { marginTop: "14px" } }, "Đang tổng hợp số liệu...")];
+    return [h("p.soft", null, "Đang tổng hợp số liệu...")];
   }
 
   const kpi = (label, value, sub = "") => h("div.kpi", null,
@@ -278,11 +268,6 @@ export function drawStats(ctx) {
   const maxSec = Math.max(1, ...data.apps.map((a) => (a.agent_seconds || 0) + (a.check_seconds || 0)));
 
   return [
-    h("a.back", { href: "#" }, "‹ Trang chính"),
-    h("div.card-head", { style: { marginBottom: "14px" } },
-      h("div", null, h("span.eyebrow", null, "Số liệu thực tế (không tính mock)"), h("h1", null, "Thống kê & Chi phí Hạn mức")),
-      h("button", { onclick: () => ctx.loadStats(true) }, "Làm mới số liệu"),
-    ),
     h("div.panel", null,
       h("div.kpi-grid", null,
         kpi("App chạy model thật", String(data.real_runs), `${data.accepted_runs} đã duyệt · ${data.mock_runs} bản chạy thử`),
@@ -311,7 +296,7 @@ export function drawStats(ctx) {
               h("div.chart-bar-bg", { title: `Token: ${a.tokens.toLocaleString("vi")}` }, fill),
               h("div.chart-bar-bg", { title: `Thời gian: ${duration(totalSec)}` }, fill2)),
             h("div.small.num", { style: { textAlign: "right" } },
-              h("div", null, `${a.tokens.toLocaleString("vi")} tok`),
+              h("div", null, `${a.tokens.toLocaleString("vi")} token`),
               h("div.soft", null, duration(totalSec))),
           );
         })),
@@ -341,11 +326,11 @@ export function drawStats(ctx) {
 
 // ── Trang Hệ thống: Doctor & Quản lý dung lượng (#system) ───────────────
 
-export function drawSystem(ctx) {
+function drawSystem(ctx) {
   const doctor = ctx.doctorData;
   const storage = ctx.storageData;
   if (!doctor && !storage) {
-    return [h("a.back", { href: "#" }, "‹ Trang chính"), h("h1", null, "Hệ thống & Lưu trữ"), h("p.soft", { style: { marginTop: "14px" } }, "Đang kiểm tra môi trường và đo dung lượng...")];
+    return [h("p.soft", null, "Đang kiểm tra máy và đo dung lượng...")];
   }
   const sel = ctx.sysSelected;
   const runs = storage?.runs ?? [];
@@ -370,11 +355,6 @@ export function drawSystem(ctx) {
   const badge = { ok: ["pill ok", "Đạt"], warn: ["pill wait", "Cảnh báo"], error: ["pill bad", "Lỗi"] };
 
   return [
-    h("a.back", { href: "#" }, "‹ Trang chính"),
-    h("div.card-head", { style: { marginBottom: "14px" } },
-      h("div", null, h("span.eyebrow", null, "Vận hành & Bảo trì"), h("h1", null, "Kiểm tra Hệ thống & Lưu trữ")),
-      h("button", { onclick: () => ctx.loadSystem(true) }, "Kiểm tra lại"),
-    ),
     h("div.panel", null,
       h("div.kpi-grid", null,
         h("div.kpi", null, h("span.eyebrow", null, "Môi trường"), h("span.kpi-val.num", null, doctor ? `${doctor.summary.ok}/${doctor.items.length} đạt` : "…"), h("span.small.soft", null, doctor ? `${doctor.summary.warn} cảnh báo · ${doctor.summary.error} lỗi` : "Đang kiểm tra...")),
@@ -383,7 +363,7 @@ export function drawSystem(ctx) {
       ),
 
       h("section.card", null,
-        h("div.card-head", null, h("h2", null, "Kiểm tra môi trường (Doctor)"), h("span.small.soft", null, "Không gọi model, không hiển thị giá trị API key")),
+        h("div.card-head", null, h("h2", null, "Kiểm tra máy"), h("span.small.soft", null, "Không gọi model, không hiển thị giá trị API key")),
         doctor
           ? h("div", null, doctor.items.map((item) => h("div.doc-item", null,
               h("div", { style: { flex: "1 1 280px" } },
@@ -434,3 +414,12 @@ export function drawSystem(ctx) {
     ),
   ];
 }
+
+export const PAGES = {
+  new: { title: "Bạn muốn tạo app gì?", draw: drawNew },
+  demo: { title: "Bản chạy thử", draw: (ctx) => drawList(ctx, "demo") },
+  old: { title: "Đã dừng, đã ẩn", draw: (ctx) => drawList(ctx, "old"), action: () => h("a.button", { href: "#system" }, icon("clean"), "Dọn dung lượng") },
+  guide: { title: "Hướng dẫn", draw: drawGuide },
+  stats: { title: "Thống kê và hạn mức", draw: drawStats, action: (ctx) => h("button", { onclick: () => ctx.loadStats(true) }, "Làm mới") },
+  system: { title: "Máy và dung lượng", draw: drawSystem, action: (ctx) => h("button", { onclick: () => ctx.loadSystem(true) }, "Kiểm tra lại") },
+};

@@ -18,20 +18,19 @@ from factory import process, shots, system
 from factory.report import scrub
 from factory.run_report import MOCK_NOTE
 from factory.state import RUNS, Run, RunError
-from factory.web import limits, view
+from factory.web import limits, replay, view
 from factory.web.plain import plain
 
 ROOT = Path(__file__).parents[2]
 STATIC = Path(__file__).with_name("static")
+SCRIPTS = ("main", "core", "board", "robot", "motion", "drawer", "player", "app", "dom", "dialogs", "pages", "run")
+STYLES = ("parts", "board", "robot", "app")
 FILES = {
     "/": ("index.html", "text/html"),
-    "/app.css": ("app.css", "text/css"),
-    "/app.js": ("app.js", "text/javascript"),
-    "/dom.js": ("dom.js", "text/javascript"),
-    "/dialogs.js": ("dialogs.js", "text/javascript"),
-    "/pages.js": ("pages.js", "text/javascript"),
-    "/run.js": ("run.js", "text/javascript"),
+    "/cu": ("cu.html", "text/html"),  # trang trước phase 3E, giữ tới khi người dùng đồng ý xóa
     "/icon.svg": ("icon.svg", "image/svg+xml"),
+    **{f"/{name}.js": (f"{name}.js", "text/javascript") for name in SCRIPTS},
+    **{f"/{name}.css": (f"{name}.css", "text/css") for name in STYLES},
 }
 MAX_BODY = 100_000
 RUN_ID = r"\d{8}-\d{6}(?:-\d+)?"
@@ -363,6 +362,9 @@ class Handler(BaseHTTPRequestHandler):
             except RunError as error:
                 return self.send(409, {"error": str(error)})
             return self.send(200, blob, "application/zip", {"Content-Disposition": f'attachment; filename="{filename}"'})
+        again = re.fullmatch(rf"/api/replay/({RUN_ID})", path)
+        if again:
+            return self.answer(lambda: replay.events(Run.load(RUNS, again[1])))
         run = re.fullmatch(rf"/api/runs/({RUN_ID})", path)
         if run:
             return self.answer(lambda: view.detail(run[1], self.factory.job(), self.factory.opened()))

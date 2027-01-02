@@ -1,0 +1,117 @@
+/* Cử động của robot. Chỉ đổi transform và opacity để không giật. Robot rảnh cử động rất nhẹ, robot đang làm mới động mạnh. */
+.bot { display: block; width: 100%; transform-origin: 0 0; }
+.rb { display: block; width: 100%; height: auto; overflow: visible; }
+.rb.left { transform: scaleX(-1); }
+.rb * { transform-box: fill-box; }
+.rb .tl *, .rb .gear, .rb .gear * { transform-box: view-box; transform-origin: 0 0; }
+.rb .tl { transform-box: view-box; transform-origin: 84px 78px; }
+.rb .hd, .rb .bd, .rb .at { transform-origin: 50% 100%; }
+.rb .ey, .rb .sd, .rb .hy, .rb .xy { transform-origin: 50% 50%; }
+.rb .al, .rb .ar { transform-origin: 50% 8%; }
+.rb .fl, .rb .fr { transform-origin: 50% 0; }
+.rb .sp, .rb .zz, .rb .lp, .rb .hy, .rb .xy, .rb .qm, .rb .b1, .rb .b2, .rb .tick, .rb .cross { opacity: 0; }
+
+/* Đang chờ */
+.rb .hd { animation: nod 3.6s ease-in-out infinite; }
+.rb .bd { animation: breathe 3.6s ease-in-out infinite; }
+.rb .ey { animation: blink 4.4s infinite; }
+.rb .at { animation: sway 2.8s ease-in-out infinite; }
+
+/* Ngủ */
+.rb.nap .ey { animation: none; transform: scaleY(.14); }
+.rb.nap .hd { animation: doze 4s ease-in-out infinite; }
+.rb.nap .at { animation: none; }
+.rb.nap .tl { opacity: 0; }
+.rb.nap .zz { animation: zzz 3s ease-out infinite; }
+
+/* Đi */
+.rb.walk .all { animation: bob .3s ease-in-out infinite alternate; }
+.rb.walk .hd { animation: none; transform: rotate(5deg); }
+.rb.walk .fl { animation: step .3s ease-in-out infinite alternate; }
+.rb.walk .fr { animation: step .3s ease-in-out infinite alternate-reverse; }
+.rb.walk .al { animation: swing .3s ease-in-out infinite alternate; }
+.rb.walk .ar { animation: swing .3s ease-in-out infinite alternate-reverse; }
+.rb.walk .tl, .rb.joy .tl { opacity: 0; }
+
+/* Đang làm: mỗi robot một động tác */
+.rb.work .hd { animation: focus .9s ease-in-out infinite; }
+.rb.work .tip { animation: glow .5s infinite alternate; }
+.rb.work .ar { transform: rotate(-62deg); }
+.rb.r-ask.work .hd { animation: tilt 1.6s ease-in-out infinite; }
+.rb.r-ask.work .tl { animation: pop 1.6s cubic-bezier(.3, 1.4, .5, 1) infinite; }
+.rb.r-spec.work .tl { animation: write .5s ease-in-out infinite alternate; }
+.rb.r-spec.work .ar { animation: write-arm .5s ease-in-out infinite alternate; }
+.rb.r-arch.work .tl { animation: measure 2s cubic-bezier(.5, 0, .2, 1) infinite; }
+.rb.r-test.work .tl { animation: shake .36s ease-in-out infinite alternate; }
+.rb.r-test.work .b1 { animation: bubble .9s ease-in infinite; }
+.rb.r-test.work .b2 { animation: bubble .9s ease-in -.45s infinite; }
+.rb.r-code.work .lp { opacity: 1; }
+.rb.r-code.work .tl { opacity: 0; }
+.rb.r-code.work .al { animation: type .2s ease-in-out infinite alternate; }
+.rb.r-code.work .ar { animation: type .2s ease-in-out -.1s infinite alternate-reverse; }
+.rb.r-rev.work .tl { animation: inspect 2.2s ease-in-out infinite; }
+.rb.r-rev.work .hd { animation: follow 2.2s ease-in-out infinite; }
+.rb.r-ui.work .tl { animation: paint .7s ease-in-out infinite alternate; }
+.rb.r-ui.work .ar { animation: paint-arm .7s ease-in-out infinite alternate; }
+
+/* Vui khi đạt */
+.rb.joy .all { animation: jump .8s cubic-bezier(.3, 0, .3, 1) infinite; }
+.rb.joy .sd { animation: shade .8s cubic-bezier(.3, 0, .3, 1) infinite; }
+.rb.joy .al { transform: rotate(140deg); }
+.rb.joy .ar { transform: rotate(-140deg); }
+.rb.joy .ey { opacity: 0; animation: none; }
+.rb.joy .hy { opacity: 1; }
+.rb.joy .sp { animation: spark .8s ease-out infinite; }
+
+/* Gãi đầu khi chưa đạt */
+.rb.hmm .hd { animation: shake-head .6s ease-in-out infinite; }
+.rb.hmm .ar { animation: scratch .24s ease-in-out infinite alternate; }
+.rb.hmm .tl { opacity: 0; }
+.rb.hmm .ey { opacity: 0; animation: none; }
+.rb.hmm .xy { opacity: 1; }
+.rb.hmm .qm { opacity: 1; animation: nod 1s ease-in-out infinite; }
+
+/* Trạm kiểm tra */
+.rb.r-check.work .gear { animation: spin 2s linear infinite; }
+.rb.r-check.work .scan rect { animation: scan 1.2s ease-in-out infinite; transform-origin: 0 50%; }
+.rb.r-check.work .scan rect:nth-child(2) { animation-delay: -.4s; }
+.rb.r-check.work .scan rect:nth-child(3) { animation-delay: -.8s; }
+.rb.r-check.work .belt { animation: belt 1.2s ease-in-out infinite alternate; }
+.rb.r-check.work .ar { transform: none; }
+.rb.r-check:is(.joy, .hmm) .scan { opacity: 0; }
+.rb.r-check.joy .all { animation: none; }
+.rb.r-check.joy .tick, .rb.r-check.hmm .cross { opacity: 1; }
+.rb.r-check.hmm .all { animation: shudder .18s linear infinite alternate; }
+
+@keyframes nod { 50% { transform: translateY(-2px) rotate(1.5deg); } }
+@keyframes breathe { 50% { transform: scaleY(1.04); } }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+@keyframes sway { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+@keyframes doze { 0%, 100% { transform: rotate(7deg); } 50% { transform: rotate(10deg) translateY(1.5px); } }
+@keyframes zzz { 0% { opacity: 0; transform: translate(0, 6px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translate(7px, -10px); } }
+@keyframes bob { to { transform: translateY(-5px); } }
+@keyframes step { from { transform: translateX(-5px); } to { transform: translateX(5px) translateY(-3px); } }
+@keyframes swing { from { transform: rotate(-32deg); } to { transform: rotate(32deg); } }
+@keyframes focus { 50% { transform: translateY(1.5px); } }
+@keyframes glow { to { fill: #fff3c4; } }
+@keyframes tilt { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(7deg); } }
+@keyframes pop { 0% { transform: scale(.2); } 30%, 80% { transform: scale(1.12); } 100% { transform: scale(.2); } }
+@keyframes write { from { transform: translate(-4px, 2px) rotate(-10deg); } to { transform: translate(5px, 4px) rotate(8deg); } }
+@keyframes write-arm { from { transform: rotate(-52deg); } to { transform: rotate(-70deg); } }
+@keyframes measure { 0%, 15% { transform: rotate(0); } 50%, 65% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@keyframes shake { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+@keyframes bubble { 0% { opacity: 0; transform: translateY(0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-26px); } }
+@keyframes type { from { transform: rotate(-34deg); } to { transform: rotate(-52deg); } }
+@keyframes inspect { 0%, 100% { transform: translate(-16px, -10px); } 50% { transform: translate(8px, 6px); } }
+@keyframes follow { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(6deg) translateY(1px); } }
+@keyframes paint { from { transform: translateY(-12px) rotate(-14deg); } to { transform: translateY(6px) rotate(12deg); } }
+@keyframes paint-arm { from { transform: rotate(-88deg); } to { transform: rotate(-50deg); } }
+@keyframes jump { 0%, 100% { transform: translateY(0) scale(1.05, .94); } 45% { transform: translateY(-17px) scale(.97, 1.04); } }
+@keyframes shade { 45% { transform: scale(.6); } }
+@keyframes spark { 0% { opacity: 0; transform: scale(.3); } 40% { opacity: 1; } 100% { opacity: 0; transform: scale(1.35); } }
+@keyframes shake-head { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@keyframes scratch { from { transform: rotate(-138deg); } to { transform: rotate(-158deg); } }
+@keyframes spin { to { transform: rotate(1turn); } }
+@keyframes scan { 0%, 100% { transform: scaleX(.35); } 50% { transform: scaleX(1); } }
+@keyframes belt { to { transform: translateX(22px); } }
+@keyframes shudder { from { transform: translateX(-1.5px); } to { transform: translateX(1.5px); } }

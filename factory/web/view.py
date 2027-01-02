@@ -9,7 +9,7 @@ from factory.palettes import DEFAULT, DEFAULT_STYLE, PALETTES, STYLES
 from factory.report import scrub
 from factory.spec import KINDS, linked
 from factory.state import RUNS, STATUS, Run, RunError, running_id, write_json
-from factory.web import guide
+from factory.web import crew, guide
 from factory.web.plain import check_name, plain
 from factory.web.progress import progress, seconds, typical
 
@@ -128,13 +128,23 @@ def runs(job):
     """Các lần chạy, mới nhất trước. Thư mục hỏng thì bỏ qua."""
     found = []
     for run in _iter_runs():
-        state, going = _state(run, job), None
+        state, going, actor, last = _state(run, job), None, None, None
+        mine = job if job and job["running"] and job["run_id"] == run.id else None
+        spec, named = run.data.get("shown_spec"), titles(run)
+        ready = state in ("needs_review", "accepted") and bool(spec)
         if state == "running":
             log = _read_audit(run)
-            going = _progress(run, log, _line(run, log, state), state, job)
+            line = _line(run, log, state)
+            going = _progress(run, log, line, state, job)
+            actor = crew.actor(run, log, line, mine, going, named)
+            last = crew.last(log, named)
         found.append({
             "id": run.id, "name": _name(run), "mock": run.data["agent"] == "mock", "state": state,
             "time": run.id[:15], "hidden": marks(run).get("hidden") is True, "progress": going,
+            "column": crew.column(run, state, mine), "actor": actor, "last": last,
+            "done": sum(f["status"] == "done" for f in run.data["features"]), "total": len(run.data["features"] or (spec or {}).get("features", [])),
+            "version": run.data["spec_version"], "tries": sum(len(g["items"]) for g in guide.tries(spec)) if ready else 0,
+            "reason": plain(scrub(run.data["reason"]), named)[:200],
         })
     return found
 

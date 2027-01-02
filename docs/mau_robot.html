@@ -1,0 +1,95 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><title>Mẫu robot của factory</title><style>:root{--surface-2:#fff;--bg-neutral:#f1f2f4;--border:#e3e3e3;--border-strong:#cfcfcf;--text-primary:#191919;--text-secondary:#666;font:16px/1.7 "Segoe UI"}body{margin:20px;width:680px}.sr-only{position:absolute;left:-9999px}</style>
+<style>
+.row{display:grid;gap:8px;text-align:center;font-size:12px;line-height:1.4;color:var(--text-secondary)}
+.row b{display:block;font-weight:500;font-size:13px;color:var(--text-primary)}
+.rb{width:72px;height:80px;overflow:visible}
+.rb *{transform-box:fill-box}.rb .tl *{transform-box:view-box;transform-origin:0 0}
+.hd{transform-origin:50% 100%;animation:nod 3.6s ease-in-out infinite}
+.bd{transform-origin:50% 100%;animation:br 3.6s ease-in-out infinite}
+.ey{transform-origin:50% 50%;animation:bl 4.4s infinite}
+.at{transform-origin:50% 100%;animation:sw 2.4s ease-in-out infinite}
+.al{transform-origin:50% 8%}.ar{transform-origin:50% 8%}.fl,.fr{transform-origin:50% 0}
+.sd{transform-origin:50% 50%}.sp,.zz,.lp,.hy{opacity:0}
+.work .hd{animation:wk .5s ease-in-out infinite}.work .lp{opacity:1}
+.work .al{animation:ty .26s ease-in-out infinite alternate}.work .ar{animation:ty .26s ease-in-out -.13s infinite alternate}
+.work .tip{animation:gl .5s infinite alternate}.work .tl,.walk .tl,.joy .tl,.nap .tl{opacity:0}
+.walk .all{animation:bob .32s ease-in-out infinite alternate}.walk .hd{animation:none;transform:rotate(5deg)}
+.walk .fl{animation:st .32s ease-in-out infinite alternate}.walk .fr{animation:st .32s ease-in-out -.32s infinite alternate-reverse}
+.walk .al{animation:arm .32s ease-in-out infinite alternate}.walk .ar{animation:arm .32s ease-in-out infinite alternate-reverse}
+.joy .all{animation:jp .8s cubic-bezier(.3,0,.3,1) infinite}.joy .sd{animation:js .8s cubic-bezier(.3,0,.3,1) infinite}
+.joy .al{animation:none;transform:rotate(140deg)}.joy .ar{animation:none;transform:rotate(-140deg)}
+.joy .ey{opacity:0}.joy .hy{opacity:1}.joy .sp{animation:po .8s ease-out infinite}
+.nap .ey{animation:none;transform:scaleY(.14)}.nap .hd{animation:np 4s ease-in-out infinite}.nap .zz{animation:zz 3s ease-out infinite}
+@keyframes nod{50%{transform:translateY(-2px) rotate(1.5deg)}}
+@keyframes br{50%{transform:scaleY(1.04)}}
+@keyframes bl{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+@keyframes sw{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+@keyframes wk{50%{transform:translateY(1.5px)}}
+@keyframes ty{from{transform:rotate(-34deg)}to{transform:rotate(-52deg)}}
+@keyframes gl{to{fill:#fff3c4}}
+@keyframes bob{from{transform:translateY(0)}to{transform:translateY(-5px)}}
+@keyframes st{from{transform:translateX(-5px)}to{transform:translateX(5px) translateY(-3px)}}
+@keyframes arm{from{transform:rotate(-32deg)}to{transform:rotate(32deg)}}
+@keyframes jp{0%,100%{transform:translateY(0) scale(1.05,.94)}45%{transform:translateY(-17px) scale(.97,1.04)}}
+@keyframes js{0%,100%{transform:scale(1)}45%{transform:scale(.6)}}
+@keyframes po{0%{opacity:0;transform:scale(.3)}40%{opacity:1}100%{opacity:0;transform:scale(1.35)}}
+@keyframes np{0%,100%{transform:rotate(7deg)}50%{transform:rotate(10deg) translateY(1.5px)}}
+@keyframes zz{0%{opacity:0;transform:translate(0,6px)}40%{opacity:1}100%{opacity:0;transform:translate(7px,-10px)}}
+.sc{position:relative;height:150px;background:var(--bg-neutral);border-radius:12px;margin-top:18px;overflow:hidden}
+.cl{position:absolute;top:10px;font-size:12px;font-weight:500}
+.cd{position:absolute;left:30%;top:38px;width:30%;height:78px;box-sizing:border-box;padding:9px 10px;border-radius:9px;background:var(--surface-2);border:.5px solid var(--border-strong);font-size:12px}
+.pr{height:4px;border-radius:2px;background:var(--border-strong);margin-top:8px;width:58%}.pr i{display:block;height:4px;border-radius:2px;background:#D85A30;width:100%;transform-origin:0 0;transform:scaleX(0)}
+#go{position:absolute;left:2%;top:52px}
+</style>
+<h2 class="sr-only">Mẫu robot của factory: bảy robot theo vai trò, năm trạng thái cử động và một cảnh robot chạy tới thẻ, làm việc rồi đưa thẻ sang cột tiếp theo.</h2>
+<div class="row" id="team" style="grid-template-columns:repeat(7,minmax(0,1fr))"></div>
+<div class="row" id="moods" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-top:20px"></div>
+<div class="sc" id="sc"><span class="cl" style="left:2%">Agent</span><span class="cl" style="left:30%">Viết app</span><span class="cl" style="left:67%">Dùng thử</span>
+<div class="cd" id="cd"><b style="font-weight:500">Đặt phòng họp</b><div id="tx" style="color:var(--text-secondary)">Chờ viết code</div><div class="pr"><i id="pi"></i></div></div><div id="go"></div></div>
+<div style="margin-top:10px"><button id="re">Chạy lại cảnh này</button></div>
+<script>
+(function(){
+var T={
+ask:'<circle cx="84" cy="62" r="10" fill="#fff" stroke="#2C2C2C" stroke-width="2"/><path d="M81 59a3 3 0 1 1 4 3q-1 1-1 2.500M84 68v.5" stroke="#2C2C2C" stroke-width="2.200" fill="none" stroke-linecap="round"/>',
+spec:'<g transform="rotate(18 84 66)"><rect x="80" y="50" width="8" height="26" rx="2" fill="#FAC775"/><path d="M80 76h8l-4 8z" fill="#2C2C2C"/><rect x="80" y="48" width="8" height="5" rx="2" fill="#ED93B1"/></g>',
+arch:'<path d="M74 82V54l24 28z" fill="#FAC775" stroke="#854F0B" stroke-width="2" stroke-linejoin="round"/><path d="M80 76v-8l7 8z" fill="#fff"/>',
+test:'<path d="M80 52h10M82 52v11l-7 15a4 4 0 0 0 4 5h12a4 4 0 0 0 4-5l-7-15V52" fill="#E6F1FB" stroke="#2C2C2C" stroke-width="2" stroke-linejoin="round"/><path d="M79 73h12l3 6a2 2 0 0 1-2 2H78a2 2 0 0 1-2-2z" fill="#5DCAA5"/>',
+code:'<g transform="rotate(-38 84 66)"><rect x="81" y="58" width="6" height="26" rx="3" fill="#B3B3B3"/><path d="M76 50a8 8 0 1 0 16 0l-4 4h-8z" fill="#B3B3B3"/></g>',
+rev:'<path d="M90 74l7 9" stroke="#854F0B" stroke-width="5" stroke-linecap="round"/><circle cx="84" cy="65" r="11" fill="#E6F1FB" stroke="#2C2C2C" stroke-width="3"/>',
+ui:'<g transform="rotate(22 84 66)"><rect x="82" y="62" width="5" height="22" rx="2.500" fill="#854F0B"/><rect x="80" y="56" width="9" height="8" fill="#B3B3B3"/><path d="M79 56c0-7 4-6 5-13 4 6 6 7 6 13z" fill="#7F77DD"/></g>'};
+function bot(c,d,t,m){return '<svg class="rb '+(m||'')+'" viewBox="0 0 104 112" aria-hidden="true"><ellipse class="sd" cx="48" cy="106" rx="24" ry="4" fill="#878787" opacity=".35"/>'
++'<g class="sp" stroke="#EF9F27" stroke-width="4" stroke-linecap="round"><path d="M8 26l-7-6M88 26l7-6M4 46h-7M92 46h7M48 2v-8"/></g>'
++'<g class="all"><rect class="fl" x="31" y="92" width="14" height="11" rx="5" fill="'+d+'"/><rect class="fr" x="51" y="92" width="14" height="11" rx="5" fill="'+d+'"/>'
++'<g class="bd"><rect x="27" y="66" width="42" height="30" rx="13" fill="'+c+'"/><rect x="37" y="74" width="22" height="13" rx="6" fill="#fff" opacity=".85"/><circle cx="43" cy="80.500" r="2.500" fill="'+d+'"/><circle cx="53" cy="80.500" r="2.500" fill="#1D9E75"/></g>'
++'<g class="tl">'+T[t]+'</g>'
++'<g class="hd"><g class="at"><path d="M48 20V9" stroke="'+d+'" stroke-width="4" stroke-linecap="round"/><circle class="tip" cx="48" cy="7" r="5.500" fill="#EF9F27"/></g>'
++'<rect x="6" y="33" width="9" height="18" rx="4.500" fill="'+d+'"/><rect x="81" y="33" width="9" height="18" rx="4.500" fill="'+d+'"/>'
++'<rect x="12" y="18" width="72" height="50" rx="20" fill="'+c+'"/><path d="M26 23.500h30" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".45"/>'
++'<rect x="20" y="29" width="56" height="31" rx="14" fill="#23262F"/>'
++'<g class="ey" fill="#fff"><rect x="34" y="37" width="7" height="14" rx="3.500"/><rect x="55" y="37" width="7" height="14" rx="3.500"/></g>'
++'<path class="hy" d="M32 47q5.500-9 11 0M53 47q5.500-9 11 0" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/></g>'
++'<rect class="al" x="19" y="69" width="10" height="21" rx="5" fill="'+d+'"/><rect class="ar" x="67" y="69" width="10" height="21" rx="5" fill="'+d+'"/>'
++'<g class="lp"><path d="M24 78h48l4 20H20z" fill="#D1D1D1"/><rect x="20" y="96" width="56" height="6" rx="3" fill="#878787"/><path d="M43 84l-5 4 5 4M53 84l5 4-5 4" stroke="#444" stroke-width="2.500" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></g>'
++'<g class="zz" fill="#7F77DD" font-size="17" font-weight="500"><text x="80" y="20">z</text><text x="91" y="8" font-size="13">z</text></g></svg>'}
+var R=[['Hỏi lại','#AFA9EC','#534AB7','ask'],['Viết mô tả','#5DCAA5','#0F6E56','spec'],['Kiến trúc','#85B7EB','#185FA5','arch'],['Viết test','#ED93B1','#993556','test'],['Viết code','#F0997B','#993C1D','code'],['Xem code','#97C459','#3B6D11','rev'],['Xem giao diện','#FAC775','#854F0B','ui']];
+document.getElementById('team').innerHTML=R.map(function(r,i){return '<div>'+bot(r[1],r[2],r[3]).replace('class="rb','style="--d:'+i+'" class="rb')+'<b>'+r[0]+'</b></div>'}).join('');
+document.getElementById('moods').innerHTML=[['','Đang chờ'],['nap','Không có việc'],['walk','Đi nhận việc'],['work','Đang làm'],['joy','Xong việc']].map(function(m){return '<div>'+bot('#F0997B','#993C1D','code',m[0])+'<b>'+m[1]+'</b></div>'}).join('');
+document.querySelectorAll('#team .rb').forEach(function(s,i){s.querySelectorAll('.hd,.bd,.ey,.at').forEach(function(e){e.style.animationDelay=(-i*.63)+'s'})});
+var go=document.getElementById('go'),cd=document.getElementById('cd'),pi=document.getElementById('pi'),tx=document.getElementById('tx'),sc=document.getElementById('sc'),n=0;
+go.innerHTML=bot('#F0997B','#993C1D','code');var s=go.firstChild;
+var calm=document.documentElement.hasAttribute('data-reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches;
+function mood(m){s.setAttribute('class','rb '+m)}
+function mv(e,a,b,ms,ez){return e.animate([{transform:a},{transform:b}],{duration:ms,easing:ez||'cubic-bezier(.45,0,.2,1)',fill:'forwards'}).finished}
+function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
+async function play(){var k=++n,W=sc.clientWidth,a=W*.475,b=W*.37;
+[go,cd,pi].forEach(function(e){e.getAnimations().forEach(function(x){x.cancel()})});tx.textContent='Chờ viết code';mood('');
+await wait(900);if(k!==n)return;mood('walk');await mv(go,'translateX(0)','translateX('+a+'px)',1300);if(k!==n)return;
+mood('work');tx.textContent='Đang viết code';await mv(pi,'scaleX(0)','scaleX(1)',2800,'cubic-bezier(.3,.1,.6,1)');if(k!==n)return;
+mood('walk');tx.textContent='Đạt mọi bài test';
+cd.animate([{transform:'translateX(0) rotate(0)'},{transform:'translateX('+b*.5+'px) translateY(-7px) rotate(2deg)',offset:.5},{transform:'translateX('+b+'px) rotate(0)'}],{duration:1100,easing:'cubic-bezier(.45,0,.2,1)',fill:'forwards'});
+await mv(go,'translateX('+a+'px)','translateX('+(a+b)+'px)',1100);if(k!==n)return;
+mood('joy');tx.textContent='Chờ bạn thử';await wait(1600);if(k!==n)return;
+s.style.transform='scaleX(-1)';mood('walk');await mv(go,'translateX('+(a+b)+'px)','translateX(0)',1700);s.style.transform='';if(k!==n)return;mood('')}
+document.getElementById('re').onclick=play;if(!calm)play();
+})();
+</script>

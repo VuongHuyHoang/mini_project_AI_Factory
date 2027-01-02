@@ -12,13 +12,13 @@ File này cho biết **đang ở đâu, việc tiếp theo là gì**. Đọc fil
 | 0. Thử nghiệm | Biết Antigravity dùng được, an toàn và tốn bao nhiêu hạn mức | Xong |
 | 1. Bộ khung app | Một app mẫu có API, web, mobile, đăng nhập | Xong phần web; phần Android hoãn |
 | 2. Factory làm app CRUD | Gõ yêu cầu, nhận app quản lý công việc | Xong phần web, người dùng đã duyệt app; phần Android hoãn |
-| 3. Ổn định | Làm được nhiều app khác nhau, có số liệu | 3A, 3B xong phần web. 3C đã gọi Gemini thật với 1 app. 3D xong phần code cả 4 bước, còn việc dọn dung lượng. Bước 4 đã thử sửa có test chứng minh bằng model thật 1 lần, chưa thử hỏi lại và đợi hạn mức. Chờ người dùng duyệt app chi tiêu và app góp ý |
+| 3. Ổn định | Làm được nhiều app khác nhau, có số liệu | 3A, 3B xong phần web. 3C đã gọi Gemini thật với 1 app. 3D xong phần code cả 4 bước, còn việc dọn dung lượng. Bước 4 đã thử sửa có test chứng minh bằng model thật 1 lần, chưa thử hỏi lại và đợi hạn mức. 3E (giao diện bảng app và 7 robot) xong phần code, chờ người dùng xem. Chờ người dùng duyệt app chi tiêu và app góp ý |
 | 4. Mạng xã hội | App mạng xã hội doanh nghiệp | Chưa làm, quyết định sau phase 3 |
 | 5. Vận hành | Người khác cài và dùng được theo tài liệu | Chưa làm |
 
 **Dùng factory:** bấm đúp `factory/mo-factory.cmd`, hoặc chạy `python -m factory.web` rồi mở http://127.0.0.1:3300. Mọi thao tác trên trang đều chạy đúng lệnh `python -m factory.cli` tương ứng.
 
-**Việc tiếp theo:** người dùng dùng thử và duyệt lại app thiết bị. Phần hỏi lại sẽ được thử khi tạo app thật tiếp theo. Sau đó chọn làm phase 4 (mạng xã hội) hoặc sang phase 5.
+**Việc tiếp theo:** người dùng xem trang factory mới (phase 3E), rồi dùng thử và duyệt lại app thiết bị. Phần hỏi lại sẽ được thử khi tạo app thật tiếp theo. Sau đó chọn làm phase 4 (mạng xã hội) hoặc sang phase 5.
 
 **Đang hoãn:** việc 5, chạy trên Android. **Không mở máy ảo Android trên máy này:** ngày 30/12/2026 máy tính tự khởi động lại 2 lần khi mở máy ảo lần thứ hai trong cùng phiên Windows, cả khi Riot Vanguard đã tắt. Chưa rõ nguyên nhân, nghi driver ảo hóa AEHD. Muốn làm tiếp thì dùng điện thoại Android thật.
 
@@ -204,6 +204,17 @@ Danh sách ý tưởng đầy đủ nằm trong [lộ trình nâng cấp tiếp 
 - Một app thật trên bộ khung mới đạt toàn bộ test.
 - Lệnh `fix` không ghi "đã sửa" khi chưa có test chứng minh.
 
+### 3E. Làm lại giao diện factory
+
+- [x] Bảng 4 cột, mỗi thẻ một app; cột trái là 7 agent và trạm kiểm tra, mỗi agent một robot
+- [x] Khung trượt cho từng app, menu "⋯", tạo app ngay trên bảng
+- [x] Robot đi tới thẻ đang làm, thẻ chuyển cột, xem lại một lần chạy cũ
+- [x] Nền tối, điện thoại, bàn phím, giảm chuyển động
+- [ ] Người dùng xem và góp ý
+- [ ] Xóa trang cũ ở `/cu` nếu người dùng đồng ý
+
+Quy trình và lệnh của factory không đổi. Kế hoạch, kết quả kiểm tra: [ke_hoach_giai_doan_3e.md](ke_hoach_giai_doan_3e.md).
+
 **3A xong khi:**
 
 - ~~Ít nhất 2 trên 3 yêu cầu ra app đạt toàn bộ test trong lượt gọi đầu.~~ Không đo, vì chỉ chạy 1 yêu cầu. Chưa thử với model thật: dữ liệu dùng chung, quyền admin, app nhiều chức năng. Ba phần này phải được thử ở app thí điểm của 3B.
@@ -290,6 +301,8 @@ Phase này chưa có trong bản thiết kế đã duyệt, được thêm vì n
 | 01/01/2027 | Duyệt app thiết bị | Người dùng |
 | 01/01/2027 | Cho làm bước 4 của phase 3D | Người dùng |
 | 01/01/2027 | Cho chạy model thật để bỏ ô "Tổng giá tiền" trong app thiết bị | Người dùng |
+| 02/01/2027 | Làm lại toàn bộ giao diện factory theo kiểu bảng có robot, duyệt kế hoạch 3E và cho làm liền cả 3 đợt | Người dùng |
+| 02/01/2027 | Giữ trang cũ ở `/cu` cho tới khi người dùng đồng ý xóa | Claude Code đề xuất |
 
 ## Câu hỏi còn mở
 
