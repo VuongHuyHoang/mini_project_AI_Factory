@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["action", "diagnosis", "advice"],
+  "additionalProperties": false,
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": ["fix_code", "fix_test", "ask_human"]
+    },
+    "diagnosis": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 800
+    },
+    "advice": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 1500
+    }
+  }
+}

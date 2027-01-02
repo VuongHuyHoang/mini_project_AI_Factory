@@ -6,12 +6,14 @@ const root = join(import.meta.dirname, "..");
 const dataDir = join(import.meta.dirname, ".data");
 mkdirSync(dataDir, { recursive: true }); // --permission chỉ cho ghi vào thư mục đã có lúc khởi động
 const port = Number(process.env.E2E_PORT || 3200);
+const expectTimeout = Number(process.env.E2E_EXPECT_TIMEOUT || 7_000);
+const workers = Number(process.env.E2E_WORKERS || 3);
 
 export default defineConfig({
   testDir: ".",
   timeout: 30_000,
-  expect: { timeout: 7_000 },
-  workers: 3,
+  expect: { timeout: expectTimeout },
+  workers,
   fullyParallel: true,
   forbidOnly: true,
   reporter: "list",

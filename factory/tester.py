@@ -9,6 +9,7 @@ from factory.spec import contract, criteria
 from factory.workspace import SAMPLE, TEMPLATE, remove_tree
 
 PROMPT = "tester_v4"
+PROMPT_PREPACK = "tester_v5"
 PROOF_PROMPT = "proof_v1"
 COPIED = ("api/test/helper.ts", f"api/test/{SAMPLE}.test.ts", "e2e/helper.ts", f"e2e/{SAMPLE}.spec.ts")
 IMPORTS = {"api": ("node:test", "node:assert/strict", "./helper.ts"), "ui": ("@playwright/test", "./helper.ts")}
@@ -39,6 +40,32 @@ def build_prompt(feature, problem=None):
         text = (f"\n\nBạn đã làm một lần, hai file đang nằm trong thư mục. Factory kiểm tra bài test và bước `{problem.name}` "
                 f"chưa đạt. Sửa lại hai file đó. Chi tiết:\n\n```\n{problem.log[-4000:]}\n```")
     return fill(PROMPT, name=feature["name"], api_file=api_file, web_file=web_file, problems=text)
+
+
+def prepack_context(folder):
+    """Đóng gói sẵn HOP_DONG.md, HUONG_DAN_TEST.md và các file mẫu vào prompt lượt đầu (gửi qua stdin)."""
+    folder = Path(folder)
+    sections = []
+    for rel in ("HOP_DONG.md", "HUONG_DAN_TEST.md", *COPIED):
+        path = folder / rel
+        if path.is_file():
+            content = escape(path.read_text(encoding="utf-8", errors="replace"))
+            sections.append(f"<file path=\"{rel}\">\n{content}\n</file>")
+    return "\n\n".join(sections)
+
+
+def build_prepacked_prompt(feature, folder, problem=None, *, resume=False):
+    """Prompt lượt đầu kèm trọn bộ ngữ cảnh; khi resume phiên cũ chỉ gửi phần lỗi ngắn gọn."""
+    api_file, web_file = outputs(feature["name"])
+    if resume and problem is not None:
+        return (f"Factory kiểm tra bài test của chức năng `{feature['name']}` ({api_file}, {web_file}) "
+                f"và bước `{problem.name}` chưa đạt. Hãy sửa lại ngay hai file đó. Chi tiết:\n\n```\n{problem.log[-4000:]}\n```")
+    text = ""
+    if problem:
+        text = (f"\n\nBạn đã làm một lần, hai file đang nằm trong thư mục. Factory kiểm tra bài test và bước `{problem.name}` "
+                f"chưa đạt. Sửa lại hai file đó. Chi tiết:\n\n```\n{problem.log[-4000:]}\n```")
+    return fill(PROMPT_PREPACK, name=feature["name"], api_file=api_file, web_file=web_file,
+                context=prepack_context(folder), problems=text)
 
 
 def collect(folder, tests, name):
@@ -91,7 +118,7 @@ def _red_ui(app, name, feature):
     return _red("test_red_ui", "ui", failed, seconds, feature, "Test phải thao tác trên màn hình của chức năng và so sánh kết quả.")
 
 
-def check_tests(app, folder, feature):
+def check_tests(app, folder, feature, *, skip_ui_red=False):
     """Dừng ở bước lỗi đầu tiên. Bước test_env nghĩa là máy có vấn đề, không phải bài test sai. app là app đã cài thư viện và chưa có chức năng này."""
     folder, name, results = Path(folder), feature["name"], []
 
@@ -115,7 +142,7 @@ def check_tests(app, folder, feature):
                 if not check.passed:
                     return results
             results.append(_red_api(app, name, feature))
-            if results[-1].passed:
+            if results[-1].passed and not skip_ui_red:
                 results.append(_red_ui(app, name, feature))
     finally:
         remove_tree(staged)

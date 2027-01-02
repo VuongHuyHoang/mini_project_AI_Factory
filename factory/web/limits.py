@@ -3,7 +3,8 @@ from factory import stats
 from factory.agents.antigravity import AntigravityAgent, find_agy
 from factory.state import RUNS, Run, RunError
 
-NAMES = {"gemini-weekly": "tuần này", "gemini-5h": "5 giờ này"}
+NAMES = {"gemini-weekly": "tuần này", "gemini-5h": "5 giờ này", "3p-weekly": "3P tuần này", "3p-5h": "3P 5 giờ này"}
+PRIMARY = ("gemini-weekly", "gemini-5h")
 
 
 def remaining():
@@ -25,7 +26,7 @@ def per_feature():
         except RunError:
             continue
     result = {}
-    for name in NAMES:
+    for name in PRIMARY:
         used = [r["quota"][name]["used"] for r in rows if not r["quota"][name]["unknown"]]
         if used:
             result[name] = sum(used) / len(used)

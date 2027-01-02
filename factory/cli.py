@@ -3,19 +3,21 @@
 Lệnh có gọi model thật cần --yes. Không có --yes thì chỉ báo số lần gọi tối đa.
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import re
 import sys
 
-from factory import analyst, architect, audit, process, questioner, reviewer, run_report, shots, stats, system, ui_reviewer, waiting
+from factory import analyst, architect, audit, output, process, questioner, reviewer, run_report, shots, stats, system, ui_reviewer, waiting
+from factory.agents import claude_code, pool as agent_pool
 from factory.agents.antigravity import AntigravityAgent
 from factory.agents.mock import MockAgent, MockAnalyst, MockEyes, MockReviewer
-from factory.orchestrator import CALLS_PER_FEATURE, MAX_CODER, MAX_TESTER, build, cancel_fix, start_fix
+from factory.orchestrator import CALLS_PER_FEATURE, MAX_CODER, MAX_TESTER, MODES, build, cancel_fix, start_fix
 from factory.palettes import PALETTES, STYLES
 from factory.probe.run import REPORTS, ready
 from factory.report import scrub, write_report
 from factory.spec import apply_tweak, describe
-from factory.state import RUNS, STATUS, Run, RunError, only_one
+from factory.state import RUNS, STATUS, Run, RunError, lock_slot, only_one
 from src.runner.base import RunnerError
 from src.runner.model_runner import get_runner
 
@@ -53,8 +55,16 @@ def review_calls(features):
 
 
 def _review(run):
-    """Cả hai agent review. Lỗi ở đây không làm đổi trạng thái app."""
-    reviewer.review_run(run, lambda: review_runners(run.data["agent"]))
+    """Chạy song song agent review code và bước chụp màn hình giao diện, sau đó chạy agent soát ảnh."""
+    if run.data["agent"] == "mock":
+        reviewer.review_run(run, lambda: review_runners(run.data["agent"]))
+        ui_reviewer.review_run(run, lambda: ui_eyes(run.data["agent"]))
+        return
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        f_code = executor.submit(reviewer.review_run, run, lambda: review_runners(run.data["agent"]))
+        f_shots = executor.submit(ui_reviewer.capture, run)
+        f_code.result()
+        f_shots.result()
     ui_reviewer.review_run(run, lambda: ui_eyes(run.data["agent"]))
 
 
@@ -64,7 +74,12 @@ def coding_agent(run):
     command = ready()
     if not command:
         raise RunError("Antigravity CLI chưa sẵn sàng")
-    return AntigravityAgent(command)
+    claude_exe = claude_code.find_claude()
+    claude_cmd = [claude_exe] if claude_exe and claude_code.is_signed_in([claude_exe]) else None
+    workers, roles = agent_pool.load_config(command, claude_command=claude_cmd)
+    if workers:
+        return agent_pool.WorkerPool(workers, roles)
+    return AntigravityAgent(command, stream=True)
 
 
 def note_mock(agent):
@@ -208,6 +223,7 @@ def _guard(run, prepared):
 
 
 def cmd_new(args):
+    out_dir = str(output.validate_dir(args.out, runs_root=RUNS)) if getattr(args, "out", None) else None
     prepared = analyst.prepare(args.request)
     if prepared.text is None:
         run = Run.create(RUNS, args.agent, None)
@@ -223,6 +239,12 @@ def cmd_new(args):
     with only_one(RUNS):
         runners = analyst_runners(args.agent)
         run = Run.create(RUNS, args.agent, prepared.text)
+        if out_dir:
+            run.data["output_dir"] = out_dir
+        if getattr(args, "mode", None):
+            run.data["mode"] = args.mode
+        if out_dir or getattr(args, "mode", None):
+            run.save()
         _guard(run, prepared)
         if not args.no_ask and _ask(run, runners):
             return 0
@@ -308,6 +330,31 @@ def _no_fix(run):
 WAIT_NOTE = f" Hết hạn mức thì đợi hồi rồi tự chạy tiếp, tối đa {waiting.MAX_WAITS} lần đợi."
 
 
+def _active_review_gate(run, agent, wait):
+    """Chế độ thorough: nếu reviewer phát hiện lỗi mức 'high' đã xác thực trích dẫn thật, tự đẩy về Coder sửa 1 vòng."""
+    if run.data.get("mode") != "thorough" or run.data.get("active_review_fixed"):
+        return
+    highs = reviewer.high_findings(run)
+    if not highs:
+        return
+    run.data["active_review_fixed"] = True
+    run.save()
+    for feature_name, findings in highs.items():
+        note = "\n".join(f"- {f['file']}:{f['line']}: {f['problem']} Gợi ý: {f['suggestion']}" for f in findings)
+        print(f"[Active Review Gate] Tự sửa {len(findings)} lỗi mức cao ở chức năng {feature_name}...", flush=True)
+        try:
+            start_fix(run, feature_name, note, proof=False)
+            build(run, agent)
+            for _ in range(waiting.MAX_WAITS if wait else 0):
+                if run.data["status"] != "paused" or run.data.get("paused_by") != "quota" or not waiting.wait(run, agent):
+                    break
+                build(run, agent)
+        except RunError:
+            break
+    if run.data["status"] == "needs_review":
+        _review(run)
+
+
 def _build(run, call_agent=True, wait=False):
     agent = coding_agent(run) if call_agent else None
     build(run, agent)
@@ -321,6 +368,7 @@ def _build(run, call_agent=True, wait=False):
     if status == "needs_review":
         if call_agent:  # hủy việc sửa thì không cần --yes, nên không được gọi model
             _review(run)
+            _active_review_gate(run, agent, wait)
         print(reviewer.describe(run))
         print(ui_reviewer.describe(run))
         print(f"Dùng thử: python -m factory.cli start {run.id}\nDuyệt:    python -m factory.cli accept {run.id}")
@@ -339,10 +387,12 @@ def cmd_approve(args):
         todo = run.todo()
         return preview(f"Phải làm {len(todo)} chức năng: {', '.join(todo) or 'không có'}. "
                        f"Sẽ gọi Antigravity tối đa {len(todo) * CALLS_PER_FEATURE} lần, sau đó gọi Gemini tối đa {review_calls(len(run.spec()['features']))} lần để review." + WAIT_NOTE * args.wait, run.data["agent"])
-    with only_one(RUNS, args.run_id):
+    with lock_slot(RUNS, args.run_id):
         run = Run.load(RUNS, args.run_id)
         need(run, "approve", "needs_approval")
         coding_agent(run)  # chưa sẵn sàng thì dừng trước khi đổi trạng thái
+        if getattr(args, "mode", None):
+            run.data["mode"] = args.mode
         run.approve()
         audit.write(run, "approve", decision="approved")
         return _build(run, wait=args.wait)
@@ -378,7 +428,7 @@ def cmd_resume(args):
     if not args.yes:
         return preview(f"{run.data['reason']}\nSẽ gọi Antigravity thêm tối đa {_calls_left(run, args.redo_tests)} lần, "
                        f"sau đó gọi Gemini tối đa {review_calls(len(run.data['features']))} lần để review." + WAIT_NOTE * args.wait, run.data["agent"])
-    with only_one(RUNS, args.run_id):
+    with lock_slot(RUNS, args.run_id):
         run = Run.load(RUNS, args.run_id)
         need(run, "resume", "paused", "building", "failed")
         coding_agent(run)
@@ -453,10 +503,24 @@ def cmd_accept(args):
         raise RunError("Còn chức năng chưa đạt, không duyệt được")
     shots.clean(run.folder / "app")
     audit.write(run, "accept", decision="accepted")
+    if output.should_auto_sync(run):
+        try:
+            output.sync_app(run, message="chore: accepted release", runs_root=RUNS)
+        except RunError as error:
+            print(f"Chưa đồng bộ được thư mục thành phẩm: {error}")
     run.set("accepted")
     print(reviewer.describe(run))
-    print(f"Đã duyệt. App: {run.folder / 'app'}")
+    print(f"Đã duyệt. App: {run.data.get('output_dir') or (run.folder / 'app')}")
     note_mock(run.data["agent"])
+    return 0
+
+
+def cmd_sync(args):
+    run = Run.load(RUNS, args.run_id)
+    res = output.sync_app(run, target=args.out, init_git=not args.no_git, runs_root=RUNS)
+    print(f"Đã đồng bộ {res['files']} file sang {res['target']}" + (" (đã tạo commit Git)" if res["committed"] else ""))
+    if res["backed_up"]:
+        print(f"Đã cất {len(res['backed_up'])} file sửa tay vào output-backup/")
     return 0
 
 
@@ -536,6 +600,8 @@ def main(argv=None):
     new.add_argument("--request", required=True)
     new.add_argument("--agent", choices=("real", "mock"), default="real", help="mock chạy cả luồng bằng bài soạn sẵn")
     new.add_argument("--no-ask", action="store_true", help="viết đặc tả luôn, không hỏi lại")
+    new.add_argument("--out", help="thư mục lưu mã nguồn thành phẩm sạch (mặc định E:\\ai-factory-apps\\<ten-app>)")
+    new.add_argument("--mode", choices=MODES, default="standard", help="chế độ dây chuyền: fast | standard | thorough")
     answer = add("answer", cmd_answer, "trả lời câu hỏi của AI để viết đặc tả", yes=True)
     replies = answer.add_mutually_exclusive_group(required=True)
     replies.add_argument("--answer", action="append", help="một câu trả lời, viết lại tùy chọn này cho từng câu hỏi")
@@ -546,7 +612,8 @@ def main(argv=None):
     add("tweak", cmd_tweak, "sửa tên và nhãn hiển thị của đặc tả khi đang chờ duyệt, không gọi model").add_argument("--patch-json", required=True)
     add("doctor", cmd_doctor, "kiểm tra môi trường, phần mềm và cấu hình an toàn", run_id=False)
     add("shots", cmd_shots, "chụp các màn hình của app đã đạt, không gọi model")
-    add("approve", cmd_approve, "duyệt đặc tả và bắt đầu viết code", yes=True, wait=True)
+    approve = add("approve", cmd_approve, "duyệt đặc tả và bắt đầu viết code", yes=True, wait=True)
+    approve.add_argument("--mode", choices=MODES, help="chế độ dây chuyền: fast | standard | thorough")
     resume = add("resume", cmd_resume, "chạy tiếp từ chỗ dừng", yes=True, wait=True)
     resume.add_argument("--redo-tests", action="store_true", help="viết lại cả bài test của chức năng chưa đạt")
     resume.add_argument("--cancel-fix", action="store_true", help="bỏ việc sửa đang làm dở, giữ bản cũ, không gọi agent")
@@ -561,6 +628,9 @@ def main(argv=None):
     add("status", cmd_status, "xem tiến độ")
     add("start", cmd_start, "mở app để dùng thử").add_argument("--port", type=int, default=3100)
     add("accept", cmd_accept, "duyệt app lần cuối")
+    sync = add("sync", cmd_sync, "đồng bộ mã nguồn thành phẩm sạch sang thư mục đích")
+    sync.add_argument("--out", help="thư mục đích (mặc định dùng AI_FACTORY_OUTPUT_DIR)")
+    sync.add_argument("--no-git", action="store_true", help="không tự tạo commit Git trong thư mục đích")
     add("report", cmd_report, "ghi báo cáo vào reports/factory/").add_argument("--name")
     numbers = add("stats", cmd_stats, "cộng số liệu nhiều lần chạy, ghi vào reports/factory/", run_id=False)
     numbers.add_argument("run_ids", nargs="+", metavar="run_id")

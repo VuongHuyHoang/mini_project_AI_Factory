@@ -1,5 +1,6 @@
 """Bảng app: thẻ nằm cột nào và agent nào đang làm. Chỉ suy ra từ trạng thái và nhật ký thật, không biết thì để trống."""
 from factory import reviewer, ui_reviewer
+from factory.agents import events
 from factory.report import scrub
 from factory.web.plain import plain
 from factory.web.progress import APP_STEPS, STEPS, at
@@ -8,10 +9,10 @@ DESIGN, EXTRA = ("new", "answer", "revise"), ("review", "shots")
 COLUMNS = {"needs_answers": "spec", "needs_approval": "spec", "paused": "line", "failed": "line", "interrupted": "line",
            "needs_review": "try", "accepted": "done"}
 # Bước trong nhật ký và ai làm. "check" là code của factory, không phải AI.
-WHO = {"ask": "ask", "analyst": "spec", "revise": "spec", "architect": "arch", "tester": "test", "coder": "code", "review": "rev", "review_ui": "ui",
+WHO = {"ask": "ask", "analyst": "spec", "revise": "spec", "architect": "arch", "tester": "test", "coder": "code", "lead": "arch", "review": "rev", "review_ui": "ui",
        "guard": "check", "prepare": "check", "test_checks": "check", "checks": "check", "release": "check", "shots": "check"}
 WORDS = {"guard": "kiểm tra yêu cầu", "ask": "xem yêu cầu còn thiếu gì", "analyst": "viết mô tả app", "revise": "sửa mô tả app",
-         "architect": "chọn quan hệ giữa các chức năng", "prepare": "cài thư viện", **STEPS, **APP_STEPS}
+         "architect": "chọn quan hệ giữa các chức năng", "lead": "chẩn đoán lỗi để tự gỡ kẹt", "prepare": "cài thư viện", **STEPS, **APP_STEPS}
 
 
 def column(run, state, job):
@@ -23,8 +24,15 @@ def column(run, state, job):
     return "try" if job and job["command"] in EXTRA else "line"
 
 
-def working(step, feature=None, since=None):
-    return {"who": WHO[step], "step": WORDS[step], "feature": feature, "since": since}
+def working(step, feature=None, since=None, *, detail=None, worker=None, model=None):
+    out = {"who": WHO[step], "step": WORDS[step], "feature": feature, "since": since}
+    if detail:
+        out["detail"] = detail
+    if worker:
+        out["worker"] = worker
+    if model:
+        out["model"] = model
+    return out
 
 
 def _design(run, log, command):
@@ -78,7 +86,11 @@ def actor(run, log, line, job, going, named):
         step, feature = "prepare", None
     else:
         step, feature = _marked(line)
-    return working(step, feature, since and int(since)) if step else None
+    live = events.read_live(run.folder)
+    detail = live.get("action") if live else None
+    worker = live.get("worker") if live else None
+    model = live.get("model") if live else None
+    return working(step, feature, since and int(since), detail=detail, worker=worker, model=model) if step else None
 
 
 def last(log, named):

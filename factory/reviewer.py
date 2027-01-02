@@ -1,7 +1,9 @@
 """Agent review: đọc hợp đồng và code, trả danh sách phát hiện. Chỉ góp ý, không quyết định app đạt hay không."""
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import re
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -142,7 +144,7 @@ def current(run):
 
 
 def review_run(run, runners):
-    """Review các chức năng có code mới. runners là hàm, chỉ gọi khi có việc phải làm. Không đổi trạng thái app."""
+    """Review song song các chức năng có code mới. runners là hàm, chỉ gọi khi có việc phải làm. Không đổi trạng thái app."""
     known = current(run)
     todo = [(f, files) for f in _features(run) if f["name"] not in known and (files := _files(run, f["name"]))]
     if not todo:
@@ -152,18 +154,44 @@ def review_run(run, runners):
     except RunError as error:
         print(f"Không review được: {error}")
         return
+    lock = threading.Lock()
     run.data["calls"].setdefault("review", 0)
-    for feature, files in todo:
+
+    def one(item):
+        feature, files = item
         name = feature["name"]
         print(f"[{name}] Agent review...", flush=True)
-        result = review_code(feature, files, available, on_call=lambda runner: run.count_call("review"))
+
+        def on_call(runner):
+            with lock:
+                run.count_call("review")
+
+        result = review_code(feature, files, list(available), on_call=on_call)
         text = f"{len(result.findings)} phát hiện, loại {result.dropped}" if result.status == "ok" else ""
-        audit.write(run, "review", feature=name, tool=result.tool, model=result.model, prompt_version=PROMPT, attempt=result.calls,
-                    status=result.status, seconds=result.seconds, usage=result.usage,
-                    reason="; ".join(filter(None, [text, *result.failures, *([result.reason] if result.reason not in result.failures else [])])))
-        if result.status == "ok":
-            write_json(run.folder / "review.json", _saved(run) | {name: {
-                "digest": _digest(feature, files), "tool": result.tool, "model": result.model, "findings": result.findings, "dropped": result.dropped}})
+        with lock:
+            audit.write(run, "review", feature=name, tool=result.tool, model=result.model, prompt_version=PROMPT, attempt=result.calls,
+                        status=result.status, seconds=result.seconds, usage=result.usage,
+                        reason="; ".join(filter(None, [text, *result.failures, *([result.reason] if result.reason not in result.failures else [])])))
+            if result.status == "ok":
+                write_json(run.folder / "review.json", _saved(run) | {name: {
+                    "digest": _digest(feature, files), "tool": result.tool, "model": result.model, "findings": result.findings, "dropped": result.dropped}})
+
+    if len(todo) == 1:
+        one(todo[0])
+    else:
+        with ThreadPoolExecutor(max_workers=min(3, len(todo))) as pool:
+            list(pool.map(one, todo))
+
+
+def high_findings(run):
+    """Các phát hiện mức độ 'high' đã xác thực trích dẫn thật, gom theo tên chức năng (dùng cho Active Review Gate)."""
+    known = current(run)
+    found = {}
+    for name, data in known.items():
+        highs = [f for f in data.get("findings") or [] if f.get("severity") == "high"]
+        if highs:
+            found[name] = highs
+    return found
 
 
 SEVERITY = {"high": "nặng", "medium": "vừa", "low": "nhẹ"}

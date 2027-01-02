@@ -3,12 +3,14 @@ import ctypes
 import os
 import subprocess
 import tempfile
+import threading
+import time
 from contextlib import contextmanager
 from ctypes import wintypes
 from dataclasses import dataclass
 
-# Gồm cả các biến khiến công cụ chuyển sang Google Cloud, nơi tính tiền theo lượng dùng.
-SECRET_WORDS = ("KEY", "TOKEN", "SECRET", "PASSWORD", "CREDENTIAL", "VERTEX", "GOOGLE_CLOUD", "DATABASE_URL")
+# Gồm cả các biến khiến công cụ chuyển sang API tính phí theo token (Google Cloud, Anthropic, OpenAI...).
+SECRET_WORDS = ("KEY", "TOKEN", "SECRET", "PASSWORD", "CREDENTIAL", "VERTEX", "GOOGLE_CLOUD", "DATABASE_URL", "ANTHROPIC_BASE_URL", "OPENAI_BASE_URL")
 
 
 def clean_env(env):
@@ -19,9 +21,10 @@ def clean_env(env):
 
 @dataclass
 class Finished:
-    code: int | None  # None nếu chạy quá thời gian
+    code: int | None  # None nếu chạy quá thời gian hoặc bị ngắt do treo
     stdout: str
     stderr: str
+    stalled: bool = False
 
 
 class _BasicLimits(ctypes.Structure):
@@ -66,11 +69,11 @@ class _Job:
 
 
 @contextmanager
-def _started(args, out, err, cwd, env):
+def _started(args, out, err, cwd, env, stdin=subprocess.DEVNULL):
     """Mở chương trình trong một job. Rời khối with thì mọi tiến trình con đều dừng."""
     job = _Job()
     try:
-        process = subprocess.Popen(args, cwd=cwd, env=clean_env(os.environ) | (env or {}), stdin=subprocess.DEVNULL,
+        process = subprocess.Popen(args, cwd=cwd, env=clean_env(os.environ) | (env or {}), stdin=stdin,
                                    stdout=out, stderr=err)
         try:
             job.add(process)
@@ -99,6 +102,92 @@ def run(args, timeout, cwd=None, env=None):
             file.seek(0)
             texts.append(file.read().decode("utf-8", "replace").replace("\r\n", "\n"))
     return Finished(code, *texts)
+
+
+def run_stream(args, timeout, *, cwd=None, env=None, stdin_text=None, on_line=None, stall_timeout=None):
+    """Chạy chương trình có luồng stdout theo từng dòng (NDJSON), hỗ trợ stdin và phát hiện treo sớm (stall_timeout).
+
+    Vẫn bọc trong Windows Job Object nên khi dừng/quá giờ/treo, mọi tiến trình con đều bị kết thúc sạch.
+    """
+    stdout_lines, stderr_chunks = [], []
+    last_activity = [time.monotonic()]
+    lock = threading.Lock()
+
+    def touch():
+        with lock:
+            last_activity[0] = time.monotonic()
+
+    def read_stdout(pipe):
+        try:
+            for raw in iter(pipe.readline, b""):
+                text = raw.decode("utf-8", "replace").replace("\r\n", "\n")
+                touch()
+                stdout_lines.append(text)
+                if on_line:
+                    try:
+                        on_line(text.rstrip("\n"))
+                    except Exception:
+                        pass
+        except OSError:
+            pass
+        finally:
+            try:
+                pipe.close()
+            except OSError:
+                pass
+
+    def read_stderr(pipe):
+        try:
+            for raw in iter(pipe.readline, b""):
+                touch()
+                stderr_chunks.append(raw.decode("utf-8", "replace").replace("\r\n", "\n"))
+        except OSError:
+            pass
+        finally:
+            try:
+                pipe.close()
+            except OSError:
+                pass
+
+    stdin_mode = subprocess.PIPE if stdin_text is not None else subprocess.DEVNULL
+    code, stalled = None, False
+    with _started(args, subprocess.PIPE, subprocess.PIPE, cwd, env, stdin=stdin_mode) as proc:
+        if stdin_text is not None and proc.stdin:
+            try:
+                proc.stdin.write(stdin_text.encode("utf-8"))
+                proc.stdin.flush()
+            except OSError:
+                pass
+            finally:
+                try:
+                    proc.stdin.close()
+                except OSError:
+                    pass
+        t_out = threading.Thread(target=read_stdout, args=(proc.stdout,), daemon=True)
+        t_err = threading.Thread(target=read_stderr, args=(proc.stderr,), daemon=True)
+        t_out.start()
+        t_err.start()
+        deadline = time.monotonic() + timeout
+        while True:
+            ret = proc.poll()
+            if ret is not None:
+                code = ret
+                break
+            now = time.monotonic()
+            if now >= deadline:
+                code = None
+                break
+            with lock:
+                quiet = now - last_activity[0]
+            if stall_timeout and quiet >= stall_timeout:
+                code = None
+                stalled = True
+                break
+            time.sleep(0.1)
+    # Rời khối with là job.close() đã dừng mọi tiến trình con -> pipe tự đóng ngay.
+    t_out.join(5)
+    t_err.join(5)
+    return Finished(code, "".join(stdout_lines), "".join(stderr_chunks), stalled=stalled)
 
 
 def foreground(args, env=None):

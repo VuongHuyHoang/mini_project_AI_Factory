@@ -30,7 +30,8 @@ const SAMPLE_USERS = [
 export function openDatabase(dataDir: string, features: Record<string, Feature>): DatabaseSync {
   mkdirSync(dataDir, { recursive: true });
   const db = new DatabaseSync(join(dataDir, "app.db"));
-  db.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;");
+  db.exec("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 3000;");
+  if (process.env.CI === "1") db.exec("PRAGMA synchronous = NORMAL;");
   db.exec(SCHEMA);
   // Từ đây SQL của các chức năng không mở hay tạo được file database khác (ATTACH, VACUUM INTO).
   db.setAuthorizer((action) => (action === constants.SQLITE_ATTACH ? constants.SQLITE_DENY : constants.SQLITE_OK));

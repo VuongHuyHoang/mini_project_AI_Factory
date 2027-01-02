@@ -15,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from factory import process, shots, system
+from factory.agents import events
 from factory.report import scrub
 from factory.run_report import MOCK_NOTE
 from factory.state import RUNS, Run, RunError
@@ -36,9 +37,9 @@ MAX_BODY = 100_000
 RUN_ID = r"\d{8}-\d{6}(?:-\d+)?"
 
 # Lệnh được phép gọi từ web: các tham số của nó. Tham số chữ luôn viết --tên=giá trị để không bị hiểu thành tùy chọn khác.
-LONG = {"new": ("request", "agent", "no-ask"), "revise": ("note",), "answer": ("answers-json",), "approve": ("wait",), "resume": ("redo-tests", "cancel-fix", "wait"),
+LONG = {"new": ("request", "agent", "no-ask", "out", "mode"), "revise": ("note",), "answer": ("answers-json",), "approve": ("wait", "mode"), "resume": ("redo-tests", "cancel-fix", "wait"),
         "fix": ("feature", "note", "finding", "ui-finding", "no-proof", "wait"), "review": (), "shots": ()}
-SHORT = {"accept": (), "color": ("name",), "style": ("name",), "report": (), "tweak": ("patch-json",)}
+SHORT = {"accept": (), "color": ("name",), "style": ("name",), "report": (), "tweak": ("patch-json",), "sync": ("out",)}
 FREE = ("shots",)  # không gọi model và không có --yes
 ENV = {"PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
 
@@ -148,11 +149,16 @@ class Background:
             return []
 
 
-class Factory:
-    """Việc đang chạy và app đang mở thử. Mỗi thứ tối đa một."""
+MAX_JOBS = 2
 
-    def __init__(self):
+
+class Factory:
+    """Quản lý đa việc chạy nền song song (tối đa MAX_JOBS app khác nhau) và 1 app đang mở thử."""
+
+    def __init__(self, max_jobs=MAX_JOBS):
         self.lock = threading.RLock()
+        self.max_jobs = max_jobs
+        self.entries = []  # danh sách {"work": Background, "about": dict}, mới nhất ở cuối
         self.work, self.about, self.open, self.trial = None, {}, None, None
         self.closing = threading.Event()
         self._cond = threading.Condition()
@@ -180,16 +186,34 @@ class Factory:
         folder.mkdir(parents=True, exist_ok=True)
         return folder / f"{datetime.now():%Y%m%d-%H%M%S-%f}-{name}.log"
 
-    def job(self):
+    def _format_entry(self, entry):
+        work, about = entry["work"], entry["about"]
+        if about["run_id"] is None:  # lệnh new: mã lần chạy chỉ có sau khi lệnh tạo thư mục
+            fresh = sorted(p.name for p in RUNS.glob("2*") if re.fullmatch(RUN_ID, p.name) and p.name not in about["before"])
+            about["run_id"] = fresh[0] if fresh else None
+        return {
+            "id": about["id"], "command": about["command"], "run_id": about["run_id"], "running": work.running,
+            "code": work.code, "stopped": work.stopped, "started": about["started"],
+            "lines": plain("\n".join(work.lines()), view.titles_of(about["run_id"])).splitlines(),
+        }
+
+    def all_jobs(self):
+        """Danh sách các việc đang chạy (hoặc việc gần nhất nếu không còn việc nào chạy)."""
         with self.lock:
-            if not self.work:
+            running = [self._format_entry(e) for e in self.entries if e["work"].running]
+            if running:
+                return running
+            return [self._format_entry(self.entries[-1])] if self.entries else []
+
+    def job(self):
+        """Việc chính (đang chạy mới nhất, hoặc vừa kết thúc gần nhất) để tương thích giao diện hiện có."""
+        with self.lock:
+            if not self.entries:
                 return None
-            if self.about["run_id"] is None:  # lệnh new: mã lần chạy chỉ có sau khi lệnh tạo thư mục
-                fresh = sorted(p.name for p in RUNS.glob("2*") if re.fullmatch(RUN_ID, p.name) and p.name not in self.about["before"])
-                self.about["run_id"] = fresh[0] if fresh else None
-            work = self.work
-            return {"id": self.about["id"], "command": self.about["command"], "run_id": self.about["run_id"], "running": work.running,
-                    "code": work.code, "stopped": work.stopped, "started": self.about["started"], "lines": plain("\n".join(work.lines()), view.titles_of(self.about["run_id"])).splitlines()}
+            for entry in reversed(self.entries):
+                if entry["work"].running:
+                    return self._format_entry(entry)
+            return self._format_entry(self.entries[-1])
 
     def start(self, name, run_id, options, confirmed=None):
         args = command(name, run_id, options, yes=True)
@@ -198,23 +222,35 @@ class Factory:
         if name not in FREE and confirmed != seal(name, run_id, options):
             raise RunError("App đã thay đổi sau khi bạn xem trước. Chưa chạy gì, hãy xem lại rồi bấm lại")
         with self.lock:
-            if self.work and self.work.running:
-                raise RunError("Đang có việc khác chạy. Đợi xong hoặc dừng việc đó trước")
+            active = [e for e in self.entries if e["work"].running]
+            for e in active:
+                if (run_id and e["about"]["run_id"] == run_id) or (name == "new" and e["about"]["command"] == "new"):
+                    raise RunError("Đang có việc khác chạy cho app này. Đợi xong hoặc dừng việc đó trước")
+            if len(active) >= self.max_jobs:
+                raise RunError(f"Đang có việc khác chạy (tối đa {self.max_jobs} app song song). Đợi xong hoặc dừng việc đó trước")
             if self.trial and self.trial["run_id"] == run_id:
                 self.close()
-            self.about = {"id": time.time_ns(), "command": name, "run_id": run_id if name != "new" else None, "started": time.time(),
-                          "before": {p.name for p in RUNS.glob("2*")} if RUNS.is_dir() else set()}
-            self.work = Background(args, self._log(name), on_done=self.bump)
+            about = {
+                "id": time.time_ns(), "command": name, "run_id": run_id if name != "new" else None, "started": time.time(),
+                "before": {p.name for p in RUNS.glob("2*")} if RUNS.is_dir() else set(),
+            }
+            work = Background(args, self._log(name), on_done=self.bump)
+            self.work, self.about = work, about
+            self.entries = [*active, {"work": work, "about": about}][-10:]
             self.bump()
-            return {"ok": True, "id": self.about["id"]}
+            return {"ok": True, "id": about["id"]}
 
-    def stop(self):
+    def stop(self, run_id=None):
         with self.lock:
-            if self.work and self.work.running:
-                self.work.stop()
-                if self.about["run_id"]:
-                    shots.clean(RUNS / self.about["run_id"] / "app")
-                self.bump()
+            for entry in list(self.entries):
+                if not entry["work"].running:
+                    continue
+                if run_id and entry["about"]["run_id"] != run_id:
+                    continue
+                entry["work"].stop()
+                if entry["about"]["run_id"]:
+                    shots.clean(RUNS / entry["about"]["run_id"] / "app")
+            self.bump()
         return {"ok": True}
 
     def try_app(self, run_id):
@@ -222,7 +258,7 @@ class Factory:
         if not isinstance(run_id, str) or not re.fullmatch(RUN_ID, run_id):
             raise RunError("Mã lần chạy không hợp lệ")
         with self.lock:
-            if self.work and self.work.running and self.about["run_id"] == run_id:
+            if any(e["work"].running and e["about"]["run_id"] == run_id for e in self.entries):
                 raise RunError("Factory đang làm app này, đợi xong rồi mở")
             self.close()
             with socket.socket() as sock:
@@ -258,6 +294,9 @@ class Factory:
             if self.open and not self.open.running:
                 self.open = self.trial = None
             return self.trial
+
+    def active_run_ids(self):
+        return {j["run_id"] for j in self.all_jobs() if j["running"] and j["run_id"]}
 
     def active_run_id(self):
         job = self.job()
@@ -349,12 +388,15 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/system":
             return self.answer(lambda: {
                 "doctor": system.doctor(),
-                "storage": system.storage_summary(RUNS, self.factory.active_run_id()),
+                "storage": system.storage_summary(RUNS, self.factory.active_run_ids()),
             })
         if path == "/api/system/doctor":
             return self.answer(system.doctor)
         if path == "/api/system/storage":
-            return self.answer(lambda: system.storage_summary(RUNS, self.factory.active_run_id()))
+            return self.answer(lambda: system.storage_summary(RUNS, self.factory.active_run_ids()))
+        live = re.fullmatch(rf"/api/live/({RUN_ID})", path)
+        if live:
+            return self.answer(lambda: {"live": events.read_live(RUNS / live[1])})
         exported = re.fullmatch(rf"/api/export/({RUN_ID})", path)
         if exported:
             try:
@@ -367,12 +409,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(lambda: replay.events(Run.load(RUNS, again[1])))
         run = re.fullmatch(rf"/api/runs/({RUN_ID})", path)
         if run:
-            return self.answer(lambda: view.detail(run[1], self.factory.job(), self.factory.opened()))
+            return self.answer(lambda: view.detail(run[1], self.factory.all_jobs(), self.factory.opened()))
         self.send(404, {"error": "Không có trang này"})
 
     def state(self):
+        jobs = self.factory.all_jobs()
         job = self.factory.job()
-        return {"runs": view.runs(job), "job": job, "trial": self.factory.opened(), "palettes": view.palettes(), "styles": view.styles(), "quota": view.last_quota()}
+        return {"runs": view.runs(jobs), "job": job, "jobs": jobs, "trial": self.factory.opened(), "palettes": view.palettes(), "styles": view.styles(), "quota": view.last_quota()}
 
     def do_POST(self):
         length = self.headers.get("Content-Length", "")
@@ -392,7 +435,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/quick": lambda: self.quick(name, run_id, options),
             "/api/mark": lambda: self.mark(run_id, data.get("name"), data.get("hidden")),
             "/api/quota": lambda: {"time": datetime.now().isoformat(timespec="seconds"), "left": limits.remaining()},
-            "/api/stop": self.factory.stop,
+            "/api/stop": lambda: self.factory.stop(run_id),
             "/api/try": lambda: self.factory.try_app(run_id),
             "/api/close": self.factory.close,
             "/api/open-folder": lambda: self.open_folder(run_id),
@@ -444,7 +487,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def system_preview(self, action, run_ids):
         token = seal_system(action, run_ids)
-        summary_data = system.storage_summary(RUNS, self.factory.active_run_id())
+        summary_data = system.storage_summary(RUNS, self.factory.active_run_ids())
         by_id = {r["id"]: r for r in summary_data["runs"]}
         picked = [by_id[i] for i in dict.fromkeys(run_ids) if i in by_id]
         if not picked:
@@ -469,7 +512,7 @@ class Handler(BaseHTTPRequestHandler):
             raise RunError("Trạng thái lưu trữ vừa thay đổi sau khi xem trước. Hãy xem lại rồi bấm lại")
         if self.factory.opened() and self.factory.opened()["run_id"] in run_ids:
             self.factory.close()
-        res = system.clean_cache(RUNS, run_ids, self.factory.active_run_id())
+        res = system.clean_cache(RUNS, run_ids, self.factory.active_run_ids())
         self.factory.bump()
         return {"ok": True, **res, "freed_text": _human_bytes(res["freed_bytes"])}
 
@@ -478,7 +521,7 @@ class Handler(BaseHTTPRequestHandler):
             raise RunError("Trạng thái lưu trữ vừa thay đổi sau khi xem trước. Hãy xem lại rồi bấm lại")
         if self.factory.opened() and self.factory.opened()["run_id"] in run_ids:
             self.factory.close()
-        res = system.delete_runs(RUNS, run_ids, self.factory.active_run_id())
+        res = system.delete_runs(RUNS, run_ids, self.factory.active_run_ids())
         self.factory.bump()
         return {"ok": True, **res, "freed_text": _human_bytes(res["freed_bytes"])}
 

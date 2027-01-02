@@ -233,3 +233,74 @@ def running_id(folder):
                 return file.read(100).decode("ascii", "replace") or None
     except OSError:
         return None
+
+
+@contextmanager
+def lock_run(run_folder):
+    """Khóa riêng một lần chạy (<run>/run.lock), cho phép nhiều app khác nhau chạy song song."""
+    run_folder = Path(run_folder)
+    run_folder.mkdir(parents=True, exist_ok=True)
+    with open(run_folder / "run.lock", "a+", encoding="ascii") as file:
+        file.seek(0)
+        try:
+            msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            raise RunError(f"App {run_folder.name} đang được chạy ở cửa sổ khác") from None
+        file.truncate(0)
+        file.write("*" + run_folder.name)
+        file.flush()
+        try:
+            yield
+        finally:
+            file.seek(0)
+
+
+@contextmanager
+def lock_slot(runs_root, run_id, max_slots=2):
+    """Khóa riêng lần chạy kèm giới hạn tối đa max_slots job đồng thời trên máy."""
+    runs_root = Path(runs_root)
+    runs_root.mkdir(parents=True, exist_ok=True)
+    with lock_run(runs_root / run_id):
+        acquired = None
+        for idx in range(max(1, max_slots)):
+            handle = open(runs_root / f"slot-{idx}.lock", "a+", encoding="ascii")
+            handle.seek(0)
+            try:
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                handle.truncate(0)
+                handle.write("*" + run_id)
+                handle.flush()
+                acquired = handle
+                break
+            except OSError:
+                handle.close()
+        if acquired is None:
+            raise RunError(f"Đang có {max_slots} app chạy song song (đạt giới hạn tài nguyên). Đợi 1 app xong rồi thử lại")
+        try:
+            yield
+        finally:
+            try:
+                acquired.seek(0)
+                acquired.close()
+            except OSError:
+                pass
+
+
+def running_ids(folder):
+    """Tập mã các lần chạy đang hoạt động (gồm cả factory.lock cũ lẫn run.lock đa luồng)."""
+    folder = Path(folder)
+    active = set()
+    legacy = running_id(folder)
+    if legacy:
+        active.add(legacy)
+    if folder.is_dir():
+        for lock_file in folder.glob("2*/run.lock"):
+            try:
+                with open(lock_file, "rb", buffering=0) as f:
+                    try:
+                        f.read(1)
+                    except PermissionError:
+                        active.add(lock_file.parent.name)
+            except OSError:
+                continue
+    return active

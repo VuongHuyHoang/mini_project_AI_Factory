@@ -8,7 +8,7 @@ from factory import audit, reviewer, stats, ui_reviewer, waiting
 from factory.palettes import DEFAULT, DEFAULT_STYLE, PALETTES, STYLES
 from factory.report import scrub
 from factory.spec import KINDS, linked
-from factory.state import RUNS, STATUS, Run, RunError, running_id, write_json
+from factory.state import RUNS, STATUS, Run, RunError, running_ids, write_json
 from factory.web import crew, guide
 from factory.web.plain import check_name, plain
 from factory.web.progress import progress, seconds, typical
@@ -84,20 +84,43 @@ def _name(run):
     return marks(run).get("name") or (run.data.get("shown_spec") or {}).get("app_name") or (run.data["request"] or "Yêu cầu bị chặn")[:60]
 
 
+def _load_cached(run_id):
+    """Đọc Run có cache theo (st_ino, st_mtime_ns, st_size) của state.json để SSE không đọc lại đĩa liên tục."""
+    folder = RUNS / run_id
+    state_file = folder / "state.json"
+    data = _cached(state_file, lambda p: json.loads(p.read_text(encoding="utf-8")), None)
+    if isinstance(data, dict) and data.get("run_id") == run_id and data.keys() >= Run.load.__globals__["KEYS"]:
+        return Run(folder, data)
+    return Run.load(RUNS, run_id)
+
+
+def _match_job(run_id, job):
+    """Tìm thông tin job khớp với run_id từ 1 job đơn lẻ hoặc danh sách nhiều job đang chạy."""
+    if not job:
+        return None
+    if isinstance(job, dict):
+        return job if job.get("running") and job.get("run_id") == run_id else None
+    for item in job:
+        if isinstance(item, dict) and item.get("running") and item.get("run_id") == run_id:
+            return item
+    return None
+
+
 def _state(run, job):
     """Trạng thái để hiện, thêm hai trường hợp mà state.json không biết: đang chạy và bị ngắt."""
     status = run.data["status"]
-    if job and job["running"] and job["run_id"] == run.id:
+    if _match_job(run.id, job):
         return "running"
+    active = running_ids(RUNS)
     if status == "building":
-        return "running" if running_id(RUNS) == run.id else "interrupted"
-    if run.data.get("waiting_until") and running_id(RUNS) == run.id:  # đang đợi hạn mức ở cửa sổ khác
+        return "running" if run.id in active else "interrupted"
+    if run.data.get("waiting_until") and run.id in active:  # đang đợi hạn mức ở cửa sổ khác
         return "running"
     return status
 
 
 def _progress(run, log, line, state, job):
-    mine = job if job and job["running"] and job["run_id"] == run.id else None
+    mine = _match_job(run.id, job)
     if state != "running" or not run.data["features"] or mine and mine["command"] not in BUILDING:
         return None
     if run.data.get("waiting_until"):
@@ -108,7 +131,7 @@ def _progress(run, log, line, state, job):
 def _iter_runs():
     for folder in sorted(RUNS.glob("2*"), reverse=True) if RUNS.is_dir() else []:
         try:
-            yield Run.load(RUNS, folder.name)
+            yield _load_cached(folder.name)
         except RunError:
             continue
 
@@ -129,7 +152,7 @@ def runs(job):
     found = []
     for run in _iter_runs():
         state, going, actor, last = _state(run, job), None, None, None
-        mine = job if job and job["running"] and job["run_id"] == run.id else None
+        mine = _match_job(run.id, job)
         spec, named = run.data.get("shown_spec"), titles(run)
         ready = state in ("needs_review", "accepted") and bool(spec)
         if state == "running":
@@ -281,7 +304,8 @@ def detail(run_id, job, trial):
         "seconds": round(sum(map(seconds, log))), "quota": _quota(log),
         "reviews": _reviews(run) if ready else None,
         "fix": scrub(run.data["fix"]) if run.data.get("fix") else None,
-        "folder": scrub(str(run.folder)), "app": (run.folder / "app").is_dir(),
+        "folder": scrub(str(run.folder)), "output_dir": scrub(run.data["output_dir"]) if run.data.get("output_dir") else None,
+        "synced_at": run.data.get("synced_at"), "app": (run.folder / "app").is_dir(),
         "tests_changed": run.data["status"] in ("paused", "failed") and bool(run.tests_changed()),
         "trial": trial if trial and trial["run_id"] == run.id else None,
         "log": [{

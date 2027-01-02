@@ -9,15 +9,40 @@ UNKNOWN = 15 * 60        # không biết giờ hồi thì thử lại sau từng
 AFTER = 60               # thêm một chút sau giờ hồi
 
 
-def empty(quota):
-    """Các hạn mức của model Gemini đã hết. Hạn mức của model khác không ảnh hưởng tới factory."""
-    return [q for q in quota or [] if q["id"].startswith("gemini") and q["remaining"] <= EMPTY]
+def empty(quota, buckets=("gemini",)):
+    """Các hạn mức đã hết trong nhóm bucket cần theo dõi. Mặc định chỉ xem nhóm 'gemini' để tương thích ngược."""
+    prefixes = tuple(buckets) if isinstance(buckets, (list, tuple, set)) else (buckets,)
+    return [q for q in quota or [] if any(q["id"].startswith(p) for p in prefixes) and q["remaining"] <= EMPTY]
 
 
-def ready_at(quota, now):
-    """Thời điểm nên chạy tiếp."""
+def any_bucket_ready(quota, buckets):
+    """True nếu còn ít nhất một bể hạn mức trong danh sách còn đủ chỗ để chạy tiếp."""
+    if not quota:
+        return False
+    for prefix in buckets:
+        group = [q for q in quota if q["id"].startswith(prefix)]
+        if group and all(q["remaining"] > EMPTY for q in group):
+            return True
+    return False
+
+
+def ready_at(quota, now, buckets=("gemini",)):
+    """Thời điểm nên chạy tiếp. Với nhiều bể, chọn mốc hồi sớm nhất của bể đầu tiên mở khóa lại."""
+    prefixes = tuple(buckets) if isinstance(buckets, (list, tuple, set)) else (buckets,)
+    if len(prefixes) > 1:
+        candidates = []
+        for prefix in prefixes:
+            drained = empty(quota, (prefix,))
+            if not drained:
+                continue
+            try:
+                candidates.append(max(now, *(datetime.fromisoformat(q["reset"]).timestamp() for q in drained)) + AFTER)
+            except (ValueError, TypeError, KeyError):
+                candidates.append(now + UNKNOWN)
+        if candidates:
+            return min(candidates)
     try:
-        return max(now, *(datetime.fromisoformat(q["reset"]).timestamp() for q in empty(quota) or [{}])) + AFTER
+        return max(now, *(datetime.fromisoformat(q["reset"]).timestamp() for q in empty(quota, prefixes) or [{}])) + AFTER
     except (ValueError, TypeError, KeyError):  # không có hạn mức nào hết, hoặc không đọc được giờ hồi
         return now + UNKNOWN
 
@@ -29,9 +54,10 @@ def clock(moment, now):
 
 def wait(run, agent, now=time.time, sleep=time.sleep):
     """True khi nên chạy tiếp, False nếu phải đợi quá lâu. Bị tắt giữa chừng thì lần chạy vẫn ở trạng thái tạm dừng."""
+    buckets = tuple(getattr(agent, "buckets", None) or ("gemini",))
     started, quota = now(), agent.quota()
     while True:
-        target = ready_at(quota, now())
+        target = ready_at(quota, now(), buckets=buckets)
         if target - started > MAX_SECONDS:
             run.data["waiting_until"] = None
             run.set("paused", f"Hết hạn mức, tới {clock(target, now())} mới hồi nên không đợi. Chạy tiếp sau giờ đó")
@@ -42,7 +68,8 @@ def wait(run, agent, now=time.time, sleep=time.sleep):
         while now() < target:  # xem giờ thật, vì máy có thể ngủ trong lúc đợi
             sleep(min(30, max(1, target - now())))
         quota = agent.quota()
-        if not empty(quota):
+        ready = any_bucket_ready(quota, buckets) if len(buckets) > 1 else not empty(quota, buckets)
+        if ready:
             run.data["waiting_until"] = None
             run.save()
             return True

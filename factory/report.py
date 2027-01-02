@@ -13,6 +13,12 @@ def scrub(value):
         return [scrub(v) for v in value]
     if isinstance(value, str):
         value = value.encode("utf-8", "replace").decode()  # ký tự hỏng làm lỗi khi ghi file
+        out_env = os.environ.get("AI_FACTORY_OUTPUT_DIR", "").strip()
+        if out_env:
+            out_path = Path(out_env).expanduser().resolve()
+            if len(out_path.parts) >= 2:
+                out_pat = r"[\\/]+".join(map(re.escape, out_path.parts[1:]))
+                value = re.sub(r"([A-Za-z]:|/[A-Za-z](?=/))?[\\/]+" + out_pat + r"(?!\w)", "<OUTPUT_DIR>", value, flags=re.I)
         home = r"[\\/]+".join(map(re.escape, Path.home().parts[1:]))
         value = re.sub(r"([A-Za-z]:|/[A-Za-z](?=/))?[\\/]+" + home + r"(?!\w)", "~", value, flags=re.I)
         return re.sub(r"[\w.+-]+@[\w-]+(\.[\w-]+)+", "[EMAIL]", value)

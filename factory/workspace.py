@@ -13,7 +13,7 @@ SAMPLE = "notes"  # chức năng mẫu có sẵn trong bộ khung
 
 # Thư mục và file do công cụ sinh ra, chỉ bỏ qua ở đúng các vị trí này.
 GENERATED = {
-    "api/data", "api/.test-data", "client/node_modules", "client/dist", "client/.expo", "client/expo-env.d.ts",
+    "api/data", "api/.test-data", "client/node_modules", "client/dist", "client/.dist-hash", "client/.expo", "client/expo-env.d.ts",
     "e2e/node_modules", "e2e/.data", "e2e/test-results",
 }
 # Tên đã dùng trong bộ khung (đường dẫn, màn hình, bảng dữ liệu, file test), từ bị cấm trong code và tên riêng của Windows.
@@ -26,9 +26,13 @@ def _is_link(path):
 
 
 def _scan(root, folder=None):
-    """Mọi file trong root, dạng đường dẫn tương đối. Liên kết được tính là một file và không đi vào trong."""
+    """Mọi file trong root, dạng đường dẫn tương đối. Liên kết được tính là một file và không đi vào trong, trừ junction thư viện hợp lệ."""
+    from factory import deps
+
     for path in sorted((folder or root).iterdir()):
         name = path.relative_to(root).as_posix()
+        if name in ("client/node_modules", "e2e/node_modules") and deps.is_valid_shared_link(path, root):
+            continue
         if _is_link(path):
             yield name
         elif name in GENERATED:
@@ -211,13 +215,17 @@ def remove_sample(app):
 
 
 def remove_tree(folder):
-    """Xóa cả thư mục, kể cả file chỉ đọc mà Windows không cho xóa."""
+    """Xóa cả thư mục, kể cả file chỉ đọc mà Windows không cho xóa. Junction chỉ gỡ liên kết, không xóa thư mục đích."""
     def retry(action, path, error):
         os.chmod(path, stat.S_IWRITE)
         action(path)
 
-    if Path(folder).exists():
-        shutil.rmtree(folder, onexc=retry)
+    target = Path(folder)
+    if target.is_junction():
+        os.rmdir(target)
+        return
+    if target.exists():
+        shutil.rmtree(target, onexc=retry)
 
 
 def keep_feature(app, dest, feature):

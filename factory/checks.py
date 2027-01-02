@@ -1,6 +1,9 @@
 """Build và test một app. Chạy: python -m factory.checks <thư mục app>, thêm --new để tạo app mới từ bộ khung."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
 import json
+import os
 import posixpath
 import re
 import shutil
@@ -11,11 +14,13 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from factory import process, workspace
+from factory import deps, process, workspace
 
 ENV = {"CI": "1", "EXPO_NO_TELEMETRY": "1"}
 LOG_TAIL = 4000
 TEST_FILES = ("api.test.ts", "web.spec.ts")  # tên file trong <run>/tests/<chức năng>/
+PARALLEL_STEPS = frozenset({"types_api", "types_client", "api_tests", "build_web"})
+RED_UI_EXPECT_TIMEOUT = "2500"
 
 
 @dataclass
@@ -92,25 +97,58 @@ def _free_port():
         return sock.getsockname()[1]
 
 
+def _e2e_workers():
+    """Số worker Playwright hợp lý theo CPU để chạy nhanh mà không làm nghẽn RAM 16 GB."""
+    return min(6, max(3, (os.cpu_count() or 4) // 2))
+
+
+def dist_hash(app):
+    """Mã băm SHA-256 của toàn bộ mã nguồn client ảnh hưởng tới bản build web."""
+    app = Path(app)
+    digest = hashlib.sha256()
+    for name in sorted(workspace._scan(app)):
+        if name.startswith("client/") and not name.startswith("client/assets/"):
+            digest.update(name.encode("utf-8") + b"\0" + (app / name).read_bytes() + b"\0")
+    return digest.hexdigest()
+
+
+def dist_ready(app):
+    """True nếu client/dist đã tồn tại và khớp với mã nguồn client hiện tại."""
+    app = Path(app)
+    marker = app / "client/.dist-hash"
+    if not (app / "client/dist/index.html").is_file() or not marker.is_file():
+        return False
+    try:
+        return marker.read_text(encoding="utf-8").strip() == dist_hash(app)
+    except OSError:
+        return False
+
+
+def save_dist_hash(app):
+    app = Path(app)
+    if (app / "client/dist/index.html").is_file():
+        (app / "client/.dist-hash").write_text(dist_hash(app) + "\n", encoding="utf-8")
+
+
 def steps(app):
     root = Path(app).resolve().as_posix()
     node, npm = _program("node"), _program("npm")
     # Không chạy script cài đặt của thư viện, nơi mã độc trong npm hay nằm.
-    install = [npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund", "--prefer-offline"]
+    install_cmd = [npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund", "--prefer-offline"]
     tsc = [node, f"{root}/client/node_modules/typescript/bin/tsc", "--noEmit", "-p"]
     return [
-        Step("install", install, "client", 600),
-        Step("install_e2e", install, "e2e", 300),
+        Step("install", install_cmd, "client", 600),
+        Step("install_e2e", install_cmd, "e2e", 300),
         Step("types_api", [*tsc, f"{root}/api"], "api", 120),
         Step("types_client", [*tsc, f"{root}/client"], "client", 180),
         Step("api_tests", [node, "--permission", f"--allow-fs-read={root}", f"--allow-fs-write={root}/api/.test-data",
                            # Để mở app ở tiến trình riêng, tiến trình đó không có quyền này.
                            "--allow-child-process", "--disable-warning=PERM0002",
                            "--test-reporter=tap", f"{root}/api/test/all.ts"], "api", 120, writable=".test-data"),
-        Step("build_web", [node, f"{root}/client/node_modules/expo/bin/cli", "export", "--platform", "web", "--clear"],
+        Step("build_web", [node, f"{root}/client/node_modules/expo/bin/cli", "export", "--platform", "web"],
              "client", 300),
         Step("e2e", [node, f"{root}/e2e/node_modules/@playwright/test/cli.js", "test"], "e2e", 300,
-             {"E2E_PORT": str(_free_port())}),
+             {"E2E_PORT": str(_free_port()), "E2E_WORKERS": str(_e2e_workers())}),
     ]
 
 
@@ -119,15 +157,26 @@ def installed(app):
     return all((Path(app) / folder / "node_modules/.package-lock.json").is_file() for folder in ("client", "e2e"))
 
 
-def install(app):
-    """Cài thư viện nếu chưa có. Trả về bước lỗi, hoặc None nếu xong."""
-    if installed(app):
-        return None
-    for step in steps(app)[:2]:
-        check = _run_step(Path(app).resolve(), step)
+def _install_direct(target):
+    target = Path(target).resolve()
+    for step in steps(target)[:2]:
+        check = _run_step(target, step)
         if not check.passed:
             return check
     return None
+
+
+def install(app):
+    """Gắn thư viện dùng chung hoặc cài mới nếu chưa có. Trả về bước lỗi, hoặc None nếu xong."""
+    app = Path(app).resolve()
+    if deps.deps_intact(app) or installed(app):
+        return None
+    if deps.lock_hash(app):
+        try:
+            return deps.link_deps(app, _install_direct)
+        except OSError:
+            pass
+    return _install_direct(app)
 
 
 def api_summary_problem(output):
@@ -235,19 +284,37 @@ def proof_api(app, place):
     return _one_api_test(app, "proof_red", Path(place).name)
 
 
-def failed_ui_tests(app, place):
-    """Build web rồi chạy bài test giao diện. Trả về (tên các test không đạt, số giây).
+def _run_build_web(app, step):
+    """Build web tận dụng cache Metro. Chỉ xóa cache (--clear) và thử lại 1 lần nếu build lỗi."""
+    check = _run_step(app, step)
+    if not check.passed and "--clear" not in step.args and "export" in step.args:
+        retry = _run_step(app, replace(step, args=[*step.args, "--clear"]))
+        check = Check(step.name, retry.passed, round(check.seconds + retry.seconds, 1), retry.log)
+    if check.passed:
+        save_dist_hash(app)
+    return check
 
-    Không chạy được test nào thì trả về Check của lỗi môi trường thay cho danh sách.
+
+def failed_ui_tests(app, place):
+    """Build web (tái sử dụng dist nếu mã nguồn client chưa đổi) rồi chạy bài test giao diện.
+
+    Trả về (tên các test không đạt, số giây). Không chạy được test nào thì trả về Check của lỗi môi trường.
     """
     app = Path(app).resolve()
     build, e2e = steps(app)[-2:]
-    built = _run_step(app, build)
-    if not built.passed:
-        return replace(built, name="test_env"), built.seconds
-    # Test chờ phần tử không có, nên rút ngắn thời gian chờ.
-    run = _run_step(app, replace(e2e, args=[*e2e.args, Path(place).name, "--reporter=json", "--timeout=10000"]))
-    seconds = round(built.seconds + run.seconds, 1)
+    build_seconds = 0.0
+    if not dist_ready(app):
+        built = _run_build_web(app, build)
+        build_seconds = built.seconds
+        if not built.passed:
+            return replace(built, name="test_env"), build_seconds
+    # Test Red-TDD chờ phần tử không có, nên rút ngắn thời gian expect xuống 2,5 giây.
+    run = _run_step(app, replace(
+        e2e,
+        args=[*e2e.args, Path(place).name, "--reporter=json", "--timeout=10000"],
+        env=e2e.env | {"E2E_EXPECT_TIMEOUT": RED_UI_EXPECT_TIMEOUT},
+    ))
+    seconds = round(build_seconds + run.seconds, 1)
     start = re.search(r"^\{", run.log, re.M)
     try:
         report = json.JSONDecoder().raw_decode(run.log[start.start():])[0]
@@ -325,14 +392,64 @@ def _run_all(app, feature, tested, fresh):
 
     if feature and not all(add(check(app, feature)) for check in (check_files, check_imports, check_own_tests)):
         return results
-    skip = ("install", "install_e2e") if fresh and installed(app) else ()
-    for step in steps(app):
-        if step.name in skip:
+
+    all_steps = list(steps(app))
+    # Dùng shared junction nếu app có lockfile thật và chưa cài, hoặc bỏ qua cài khi junction còn nguyên.
+    has_real_install = (len(all_steps) >= 2 and all_steps[0].name == "install" and all_steps[1].name == "install_e2e"
+                        and "ci" in all_steps[0].args)
+    skip = set()
+    if deps.deps_intact(app):
+        skip = {"install", "install_e2e"}
+    elif fresh and installed(app):
+        skip = {"install", "install_e2e"}
+    elif has_real_install and deps.lock_hash(app):
+        try:
+            failed = deps.link_deps(app, _install_direct)
+        except OSError:
+            failed = None
+        else:
+            if failed is not None:
+                add(failed)
+                return results
+            skip = {"install", "install_e2e"}
+
+    pending = [s for s in all_steps if s.name not in skip]
+    i = 0
+    while i < len(pending):
+        # Gom các bước độc lập (types_api, types_client, api_tests + acceptance_*, build_web) để chạy song song.
+        batch = []
+        while i < len(pending) and pending[i].name in PARALLEL_STEPS:
+            batch.append(pending[i])
+            i += 1
+        if len(batch) > 1 or (len(batch) == 1 and batch[0].name == "api_tests" and tested):
+            tasks = []
+            for step in batch:
+                if step.name == "build_web":
+                    tasks.append((step.name, lambda s=step: _run_build_web(app, s)))
+                else:
+                    tasks.append((step.name, lambda s=step: _run_step(app, s)))
+                if step.name == "api_tests":
+                    for name in tested:
+                        tasks.append((f"acceptance_{name}", lambda n=name: replace(acceptance_api(app, n), name=f"acceptance_{n}")))
+            with ThreadPoolExecutor(max_workers=min(6, len(tasks))) as pool:
+                futures = [pool.submit(fn) for _, fn in tasks]
+                checks_done = [fut.result() for fut in futures]
+            for check in checks_done:
+                if not add(check):
+                    return results
             continue
+        if batch:
+            step = batch[0]
+            runner = _run_build_web if step.name == "build_web" else _run_step
+            if not add(runner(app, step)):
+                return results
+            continue
+        step = pending[i]
+        i += 1
         if not add(_run_step(app, step)):
-            break
+            return results
         if step.name == "api_tests" and not all(add(replace(acceptance_api(app, x), name=f"acceptance_{x}")) for x in tested):
-            break
+            return results
     return results
 
 

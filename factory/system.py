@@ -13,8 +13,9 @@ from pathlib import Path
 
 from factory import process, workspace
 from factory.agents.antigravity import check_settings, find_agy
+from factory.agents.claude_code import find_claude, is_signed_in as claude_signed_in
 from factory.report import scrub
-from factory.state import Run, RunError, running_id
+from factory.state import Run, RunError, running_ids
 from src import config
 
 RUN_ID = r"\d{8}-\d{6}(?:-\d+)?"
@@ -40,16 +41,19 @@ def _quick_cmd(args, timeout=8):
 
 
 def _dir_bytes(path):
-    """Tính dung lượng một thư mục bằng os.scandir (không phát sinh thêm syscall stat trên Windows)."""
+    """Tính dung lượng một thư mục bằng os.scandir (không đi vào symlink/junction)."""
+    target = Path(path)
+    if target.is_symlink() or target.is_junction():
+        return 0
     total = 0
-    stack = [str(path)]
+    stack = [str(target)]
     while stack:
         cur = stack.pop()
         try:
             with os.scandir(cur) as it:
                 for entry in it:
                     try:
-                        if entry.is_symlink():
+                        if entry.is_symlink() or Path(entry.path).is_junction():
                             continue
                         if entry.is_dir(follow_symlinks=False):
                             stack.append(entry.path)
@@ -92,7 +96,7 @@ def _split_bytes(folder):
             with os.scandir(cur) as it:
                 for entry in it:
                     try:
-                        if entry.is_symlink():
+                        if entry.is_symlink() or Path(entry.path).is_junction():
                             continue
                         if entry.is_dir(follow_symlinks=False):
                             child_cache = in_cache or os.path.normcase(os.path.normpath(entry.path)) in cache_roots
@@ -115,16 +119,18 @@ def _split_bytes(folder):
 
 def doctor(check_agy_login=True):
     """Kiểm tra các phần mềm, quyền và khóa API cần cho factory. Tuyệt đối không trả giá trị API key."""
-    node_exe, npm_exe, agy = shutil.which("node"), shutil.which("npm"), find_agy()
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    node_exe, npm_exe, agy, claude_exe = shutil.which("node"), shutil.which("npm"), find_agy(), find_claude()
+    with ThreadPoolExecutor(max_workers=5) as pool:
         f_node = pool.submit(_quick_cmd, [node_exe, "--version"]) if node_exe else None
         f_npm = pool.submit(_quick_cmd, [npm_exe, "--version"]) if npm_exe else None
         f_agy_ver = pool.submit(_quick_cmd, [agy, "--version"], 10) if agy else None
         f_agy_login = pool.submit(_quick_cmd, [agy, "login", "--status"], 10) if (agy and check_agy_login) else None
+        f_claude_login = pool.submit(claude_signed_in, [claude_exe]) if (claude_exe and check_agy_login) else None
         node_ver = (f_node.result() or "").splitlines()[0] if f_node and f_node.result() else None
         npm_ver = (f_npm.result() or "").splitlines()[0] if f_npm and f_npm.result() else None
         agy_ver = (f_agy_ver.result() or "").splitlines()[0] if f_agy_ver and f_agy_ver.result() else None
         agy_signed = (f_agy_login.result() is not None) if f_agy_login else True
+        claude_ok = bool(f_claude_login.result()) if f_claude_login else bool(claude_exe)
 
     items = []
 
@@ -175,6 +181,14 @@ def doctor(check_agy_login=True):
             "hint": "" if agy_signed else "Chạy `agy login` trong cửa sổ dòng lệnh để đăng nhập.",
         })
 
+    items.append({
+        "id": "claude_cli", "name": "Claude Code CLI (tùy chọn, gói Claude Pro)",
+        "status": "ok" if (claude_exe and claude_ok) else "warn",
+        "detail": ("Đã cài và đăng nhập gói Claude Pro" if (claude_exe and claude_ok)
+                   else ("Đã cài nhưng chưa đăng nhập" if claude_exe else "Chưa cài (factory đang dùng 2 bể của Antigravity Pro)")),
+        "hint": "" if (claude_exe and claude_ok) else "Cài Claude Code và chạy `claude login` bất cứ lúc nào để thêm bể hạn mức thứ 3.",
+    })
+
     problems = check_settings()
     items.append({
         "id": "agy_settings", "name": "Cài đặt chống phát sinh phí",
@@ -211,8 +225,13 @@ def _name_of(run):
 
 
 def _busy_ids(runs_root, active_run_id=None):
-    """Các lần chạy đang có chương trình làm. Trạng thái building mà không nằm ở đây là lần chạy bị ngắt."""
-    return {active_run_id, running_id(Path(runs_root))} - {None}
+    """Các lần chạy đang có chương trình làm (gồm cả đơn luồng lẫn đa job)."""
+    active = set(running_ids(Path(runs_root)))
+    if isinstance(active_run_id, (set, list, tuple)):
+        active.update(active_run_id)
+    elif active_run_id:
+        active.add(active_run_id)
+    return active - {None}
 
 
 def storage_summary(runs_root, active_run_id=None):
@@ -252,11 +271,13 @@ def storage_summary(runs_root, active_run_id=None):
     else:
         rows = [measure(r) for r in found]
 
+    shared_bytes = _dir_bytes(runs_root / "_shared-deps") if (runs_root / "_shared-deps").is_dir() else 0
     return {
         "folder": scrub(str(runs_root)),
         "run_count": len(rows),
         "total_bytes": sum(r["total_bytes"] for r in rows),
         "cache_bytes": sum(r["cache_bytes"] for r in rows),
+        "shared_deps_bytes": shared_bytes,
         "runs": rows,
     }
 
@@ -282,13 +303,18 @@ def clean_cache(runs_root, run_ids, active_run_id=None):
     cleaned, freed = [], 0
     for run in runs:
         run_freed = 0
+        removed_any = False
         for rel in CACHE_DIRS:
             target = run.folder / rel
-            if target.exists():
+            if target.is_junction():
+                os.rmdir(target)
+                removed_any = True
+            elif target.exists():
                 run_freed += _dir_bytes(target)
                 workspace.remove_tree(target)
+                removed_any = True
         _SIZE_CACHE.pop(str(run.folder), None)
-        if run_freed:
+        if run_freed or removed_any:
             cleaned.append(run.id)
             freed += run_freed
     return {"cleaned": cleaned, "freed_bytes": freed}
@@ -352,8 +378,12 @@ def export_app_zip(run):
 
 
 def open_folder(run):
-    """Mở thư mục app (hoặc thư mục lần chạy) trong trình quản lý tệp của hệ điều hành."""
-    target = (run.folder / "app") if (run.folder / "app").is_dir() else run.folder
+    """Ưu tiên mở thư mục thành phẩm (nếu đã đồng bộ sang kho đầu ra), sau đó mới tới thư mục app tạm."""
+    out_dir = Path(run.data["output_dir"]) if run.data.get("output_dir") else None
+    if out_dir and out_dir.is_dir():
+        target = out_dir
+    else:
+        target = (run.folder / "app") if (run.folder / "app").is_dir() else run.folder
     if not target.is_dir():
         raise RunError("Không tìm thấy thư mục của lần chạy")
     if hasattr(os, "startfile"):
