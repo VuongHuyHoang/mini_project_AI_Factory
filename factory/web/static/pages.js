@@ -1,7 +1,7 @@
 // Các trang ngoài chi tiết app: Trang chính, Tạo app mới, Thống kê, Hệ thống (Doctor & Lưu trữ), Danh sách và Hướng dẫn.
 import {
   draft, duration, getDraft, h, humanBytes, icon, LOOK, percent,
-  PROMPT_TEMPLATES, QUOTA, QUOTA_SHORT, sensitiveHint, setDraft, STATE, TODO, when,
+  PROMPT_TEMPLATES, QUOTA, QUOTA_SHORT, sensitiveHint, setDraft, STATE, TODO, when, WORKFLOW_MODES,
 } from "./dom.js";
 import { openButtons, progressBar } from "./run.js";
 
@@ -175,6 +175,7 @@ function drawGuide(ctx) {
 
 function drawNew(ctx) {
   const mode = getDraft("mode", "real");
+  const workflow = getDraft("workflow", "standard");
   const currentReq = getDraft("request", "");
   const warnText = sensitiveHint(currentReq);
   const counterEl = h("span.small.soft.num", { id: "req-count" }, `${currentReq.length} / 4000 ký tự`);
@@ -187,11 +188,25 @@ function drawNew(ctx) {
     h("span.small.soft", null, text),
   );
 
+  const workflowChoice = (value, [title, text]) => h(
+    "label.choice-card", null,
+    h("input", { type: "radio", name: "workflow", value, checked: workflow === value, onchange: () => setDraft("workflow", value) }),
+    h("b", null, title),
+    h("span.small.soft", null, text),
+  );
+
   const submit = async () => {
     const request = getDraft("request", "").trim();
     if (!request) { ctx.say("Hãy viết yêu cầu trước."); return document.getElementById("request")?.focus(); }
     const agent = getDraft("mode", "real");
-    await ctx.launch("new", { request, agent, "no-ask": getDraft("no-ask", false) }, "Viết mô tả cho app mới?", agent === "real" ? "Gọi AI" : "Chạy thử", "request");
+    const out = getDraft("out", "").trim();
+    const options = {
+      request, agent,
+      "no-ask": getDraft("no-ask", false),
+      mode: getDraft("workflow", "standard"),
+      ...(out ? { out } : {}),
+    };
+    await ctx.launch("new", options, "Viết mô tả cho app mới?", agent === "real" ? "Gọi AI" : "Chạy thử", "request");
   };
 
   const applySample = (tpl) => () => {
@@ -240,12 +255,23 @@ function drawNew(ctx) {
           h("legend", { style: { marginBottom: "8px" } }, "Chế độ chạy"),
           choice("real", "Làm app thật", "AI làm đúng theo yêu cầu của bạn. Trang luôn báo số lần gọi tối đa trước khi chạy."),
           choice("mock", "Chạy thử", "Dùng bài soạn sẵn để xem factory hoạt động, không tốn lượt gọi AI.")),
+        h("fieldset.choices", null,
+          h("legend", { style: { marginBottom: "8px" } }, "Chế độ dây chuyền"),
+          Object.entries(WORKFLOW_MODES).map(([k, v]) => workflowChoice(k, v))),
+        h("label.field", null,
+          h("span", null, "Thư mục lưu thành phẩm (tùy chọn)"),
+          draft("input", "out", {
+            type: "text",
+            maxLength: 300,
+            placeholder: "Mặc định: E:\\ai-factory-apps\\<tên-app>",
+          }),
+          h("span.small.soft", null, "Để trống sẽ tự động đồng bộ mã nguồn sạch sang E:\\ai-factory-apps\\ khi app hoàn tất.")),
         h("label.check", null,
           h("input", { type: "checkbox", checked: !getDraft("no-ask", false), onchange: (e) => setDraft("no-ask", !e.target.checked) }),
           h("span", null, "Yêu cầu còn thiếu thì AI hỏi lại tối đa 3 câu trước khi viết mô tả")),
         h("div.row", null,
-          h("button.primary", { onclick: submit, disabled: ctx.working() }, icon("plus"), "Viết mô tả app"),
-          ctx.working() && h("span.soft.small", null, "Đang có việc khác chạy, đợi xong rồi tạo.")),
+          h("button.primary", { onclick: submit, disabled: ctx.fullBusy() }, icon("plus"), "Viết mô tả app"),
+          ctx.fullBusy() && h("span.soft.small", null, "Đang đạt giới hạn chạy song song, đợi xong 1 app rồi tạo.")),
       ),
       lastWord),
   ];

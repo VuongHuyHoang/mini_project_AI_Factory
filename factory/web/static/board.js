@@ -24,9 +24,11 @@ function face(r) {
   const p = r.progress, line = r.column === "line";
   if (r.state === "running") {
     const doing = r.actor ? `Đang ${r.actor.step}` : "Đang làm";
+    const featNote = p?.number ? `Chức năng ${p.number}/${p.features}: ${p.feature}` : r.actor?.feature ?? "";
+    const liveNote = r.actor?.detail ? (featNote ? `${featNote} · ${r.actor.detail}` : r.actor.detail) : featNote;
     return {
       tone: "running", look: "now", head: p?.waiting ? `Hết hạn mức, đợi tới ${p.waiting}` : doing,
-      note: p?.number ? `Chức năng ${p.number}/${p.features}: ${p.feature}` : r.actor?.feature ?? "",
+      note: liveNote,
       percent: p && !p.waiting && !r.replay ? p.percent : null, left: p?.left ? `Còn khoảng ${p.left} phút` : "", pips: line,
     };
   }
@@ -178,13 +180,14 @@ export function createBoard({ crew, root, overlay, live, ctx }) {
     first = false;
   }
 
-  /** Dòng chữ cạnh từng robot. */
+  /** Dòng chữ cạnh từng robot (hiện trực tiếp thao tác file/lệnh live từ stream-json nếu có). */
   function doing() {
     const actor = shownActor?.actor;
     for (const [who, row] of Object.entries(rows)) {
       const mine = actor?.who === who;
       row.el.classList.toggle("active", mine);
-      const text = mine ? `Đang ${actor.step}` : "Đang nghỉ", extra = mine ? [shownActor.name, actor.since && minutes(actor.since)].filter(Boolean).join(", ") : "";
+      const text = mine ? (actor.detail || `Đang ${actor.step}`) : "Đang nghỉ";
+      const extra = mine ? [shownActor.name, actor.worker, actor.since && minutes(actor.since)].filter(Boolean).join(" · ") : "";
       if (row.text.textContent !== text) row.text.textContent = text;
       if (row.extra.textContent !== extra) row.extra.textContent = extra;
     }

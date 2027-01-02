@@ -1,5 +1,5 @@
 // Khung trượt bên phải: xem một app hoặc một trang phụ mà bảng vẫn thấy phía sau.
-import { h, icon, isRun, LOOK, PARTS, setDraft, STATE, waitChoice } from "./dom.js";
+import { h, icon, isRun, LOOK, PARTS, setDraft, STATE, waitChoice, WORKFLOW_MODES } from "./dom.js";
 import { menuButton, renameDialog } from "./dialogs.js";
 import { keeper } from "./core.js";
 import { PAGES } from "./pages.js";
@@ -69,6 +69,7 @@ function runView(ctx) {
   const menu = () => [
     item("edit", "Đổi tên", () => renameDialog(ctx.ask, run, (id, name) => ctx.act(() => ctx.call("/api/mark", { run_id: id, name })))),
     run.app && item("folder", "Mở thư mục", () => ctx.openFolder(run.id)),
+    run.app && item("replay", "Đồng bộ sang thư mục thành phẩm", () => ctx.quick(run.id, "sync", {}, "Đã đồng bộ mã nguồn sạch sang thư mục thành phẩm")),
     run.app && h("a", { href: `/api/export/${run.id}` }, icon("download"), "Tải ZIP"),
     run.request && item("clone", "Nhân bản yêu cầu", clone),
     run.log.length > 0 && run.state !== "running" && h("a", { href: `#xem-lai/${run.id}` }, icon("replay"), "Xem lại quá trình làm"),
@@ -79,6 +80,7 @@ function runView(ctx) {
     badges: [
       h(`span.pill.${run.state}`, null, icon(LOOK[run.state] ?? "wait"), STATE[run.state] ?? run.state),
       run.mock && h("span.pill", null, "Chạy thử"),
+      run.mode && run.mode !== "standard" && WORKFLOW_MODES[run.mode] && h("span.pill", null, `Chế độ ${WORKFLOW_MODES[run.mode][0]}`),
       run.version > 0 && h("span.small.soft.num", null, `Mô tả bản ${run.version}`),
     ],
     tools: menuButton("Việc khác với app này", menu),

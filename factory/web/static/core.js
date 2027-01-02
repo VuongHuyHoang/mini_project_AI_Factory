@@ -39,7 +39,14 @@ export function createCore(ui) {
     sseOn: false,
     call,
     busy: () => busy,
-    working: () => ctx.state?.job?.running === true,
+    runningJobs: () => (ctx.state?.jobs ?? (ctx.state?.job ? [ctx.state.job] : [])).filter((j) => j?.running),
+    fullBusy: () => ctx.runningJobs().length >= 2,
+    working: (id) => {
+      const active = ctx.runningJobs();
+      if (id) return active.some((j) => j.run_id === id) || active.length >= 2;
+      if (ctx.run && active.some((j) => j.run_id === ctx.run.id)) return true;
+      return active.length >= 2;
+    },
     confirm: (title, text, yes, danger) => confirmDialog(ui.ask, title, text, yes, danger),
     act, launch, quick, accept, sendNote, openApp, openFolder, hideApp, notifyButton, readQuota, loadStats, loadSystem, runSystemAction, settle, notify,
     ...ui,

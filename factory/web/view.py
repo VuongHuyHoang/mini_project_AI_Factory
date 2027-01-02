@@ -166,7 +166,7 @@ def runs(job):
             "time": run.id[:15], "hidden": marks(run).get("hidden") is True, "progress": going,
             "column": crew.column(run, state, mine), "actor": actor, "last": last,
             "done": sum(f["status"] == "done" for f in run.data["features"]), "total": len(run.data["features"] or (spec or {}).get("features", [])),
-            "version": run.data["spec_version"], "tries": sum(len(g["items"]) for g in guide.tries(spec)) if ready else 0,
+            "version": run.data["spec_version"], "mode": run.data.get("mode", "standard"), "tries": sum(len(g["items"]) for g in guide.tries(spec)) if ready else 0,
             "reason": plain(scrub(run.data["reason"]), named)[:200],
         })
     return found
@@ -291,7 +291,7 @@ def detail(run_id, job, trial):
     ready = run.data["status"] in ("needs_review", "accepted") and bool(run.data.get("shown_spec"))
     return {
         "id": run.id, "name": _name(run), "mock": run.data["agent"] == "mock", "state": state,
-        "status": run.data["status"], "status_text": STATUS[run.data["status"]],
+        "status": run.data["status"], "status_text": STATUS[run.data["status"]], "mode": run.data.get("mode", "standard"),
         "reason": plain(scrub(run.data["reason"]), named), "request": run.data["request"],
         "version": run.data["spec_version"], "spec": _spec(spec),
         "history": _spec_history(run, spec),

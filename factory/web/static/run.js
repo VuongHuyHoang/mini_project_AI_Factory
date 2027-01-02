@@ -2,15 +2,22 @@
 // ctx.drawer: đang ở khung trượt, nút việc chính đã nằm cố định ở đáy khung.
 import {
   copyText, draft, duration, getDraft, h, icon, LOG_STEPS, LOOK, PARTS,
-  percent, QUOTA, RESULTS, setDraft, SEVERITY, STATE, STEPS, waitChoice,
+  percent, QUOTA, RESULTS, setDraft, SEVERITY, STATE, STEPS, waitChoice, WORKFLOW_MODES,
 } from "./dom.js";
 import { photoDialog, renameDialog, tweakDialog } from "./dialogs.js";
 
 const ORDER = Object.keys(PARTS);
 
+function jobOf(state, runId) {
+  const list = state?.jobs ?? (state?.job ? [state.job] : []);
+  return list.find((j) => j?.run_id === runId && j.running)
+    ?? (state?.job?.run_id === runId ? state.job : null);
+}
+
 export function here(ctx) {
   const { run, state } = ctx;
-  const job = state.job?.run_id === run.id && state.job.running ? state.job.command : "";
+  const mine = jobOf(state, run.id);
+  const job = mine?.running ? mine.command : "";
   if (run.state === "running") return run.progress ? "line" : { revise: "spec", new: "spec", answer: "spec", shots: "try", review: "try" }[job] ?? "line";
   return { needs_answers: "spec", needs_approval: "spec", needs_review: "try", accepted: "done", stopped: run.line.features.length ? "line" : "spec" }[run.state] ?? "line";
 }
@@ -30,7 +37,8 @@ export function progressBar(p) {
 export function openButtons(ctx, id, primary) {
   const kind = primary ? "primary" : "plain";
   if (ctx.state.trial?.run_id !== id) {
-    return [h(`button.${kind}`, { onclick: () => ctx.openApp(id), disabled: ctx.working() }, "Mở app")];
+    const busyThis = ctx.runningJobs ? ctx.runningJobs().some((j) => j.run_id === id) : ctx.working();
+    return [h(`button.${kind}`, { onclick: () => ctx.openApp(id), disabled: busyThis }, "Mở app")];
   }
   return [
     h("button.quiet", { onclick: () => ctx.act(() => ctx.call("/api/close", {})) }, "Tắt app"),
@@ -55,9 +63,9 @@ export function triedCount(run) {
 
 export function nextAction(ctx) {
   const { run, state } = ctx;
-  const mine = state.job?.run_id === run.id ? state.job : null;
-  const off = ctx.working();
-  const wait = off ? " Đang có việc khác chạy." : "";
+  const mine = jobOf(state, run.id);
+  const off = ctx.working(run.id);
+  const wait = off ? " Đang đạt giới hạn chạy song song." : "";
   const button = (title, onclick, primary) => h(primary ? "button.primary" : "button", { onclick, disabled: off }, title);
   const reason = run.reason ? `${run.reason.replace(/\.$/, "")}. ` : "";
   const resume = (options, title) => () => ctx.launch("resume", options, title, "Chạy tiếp");
@@ -73,7 +81,7 @@ export function nextAction(ctx) {
           ctx.notifyButton(),
           h("button", {
             onclick: async () => (await ctx.confirm("Dừng việc đang chạy?", "Lần gọi agent đang dở sẽ mất, phần đã xong vẫn giữ. Bạn chạy tiếp được bất cứ lúc nào.", "Dừng lại", true))
-              && ctx.act(() => ctx.call("/api/stop", {})),
+              && ctx.act(() => ctx.call("/api/stop", { run_id: run.id })),
           }, "Dừng"),
         ].filter(Boolean),
       };
@@ -164,7 +172,7 @@ export function stepsNav(ctx, shown) {
 function stage(ctx, shown) {
   const { run, state } = ctx;
   const action = nextAction(ctx);
-  const mine = state.job?.run_id === run.id && state.job.running ? state.job : null;
+  const mine = jobOf(state, run.id);
   const cloneReq = () => {
     if (!run.request) return;
     setDraft("request", run.request);
@@ -694,12 +702,16 @@ function donePanel(ctx) {
         ? "App đã sẵn sàng sử dụng hoặc đóng gói bàn giao. Sau khi duyệt bạn vẫn có thể quay lại bước Dùng thử để yêu cầu sửa hoặc bước Mô tả app để thêm chức năng."
         : "Duyệt nghĩa là bạn hài lòng với bản này. Duyệt xong bạn vẫn mở dùng thử, tải ZIP hoặc yêu cầu sửa tiếp được."),
       h("div.row", null,
-        run.state === "needs_review" && !ctx.drawer && h("button.primary", { onclick: () => ctx.accept(), disabled: ctx.working() }, "Duyệt app"),
+        run.state === "needs_review" && !ctx.drawer && h("button.primary", { onclick: () => ctx.accept(), disabled: ctx.working(run.id) }, "Duyệt app"),
+        run.app && h("button", { onclick: () => ctx.openFolder(run.id) }, icon("folder"), run.output_dir ? "Mở thư mục thành phẩm" : "Mở thư mục app"),
+        run.app && h("button", { onclick: () => ctx.quick(run.id, "sync", {}, "Đã đồng bộ mã nguồn sạch sang thư mục đích") }, icon("replay"), "Đồng bộ lại"),
         run.app && h("a.button", { href: `/api/export/${run.id}` }, icon("download"), "Tải gói mã nguồn (.zip)"),
-        run.app && h("button", { onclick: () => ctx.openFolder(run.id) }, icon("folder"), "Mở thư mục app"),
-        h("button.quiet", { onclick: () => copyText(run.folder, "đường dẫn thư mục", ctx.say) }, icon("copy"), "Sao chép đường dẫn"),
+        h("button.quiet", { onclick: () => copyText(run.output_dir || run.folder, "đường dẫn thư mục", ctx.say) }, icon("copy"), "Sao chép đường dẫn"),
       ),
-      h("p.small.soft.prose", null, `Thư mục trên máy: ${run.folder}`),
+      run.output_dir && h("p.small.prose", null,
+        h("b", null, "Thư mục thành phẩm: "), run.output_dir,
+        run.synced_at && h("span.soft.num", null, ` (đồng bộ lúc ${run.synced_at.slice(11, 16)} ngày ${run.synced_at.slice(8, 10)}/${run.synced_at.slice(5, 7)})`)),
+      h("p.small.soft.prose", null, `Thư mục làm việc tạm: ${run.folder}`),
     ),
   ];
 }
@@ -722,7 +734,7 @@ export function techPanel(ctx) {
   if (!ctx.techOpen) return [openBtn];
 
   const { features, app } = run.line;
-  const mine = state.job?.run_id === run.id ? state.job : null;
+  const mine = jobOf(state, run.id);
   const quota = run.quota.filter((q) => QUOTA[q.id]);
   const names = Object.fromEntries((run.spec?.features ?? []).map((f) => [f.name, f.title]));
   const fact = (name, value) => h("div", null, h("dt", null, name), h("dd.num", null, value));
@@ -751,7 +763,11 @@ export function techPanel(ctx) {
         h("div.card-head", null,
           h("h2", null, "Nhật ký"),
           h("button", { onclick: () => ctx.quick(run.id, "report", {}, "Đã ghi báo cáo vào reports/factory") }, "Ghi báo cáo (.md/.json)")),
-        h("dl.facts", null, h("div", null, h("dt", null, "Yêu cầu gốc (đã che)"), h("dd.prose", null, run.request ?? "Không lưu vì bị chặn")), h("div", null, h("dt", null, "Thư mục"), h("dd.prose", null, run.folder))),
+        h("dl.facts", null,
+          h("div", null, h("dt", null, "Yêu cầu gốc (đã che)"), h("dd.prose", null, run.request ?? "Không lưu vì bị chặn")),
+          run.mode && WORKFLOW_MODES[run.mode] && h("div", null, h("dt", null, "Chế độ dây chuyền"), h("dd", null, WORKFLOW_MODES[run.mode][0])),
+          run.output_dir && h("div", null, h("dt", null, "Thư mục thành phẩm"), h("dd.prose", null, run.output_dir)),
+          h("div", null, h("dt", null, "Thư mục làm việc tạm"), h("dd.prose", null, run.folder))),
         run.log.length > 0 && h("div.scroll", null, h("table.log", null,
           h("thead", null, h("tr", null, ["Giờ", "Bước", "Chức năng", "Kết quả", "Thời gian", "Model", "Ghi chú"].map((x) => h("th", { scope: "col" }, x)))),
           h("tbody", null, [...run.log].reverse().map((x) => h("tr", null,

@@ -44,6 +44,7 @@ export const LOG_STEPS = {
   fix: "Yêu cầu sửa",
   shots: "Chụp màn hình",
   review_ui: "Kiểm tra lại giao diện",
+  lead: "Kỹ sư trưởng gỡ kẹt",
   color: "Đổi màu",
   style: "Đổi phong cách",
 };
@@ -52,13 +53,21 @@ export const RESULTS = {
   pass: "Đạt", fail: "Chưa đạt", ok: "Xong", error: "Lỗi", approved: "Đã duyệt", accepted: "Đã duyệt",
   requested: "Đã nhận", fixed: "Đã sửa, có test chứng minh", changed: "Đã đổi, không có test chứng minh", kept_old: "Giữ bản cũ", cancelled: "Đã bỏ", blocked: "Bị chặn",
   not_reviewed: "Không có kết quả", timeout: "Quá thời gian", quota: "Hết hạn mức", unsafe: "Không an toàn",
-  updated: "Đã cập nhật",
+  updated: "Đã cập nhật", fix_code: "Tự sửa code", fix_test: "Tự sửa bài test", ask_human: "Cần bạn quyết định",
 };
 
 export const SEVERITY = { high: "Nặng", medium: "Vừa", low: "Nhẹ" };
 export const PARTS = { spec: "Mô tả app", line: "Viết app", try: "Dùng thử", done: "Duyệt" };
-export const QUOTA_SHORT = { "gemini-weekly": "tuần này", "gemini-5h": "5 giờ này" };
-export const QUOTA = { "gemini-weekly": "Antigravity, tuần này", "gemini-5h": "Antigravity, 5 giờ" };
+export const WORKFLOW_MODES = {
+  fast: ["Nhanh", "Song song Tester + Coder, bỏ Red-UI để dựng nguyên mẫu nhanh nhất."],
+  standard: ["Tiêu chuẩn", "Đủ Blind TDD (API + UI), song song 2 bể AI và tự đồng bộ bản sạch."],
+  thorough: ["Kỹ", "Thêm Kỹ sư trưởng tự gỡ kẹt và tự sửa lỗi review mức cao trước khi giao."],
+};
+export const QUOTA_SHORT = { "gemini-weekly": "Gemini tuần", "gemini-5h": "Gemini 5 giờ", "3p-weekly": "Claude 3P tuần", "3p-5h": "Claude 3P 5 giờ" };
+export const QUOTA = {
+  "gemini-weekly": "Antigravity Gemini, tuần này", "gemini-5h": "Antigravity Gemini, 5 giờ",
+  "3p-weekly": "Antigravity Claude 3P, tuần này", "3p-5h": "Antigravity Claude 3P, 5 giờ",
+};
 export const LOOK = { running: "now", accepted: "ok", failed: "bad", stopped: "none" };
 
 export const PROMPT_TEMPLATES = [
